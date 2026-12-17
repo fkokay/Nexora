@@ -4,13 +4,13 @@ import { api, localDateString } from "./erpApi";
 import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
-import { DefinitionEmptyPane, DefinitionLayout } from "./list-page/DefinitionLayout";
+import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand } from "./commands/gridCommands";
 import type { PageCommands } from "./commands/types";
-import { RecordFormGroup, RecordFormPage, RequiredMark } from "./record-form/RecordForm";
-import { DetailContext, DetailKeyValues } from "./document-detail/DocumentDetailLayout";
+import { RequiredMark } from "./record-form/RecordForm";
+import { PageDialog } from "./custom-page/PageDialog";
 import { isInPopup, openDialogs, useWindowKeyDown } from "./record-form/recordFormKeys";
 import { confirmDialog } from "./confirmDialog";
 import FxRevaluationVoucherGrid from "./fx-revaluation/components/FxRevaluationVoucherGrid";
@@ -23,6 +23,7 @@ import type {
   FxRevaluationVoucherSummary,
 } from "./erp-types";
 import "./list-page/list-page-v2.css";
+import "./tenant-custom-page.css";
 import "./fx-revaluation/fx-revaluation-list-v2.css";
 import "./exchange-rates/fx-settings.css";
 import "./finance-hub.css";
@@ -128,7 +129,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     [voucherQuery, setVoucherQuery] = useState(""),
     [voucherToolsSlot, setVoucherToolsSlot] = useState<HTMLDivElement | null>(null),
     [revalBusy, setRevalBusy] = useState(false);
-  // Kur & Değerleme as a definition screen (mockup 04-alt): two tabs, each a list with its form on the right.
+  // Keep each finance list mounted while its editor is shown in a modal.
   const [tab, setTab] = useState<"rates" | "vouchers">("rates"),
     [rateFormOpen, setRateFormOpen] = useState(false),
     // The rate row the form was filled from (a same-day correction becomes a new revision).
@@ -136,6 +137,11 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     // The form's four values as it was opened (or last saved): the form is dirty when any of them differs.
     [rateBase, setRateBase] = useState<{ code: string; date: string; rate: string; source: string } | null>(null),
     [creatingVoucher, setCreatingVoucher] = useState(false);
+
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const rateForm = useRef<HTMLFormElement>(null), valuationForm = useRef<HTMLFormElement>(null);
+  const rateOpener = useRef<HTMLElement | null>(null), valuationOpener = useRef<HTMLElement | null>(null);
+  const rateWritePending = useRef(false), rateDiscardPending = useRef(false), valuationConfirmPending = useRef(false);
 
   const [exposure, setExposure] = useState<FxExposureReport | null>(null),
     [exposureFailed, setExposureFailed] = useState(false);
@@ -196,6 +202,8 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
 
   async function saveRate(e: FormEvent) {
     e.preventDefault();
+    if (!isAdmin || !rateFormOpen || rateWritePending.current || busy || !date || !/^[A-Z]{3}$/.test(code) || !Number.isFinite(Number(rate)) || Number(rate) <= 0) return;
+    rateWritePending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -220,6 +228,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      rateWritePending.current = false;
       setBusy(false);
     }
   }
@@ -265,19 +274,21 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     }
   }
   async function createRevaluation() {
-    if (
-      !(await confirmDialog({
+    if (!isAdmin || !creatingVoucher || !revalDate || revalDate > today || revalBusy || valuationConfirmPending.current) return;
+    valuationConfirmPending.current = true;
+    try {
+      const previous = focused();
+      const confirmed = await confirmDialog({
         title: "Değerleme fişi oluşturulsun mu?",
-        message: `${revalDate} tarihi için değerleme fişi oluşturulacak. Fiş kaydedildikten sonra değiştirilemez.`,
+        message: revalDate + " tarihi için değerleme fişi oluşturulacak. Fiş kaydedildikten sonra değiştirilemez.",
         tone: "warning",
         confirmLabel: "Fişi oluştur",
-      }))
-    )
-      return;
-    setRevalBusy(true);
-    setError("");
-    setNotice("");
-    try {
+      });
+      if (!confirmed) { previous?.focus(); return; }
+      if (pageRef.current?.closest("[hidden]")) return;
+      setRevalBusy(true);
+      setError("");
+      setNotice("");
       const voucher = await api<FxRevaluationVoucher>("/api/finance/fx-revaluations", token, {
         method: "POST",
         body: JSON.stringify({ asOfDate: revalDate }),
@@ -291,6 +302,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      valuationConfirmPending.current = false;
       setRevalBusy(false);
     }
   }
@@ -375,30 +387,36 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     rateFormOpen &&
     !!rateBase &&
     (code !== rateBase.code || date !== rateBase.date || rate !== rateBase.rate || source !== rateBase.source);
-  // Esc = Vazgeç for the open form / voucher (asks first when a rate was typed); not while a dialog or picker owns it.
-  const pageRef = useRef<HTMLDivElement | null>(null);
-  useWindowKeyDown(rateFormOpen || creatingVoucher || Boolean(selectedVoucher), (event) => {
+  // The shared modal handles its own Escape; the read-only voucher retains its existing close key.
+  useWindowKeyDown(!ratesTab && Boolean(selectedVoucher), (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (isInPopup(event.target) || openDialogs().length) return;
-    if (ratesTab ? !rateFormOpen : !creatingVoucher && !selectedVoucher) return;
-    if (pageRef.current?.closest("[hidden]")) return;
+    if (isInPopup(event.target) || openDialogs().length || pageRef.current?.closest("[hidden]")) return;
     event.preventDefault();
-    if (ratesTab) void cancelRate();
-    else if (creatingVoucher) setCreatingVoucher(false);
-    else setSelectedVoucher(null);
+    setSelectedVoucher(null);
   });
-  async function cancelRate() {
-    if (rateDirty && !(await confirmDialog({ title: "Vazgeç", message: "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?", confirmLabel: "Devam" }))) return;
-    closeRate();
+  const focused = () => document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  async function canDiscardRate(title: string) {
+    if (busy || rateWritePending.current || rateDiscardPending.current) return false;
+    if (!rateDirty) return true;
+    const previous = focused();
+    rateDiscardPending.current = true;
+    try {
+      const discard = await confirmDialog({ title, message: "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?", confirmLabel: "Devam" });
+      if (!discard) previous?.focus();
+      return discard;
+    } finally { rateDiscardPending.current = false; }
   }
-  /** Yeni (F2) and row selection replace the form's values: a typed rate is not dropped without asking. */
+  async function cancelRate() {
+    if (await canDiscardRate("Vazgeç")) closeRate();
+  }
+  /** A correction records a new revision through the existing save path. */
   async function requestRate(from?: ExchangeRate) {
-    if (
-      rateDirty &&
-      !(await confirmDialog({ title: from ? "Vazgeç" : "Yeni kayıt", message: "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?", confirmLabel: "Devam" }))
-    )
-      return;
+    if (!isAdmin || !ratesTab) return;
+    const opener = focused();
+    if (!(await canDiscardRate(from ? "Vazgeç" : "Yeni kayıt"))) return;
+    if (!rateFormOpen) rateOpener.current = opener;
     startRate(from);
+    if (rateFormOpen) window.setTimeout(() => rateForm.current?.querySelector("input")?.focus(), 0);
   }
   function startRate(from?: ExchangeRate) {
     const values = {
@@ -415,7 +433,6 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     setRateFrom(from?.id ?? null);
     setRateFormOpen(true);
     setError("");
-    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${RATE_FORM_ID} input`)?.focus(), 0);
   }
   function closeRate() {
     setRateFormOpen(false);
@@ -453,7 +470,11 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
               primary: !creatingVoucher,
               disabledReason: revalBusy ? "İşlem sürüyor…" : undefined,
               run: () => {
+                if (revalBusy || valuationConfirmPending.current) return;
+                valuationOpener.current = focused();
                 setSelectedVoucher(null);
+                setError("");
+                setNotice("");
                 setCreatingVoucher(true);
               },
             }
@@ -529,59 +550,32 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     </>
   );
 
-  const ratePane = !isAdmin ? (
-    <DefinitionEmptyPane>Kurları yalnızca firma yöneticisi girebilir.</DefinitionEmptyPane>
-  ) : !rateFormOpen ? (
-    <DefinitionEmptyPane>Yeni kur için F2'ye basın ya da düzeltmek için listeden bir kur seçin.</DefinitionEmptyPane>
-  ) : (
-    <div className="inv-rf-embedded fh-rate-form">
-      <RecordFormPage
-        variant="dialog"
-        title={rateFrom ? "Kur düzeltmesi" : "Kur gir"}
-        subtitle={<span>{code || "Döviz seçilmedi"} · {date || "Tarih seçilmedi"} · {rate ? `1 ${code || "döviz"} = ${rate} ${base}` : "Kur girilmedi"}{rateFrom ? " · Yeni revizyon" : ""}</span>}
-        mode="create"
-        busy={busy}
-        saveLabel="Kuru kaydet"
-        formId={RATE_FORM_ID}
-        onSubmit={saveRate}
-        onCancel={() => void cancelRate()}
-        error={error}
-        onDismissError={() => setError("")}
-        status={notice ? <span className="rf-status-notice">{notice}</span> : undefined}
-        aside={<DetailContext title="Kur özeti" hint={base}><DetailKeyValues items={[{ label: "Döviz", value: code || "—" }, { label: "Tarih", value: date || "—" }, { label: "Kur", value: rate ? `1 ${code} = ${rate} ${base}` : "—" }, { label: "Kaynak / not", value: source || "—" }, { label: "Revizyon", value: rateFrom ? "Yeni revizyon oluşturulacak" : "Yeni kur" }]} /></DetailContext>}
-      >
-        <RecordFormGroup title="Kur" hint="* zorunlu alan">
-          <label>
-            <span>Döviz <RequiredMark /></span>
-            <input className="rf-mono" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} minLength={3} maxLength={3} required />
-          </label>
-          <label>
-            <span>Tarih <RequiredMark /></span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-          </label>
-          <label>
-            <span>
-              1 {code || "döviz"} = ? {base}
-            </span>
-            <input
-              className="rf-num"
-              type="number"
-              min="0.00000001"
-              step="0.00000001"
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              required
-            />
-          </label>
-          <label className="rf-span-2">
-            Kaynak / not
-            <input value={source} onChange={(e) => setSource(e.target.value)} maxLength={160} placeholder="Örn. banka satış kuru" />
-          </label>
-          <p className="fin-rf-hint">Geçmiş tarih için kur girilebilir. Aynı gün düzeltmesi yeni revizyon oluşturur.</p>
-        </RecordFormGroup>
-      </RecordFormPage>
-    </div>
-  );
+  const rateEditor = (isAdmin && rateFormOpen && ratesTab) && <PageDialog
+    id="fx-rate-editor" title={rateFrom ? "Kur düzeltmesi" : "Kur gir"} open presentation="dialog" trapFocus
+    className="fx-entry-dialog" returnFocus={rateOpener.current} onClose={() => void cancelRate()}
+    onNew={() => void requestRate()}
+    status={error ? { tone: "error", text: error } : notice ? { tone: "success", text: notice } : null}
+    save={{ label: "Kuru kaydet", busy, run: () => rateForm.current?.requestSubmit() }} saveInDialogOnly
+    ids={["rate"]} renderOwned={() => (
+      <form id={RATE_FORM_ID} ref={rateForm} className="fx-entry-form" onSubmit={saveRate}
+        onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}>
+        <label><span>Döviz <RequiredMark /></span>
+          <input className="rf-mono" value={code} onChange={event => setCode(event.target.value.toUpperCase())}
+            minLength={3} maxLength={3} pattern="[A-Z]{3}" required />
+        </label>
+        <label><span>Tarih <RequiredMark /></span>
+          <input type="date" value={date} onChange={event => setDate(event.target.value)} required />
+        </label>
+        <label><span>1 {code || "döviz"} = ? {base} <RequiredMark /></span>
+          <input className="rf-num" type="number" min="0.00000001" step="0.00000001" value={rate}
+            onChange={event => setRate(event.target.value)} required />
+        </label>
+        <label className="fx-entry-wide">Kaynak / not
+          <input value={source} onChange={event => setSource(event.target.value)} maxLength={160} placeholder="Örn. banka satış kuru" />
+        </label>
+        <p className="fin-rf-hint">Geçmiş tarih için kur girilebilir. Aynı gün düzeltmesi yeni revizyon oluşturur.</p>
+      </form>
+    )} />;
 
   const voucherList = (
     <>
@@ -602,45 +596,32 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     </>
   );
 
-  const voucherPane = creatingVoucher && isAdmin ? (
-    <div className="inv-rf-embedded fh-rate-form">
-      <RecordFormPage
-        variant="dialog"
-        title="Dönem sonu değerleme"
-        subtitle={<span>{revalDate || "Dönem sonu tarihi seçilmedi"} · Döviz bakiyeleri</span>}
-        mode="create"
-        busy={revalBusy}
-        saveLabel="Değerleme fişi oluştur"
-        formId={REVAL_FORM_ID}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void createRevaluation();
-        }}
-        onCancel={() => setCreatingVoucher(false)}
-        saveDisabledReason={!revalDate ? "Dönem sonu tarihini girin" : undefined}
-        error={error}
-        onDismissError={() => setError("")}
-        status={notice ? <span className="rf-status-notice">{notice}</span> : undefined}
-        aside={<DetailContext title="Değerleme bilgileri" hint={revalDate || "—"}><DetailKeyValues items={[{ label: "Dönem sonu tarihi", value: revalDate || "—" }, { label: "Durum", value: revalDate ? "Fiş oluşturulmaya hazır" : "Tarih bekleniyor" }, { label: "Kur kontrolü", value: "Eksik kur varsa oluşturma engellenir" }, { label: "Tekrar fiş", value: "Aynı tarih için ikinci fiş oluşturulamaz" }]} /></DetailContext>}
-      >
-        <RecordFormGroup title="Değerleme">
-          <label>
-            <span>Dönem sonu tarihi <RequiredMark /></span>
-            <input type="date" value={revalDate} max={today} onChange={(event) => setRevalDate(event.target.value)} required />
-          </label>
-          <p className="fin-rf-hint">Eksik kur varsa fiş oluşturulmaz. Aynı tarihte tekrar fiş kesilemez. Fiş kaydedildikten sonra değiştirilemez.</p>
-        </RecordFormGroup>
-      </RecordFormPage>
-    </div>
-  ) : selectedVoucher ? (
+  const voucherPane = selectedVoucher && (
     <div className="fh-reval-detail">
       <FxRevaluationVoucherDetail token={token} voucher={selectedVoucher} money={money} onClose={() => setSelectedVoucher(null)} />
     </div>
-  ) : (
-    <DefinitionEmptyPane>
-      {isAdmin ? "Bir değerleme fişi açın ya da F2 ile yeni dönem sonu değerlemesi yapın." : "Satırlarını görmek için bir değerleme fişi açın."}
-    </DefinitionEmptyPane>
   );
+  const valuationEditor = (!ratesTab && creatingVoucher && isAdmin) && <PageDialog
+    id="fx-revaluation-editor" title="Dönem sonu değerleme" open presentation="dialog" trapFocus size="sm"
+    className="fx-entry-dialog" returnFocus={valuationOpener.current}
+    onClose={() => { if (!revalBusy && !valuationConfirmPending.current) setCreatingVoucher(false); }}
+    status={error ? { tone: "error", text: error } : null}
+    save={{
+      label: "Değerleme fişi oluştur",
+      busy: revalBusy,
+      disabledReason: !revalDate ? "Dönem sonu tarihini girin" : undefined,
+      run: () => valuationForm.current?.requestSubmit(),
+    }}
+    saveInDialogOnly ids={["valuation"]} renderOwned={() => (
+      <form id={REVAL_FORM_ID} ref={valuationForm} className="fx-entry-form fx-entry-valuation"
+        onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
+        onSubmit={event => { event.preventDefault(); void createRevaluation(); }}>
+        <label><span>Dönem sonu tarihi <RequiredMark /></span>
+          <input type="date" value={revalDate} max={today} onChange={event => setRevalDate(event.target.value)} required />
+        </label>
+        <p className="fin-rf-hint">Eksik kur varsa fiş oluşturulmaz. Aynı tarihte tekrar fiş kesilemez. Fiş kaydedildikten sonra değiştirilemez.</p>
+      </form>
+    )} />;
 
   return (
     <div ref={pageRef} className="finance-page fh-page list-v2 fx-settings-page">
@@ -729,13 +710,14 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
           {ratesTab ? <div className="list-workspace-settings" ref={setToolsSlot} /> : <div className="list-workspace-settings" ref={setVoucherToolsSlot} />}
         </div>}
       >
-        <div className="fx-workspace-tabpanel" role="tabpanel" id="fx-settings-tabpanel" aria-labelledby={ratesTab ? "fx-rates-tab" : "fx-vouchers-tab"}>
+        <div className="fx-workspace-tabpanel" inert={Boolean(rateEditor || valuationEditor)}
+          role="tabpanel" id="fx-settings-tabpanel" aria-labelledby={ratesTab ? "fx-rates-tab" : "fx-vouchers-tab"}>
           {ratesTab ? (
-            <DefinitionLayout className="fh-def" paneOpen={isAdmin && rateFormOpen} paneLabel="Kur girişi" list={rateList} pane={ratePane} />
+            <DefinitionLayout className="fh-def" paneOpen={false} paneLabel="Kur girişi" list={rateList} pane={null} />
           ) : (
             <DefinitionLayout
               className="fh-def"
-              paneOpen={Boolean(selectedVoucher) || (isAdmin && creatingVoucher)}
+              paneOpen={Boolean(selectedVoucher)}
               paneLabel="Değerleme fişi"
               list={voucherList}
               pane={voucherPane}
@@ -743,6 +725,8 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
           )}
         </div>
       </NativeListWorkspace>
+      {rateEditor}
+      {valuationEditor}
     </div>
   );
 }

@@ -74,3 +74,18 @@
   min-height: 0;
 }
 #root .fx-settings-page .fx-workspace-tabpanel .fh-def-grid .advanced-grid { flex: 1; min-height: 0; }
+
+/* The list keeps its full width; both record forms use the shared centered dialog. */
+#root .fx-settings-page .tenant-page-dialog-backdrop:has(> .fx-entry-dialog) { place-items: center; padding: clamp(12px, 4vw, 20px); }
+#root .fx-settings-page .tenant-page-dialog.fx-entry-dialog { width: min(570px, 100%); max-height: calc(100dvh - 24px); border-radius: var(--nx-radius-card); }
+#root .fx-settings-page .tenant-page-dialog.fx-entry-dialog[data-size="sm"] { width: min(440px, 100%); }
+#root .fx-settings-page .fx-entry-dialog .tenant-page-dialog-body { display: block; padding: 15px 16px; }
+#root .fx-settings-page .fx-entry-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+#root .fx-settings-page .fx-entry-form.fx-entry-valuation { grid-template-columns: minmax(0, 1fr); }
+#root .fx-settings-page .fx-entry-form label { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 600; }
+#root .fx-settings-page .fx-entry-form input { width: 100%; min-width: 0; min-height: var(--nx-control-h); }
+#root .fx-settings-page .fx-entry-form :is(.fin-rf-hint, .fx-entry-wide) { grid-column: 1 / -1; }
+#root .fx-settings-page .fx-entry-form .fin-rf-hint { color: var(--nx-muted); margin: 1px 0 0; }
+@media (max-width: 420px) {
+  #root .fx-settings-page .fx-entry-form { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+}
