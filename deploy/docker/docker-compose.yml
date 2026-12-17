@@ -89,6 +89,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
+      ServiceUnitTariffs__Enabled: "${SERVICE_UNIT_TARIFFS_ENABLED:-false}"
       ConnectionStrings__Platform: Server=sqlserver,1433;Database=AIERPPlatform;User Id=aierp_platform_runtime;Password=${AIERP_PLATFORM_RUNTIME_PASSWORD:?Set AIERP_PLATFORM_RUNTIME_PASSWORD};Encrypt=True;TrustServerCertificate=True
       # These are endpoint/TLS templates only. Tenant SQL credentials come from
       # the tenant-scoped Vault reader and are applied for the current request/job.
@@ -496,6 +497,7 @@ services:
       dockerfile: deploy/docker/ErpWeb.Dockerfile
       args:
         VITE_STUDIO_URL: ${VITE_STUDIO_URL:-${PUBLIC_STUDIO_ORIGIN:-http://localhost:5174/}}
+        VITE_SERVICE_UNIT_TARIFFS_ENABLED: "${VITE_SERVICE_UNIT_TARIFFS_ENABLED:-false}"
         OCI_IMAGE_REVISION: ${OCI_IMAGE_REVISION:-unknown}
         OCI_IMAGE_VERSION: ${OCI_IMAGE_VERSION:-unknown}
     ports:

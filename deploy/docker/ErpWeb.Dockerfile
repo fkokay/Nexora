@@ -6,7 +6,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/erp-web/ ./
 ARG VITE_STUDIO_URL=http://localhost:5174/
 ENV VITE_STUDIO_URL=${VITE_STUDIO_URL}
-RUN npm run build
+ARG VITE_SERVICE_UNIT_TARIFFS_ENABLED=false
+RUN VITE_SERVICE_UNIT_TARIFFS_ENABLED="$VITE_SERVICE_UNIT_TARIFFS_ENABLED" npm run build
 
 FROM nginx:1.30-alpine3.24-slim
 ARG OCI_IMAGE_REVISION=unknown
