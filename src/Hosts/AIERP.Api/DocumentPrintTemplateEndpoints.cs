@@ -22,6 +22,8 @@ internal static class DocumentPrintTemplateEndpoints
         "purchase-request", "purchase-order", "purchase-delivery", "purchase-invoice"
     };
     private static readonly TemplateSettings Standard = new(null, []);
+    private static readonly HashSet<string> SalesOrderBlocks = new(StringComparer.Ordinal)
+        { "company", "subtitle", "after-lines", "notes", "footer" };
 
     internal static void MapDocumentPrintTemplateEndpoints(this WebApplication app)
     {
@@ -39,7 +41,7 @@ internal static class DocumentPrintTemplateEndpoints
         {
             if (GetAdmin(principal) is not { } actor) return Results.Forbid();
             if (!Kinds.Contains(kind)) return Results.NotFound();
-            if (TryBuild(input, Guid.NewGuid(), out var template) is { } errors) return Results.ValidationProblem(errors);
+            if (TryBuild(input, Guid.NewGuid(), kind, out var template) is { } errors) return Results.ValidationProblem(errors);
             return await ChangeAsync(db, actor, kind, "created", settings =>
             {
                 if (settings.Templates.Count >= MaxTemplates)
@@ -55,13 +57,17 @@ internal static class DocumentPrintTemplateEndpoints
         {
             if (GetAdmin(principal) is not { } actor) return Results.Forbid();
             if (!Kinds.Contains(kind)) return Results.NotFound();
-            if (TryBuild(input, id, out var template) is { } errors) return Results.ValidationProblem(errors);
+            if (TryBuild(input, id, kind, out var template) is { } errors) return Results.ValidationProblem(errors);
             return await ChangeAsync(db, actor, kind, "updated", settings =>
             {
-                if (!settings.Templates.Any(x => x.Id == id)) return new(null, Results.NotFound());
+                var existing = settings.Templates.SingleOrDefault(x => x.Id == id);
+                if (existing is null) return new(null, Results.NotFound());
                 if (settings.Templates.Any(x => x.Id != id && string.Equals(x.Name, template.Name, StringComparison.OrdinalIgnoreCase)))
                     return new(null, DuplicateName());
-                return new(settings with { Templates = settings.Templates.Select(x => x.Id == id ? template : x).ToArray() }, Results.Ok(template));
+                // A legacy update that omitted the field must not erase an existing ordered design.
+                var updated = input.BlockOrder.ValueKind == JsonValueKind.Undefined
+                    ? template with { BlockOrder = existing.BlockOrder } : template;
+                return new(settings with { Templates = settings.Templates.Select(x => x.Id == id ? updated : x).ToArray() }, Results.Ok(updated));
             }, ct);
         });
 
@@ -121,7 +127,7 @@ internal static class DocumentPrintTemplateEndpoints
             ? new(tenantId, userId)
             : null;
 
-    private static Dictionary<string, string[]>? TryBuild(TemplateInput input, Guid id, out TemplateView template)
+    private static Dictionary<string, string[]>? TryBuild(TemplateInput input, Guid id, string kind, out TemplateView template)
     {
         var errors = new Dictionary<string, string[]>();
         string Text(string? value, string field, int maximum, bool required = false, bool multiline = false)
@@ -144,15 +150,38 @@ internal static class DocumentPrintTemplateEndpoints
         var layout = input.Layout ?? "classic";
         if (layout is not ("classic" or "modern" or "compact"))
             errors["layout"] = ["Geçerli bir tasarım seçin."];
-        template = new(id, name, title, subtitle, footer, input.ShowLogo ?? true, input.ShowNotes ?? true, accentColor.ToUpperInvariant(), layout);
+        string[]? blockOrder = null;
+        if (input.BlockOrder.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
+        {
+            if (kind != "sales-order" || input.BlockOrder.ValueKind != JsonValueKind.Array || input.BlockOrder.GetArrayLength() != SalesOrderBlocks.Count)
+                errors["blockOrder"] = ["Bileşen sırası yalnız Satış Siparişi için kullanılabilir ve tanımlı tüm konumları içermelidir."];
+            else
+            {
+                var blocks = new List<string>();
+                var remaining = new HashSet<string>(SalesOrderBlocks, StringComparer.Ordinal);
+                foreach (var element in input.BlockOrder.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.String || element.GetString() is not { } value || !remaining.Remove(value))
+                    {
+                        errors["blockOrder"] = ["Tanımlı her bileşen ve alt alan ayırıcısı bir kez kullanılmalıdır."];
+                        break;
+                    }
+                    blocks.Add(value);
+                }
+                if (remaining.Count == 0) blockOrder = blocks.ToArray();
+            }
+        }
+        template = new(id, name, title, subtitle, footer, input.ShowLogo ?? true, input.ShowNotes ?? true, accentColor.ToUpperInvariant(), layout, blockOrder);
         return errors.Count > 0 ? errors : null;
     }
 
     internal sealed record TemplateInput(string? Name, string? Title, string? Subtitle = null, string? Footer = null,
-        bool? ShowLogo = null, bool? ShowNotes = null, string? AccentColor = null, string? Layout = null);
+        bool? ShowLogo = null, bool? ShowNotes = null, string? AccentColor = null, string? Layout = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement BlockOrder = default);
     internal sealed record SetDefaultInput([property: JsonRequired] Guid? TemplateId);
     internal sealed record TemplateView(Guid Id, string Name, string Title, string Subtitle, string Footer, bool ShowLogo,
-        bool ShowNotes, string AccentColor, string Layout);
+        bool ShowNotes, string AccentColor, string Layout,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? BlockOrder = null);
     internal sealed record TemplateCollection(string Kind, Guid? DefaultTemplateId, IReadOnlyList<TemplateView> Templates);
     private sealed record TemplateSettings(Guid? DefaultTemplateId, IReadOnlyList<TemplateView> Templates);
     private sealed record Change(TemplateSettings? Next, IResult Result);
