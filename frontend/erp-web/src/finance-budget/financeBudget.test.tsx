@@ -134,9 +134,9 @@ describe('Bütçe Planlama (characterization)', () => {
     await startNew();
     expect(screen.getAllByRole('heading', { level: 1 }).map(node => node.textContent)).toEqual(['Yeni bütçe taslağı']);
     const form = screen.getByRole('form', { name: 'Yeni bütçe taslağı' });
-    expect(within(form).getAllByRole('button', { name: 'Kaydet', exact: true })).toHaveLength(1);
-    expect(within(form).getAllByRole('button', { name: 'Vazgeç', exact: true })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Kaydet', exact: true })).toHaveLength(1);
+    expect(within(form).getAllByRole('button', { name: /^Kaydet$/ })).toHaveLength(1);
+    expect(within(form).getAllByRole('button', { name: /^Vazgeç$/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Kaydet$/ })).toHaveLength(1);
     expect((within(form).getByLabelText('Baz para birimi') as HTMLInputElement).readOnly).toBe(true);
     fillNewDraft();
     fireEvent.click(within(form).getByRole('button', { name: 'Satır ekle' }));
