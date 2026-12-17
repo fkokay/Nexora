@@ -38,11 +38,22 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
   border-color: var(--trade-accent) !important;
   color: var(--nx-brand-ink) !important;
 }
-/* Use the results toolbar's shared leading lane for Filter and New; the More group stays trailing. */
-#root .app-shell [data-foreign-trade-case-list] .list-workspace-commands > .page-shell-bar {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
+/* Filter and New start the results toolbar. Keep the compact desktop action budget so
+   moving the controls does not also promote the existing More commands. */
+@media (min-width: 1050px) {
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands {
+    position: relative;
+  }
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands > .page-shell-bar {
+    flex: 0 1 200px;
+    min-width: 0;
+  }
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands > .page-shell-bar > .page-shell-bar-right {
+    position: absolute;
+    inset-inline-end: 8px;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+  }
 }
 @media (max-width: 760px) {
   #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filters {
