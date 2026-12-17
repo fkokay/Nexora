@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, Ellipsis, Search, X } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./search-select-control.css";
@@ -211,12 +211,12 @@ export function SearchMultiSelect({ label, values, choices, onChange, mode = "in
           else if (inlineOpen) ui.restore();
           else setSurface("inline");
         }}>
-        {mainMode === "popup" ? <Plus size={16} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+        {mainMode === "popup" ? <Ellipsis size={16} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
       </button>
       {mode === "both" && <button ref={shortcut} type="button" className="nx-find-select-trigger nx-find-select-shortcut"
         aria-label={label + " seçim penceresi"} title="Seçim penceresi" aria-haspopup="dialog" aria-expanded={popupOpen}
         aria-controls={popupOpen ? id : undefined} disabled={disabled} onClick={openPopup}>
-        <Plus size={16} aria-hidden="true" />
+        <Ellipsis size={16} aria-hidden="true" />
       </button>}
     </div>
     {ui.panel(<ChoiceList label={label} choices={options} values={values} multi maximum={maximum} listId={id}

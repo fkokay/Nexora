@@ -61,7 +61,7 @@ export default function SearchableRecordPicker({
   overlayClassName,
   maxVisibleOptions = 50,
   totalCount,
-  triggerVariant = "dropdown",
+  triggerVariant = "ellipsis",
   triggerLabel,
   locale = "tr",
   serverFiltered = false,

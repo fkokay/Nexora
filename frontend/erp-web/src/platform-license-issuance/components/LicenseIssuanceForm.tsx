@@ -1,7 +1,7 @@
 import type { FormEvent, FormEventHandler, Ref } from "react";
 import {
   Check,
-  ChevronDown,
+  Ellipsis,
   LoaderCircle,
   Search,
   ShieldCheck,
@@ -162,7 +162,7 @@ export function LicenseIssuanceForm({
                       ? `${selectedTenant.name} · ${selectedTenant.slug}`
                       : "Firma seçin"}
                   </span>
-                  <ChevronDown size={16} aria-hidden="true" />
+                  <Ellipsis size={16} aria-hidden="true" />
                 </button>
                 {tenantPickerOpen && (
                   <div
