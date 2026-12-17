@@ -43,6 +43,8 @@ const statement = (from: string, to: string) => ({
     ...(purchaseDocuments ? [
       line('p1', '2026-03-01', 'Credit', 1100, 10900, 'Sentetik alış faturası', { sourceType: 'PurchaseInvoice', sourceCode: 'QA-APM-0001', sourceOpenId: 'purchase-fixture' }),
       line('p2', '2026-03-02', 'Debit', 400, 11300, 'Sentetik tedarikçi ödemesi', { sourceType: 'SupplierPayment', sourceCode: 'QA-PAY-0001', sourceOpenId: 'purchase-fixture' }),
+      line('standalone-1', '2026-03-03', 'Debit', 2500, 8800, 'Serbest ödeme', { sourceType: 'StandaloneSupplierPayment', sourceCode: 'QA-FREE-0001', sourceOpenId: 'free-payment-fixture' }),
+      line('standalone-denied', '2026-03-04', 'Debit', 10, 8790, 'Kısıtlı serbest ödeme', { sourceType: 'StandaloneSupplierPayment', sourceCode: 'QA-FREE-DENIED', sourceOpenId: null }),
       line('p3', '2026-03-03', 'Credit', 10, 11290, 'Bağlantısız alış kaydı', { sourceType: 'PurchaseInvoice', sourceCode: 'QA-UNLINKED', sourceOpenId: null }),
     ] : []),
     line('l1', '2026-03-05', 'Debit', 150000, 162000, 'Satış faturası SF-2026-0012',
@@ -287,8 +289,12 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
       fireEvent.click(invoice);
       fireEvent.click(payment);
-      await waitFor(() => expect(opened).toHaveLength(2), T);
-      for (const request of opened) expect(request).toMatchObject({
+      const standalone = screen.getByRole('button', { name: 'Belgeye git: QA-FREE-0001' });
+      expect(screen.getByText('QA-FREE-DENIED').closest('button')).toBeNull();
+      fireEvent.click(standalone);
+      await waitFor(() => expect(opened).toHaveLength(3), T);
+      expect(opened[2]).toMatchObject({ page: 'supplier-payment-view', params: { id: 'free-payment-fixture' }, replace: false });
+      for (const request of opened.slice(0, 2)) expect(request).toMatchObject({
         page: 'purchase-invoice-view', params: { id: 'purchase-fixture' }, replace: false,
       });
       expect(calls.every(({method}) => method === 'GET')).toBe(true);

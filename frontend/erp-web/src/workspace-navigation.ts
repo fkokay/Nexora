@@ -75,6 +75,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'purchase-invoice-view': { tr: 'Satınalma Faturası', en: 'Purchase invoice' },
   'customer-account-closing': { tr: 'Hesap Kapatma', en: 'Account matching' },
   'supplier-free-payment': { tr: 'Serbest Ödeme', en: 'Standalone payment' },
+  'supplier-payment-view': { tr: 'Serbest Ödeme Belgesi', en: 'Standalone payment document' },
   'customer-payment-terms': { tr: 'Ödeme Vadeleri', en: 'Payment terms' },
   'screen-views': { tr: 'Ekran Düzenleri', en: 'Screen layouts' },
   'custom-lists': { tr: 'Dinamik Listeler', en: 'Dynamic lists' },

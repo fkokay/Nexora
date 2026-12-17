@@ -8,6 +8,7 @@ export const LEDGER_SOURCE_LABELS: Record<string, string> = {
   PurchaseInvoice: "Alış faturası",
   PurchaseInvoiceDraft: "Alış faturası taslağı",
   SupplierPayment: "Tedarikçi ödemesi",
+  StandaloneSupplierPayment: "Serbest ödeme",
   SupplierReturn: "Alış iadesi",
 };
 
@@ -26,6 +27,7 @@ export function ledgerSourceTarget(line: Pick<CustomerStatementLine, "sourceType
     case "SalesReturn": return { page: "sales-returns", params: { returnId: id } };
     case "PurchaseInvoice":
     case "SupplierPayment": return { page: "sales-purchase-invoices", params: { invoiceId: id } };
+    case "StandaloneSupplierPayment": return { page: "supplier-payment-view", params: { id } };
     case "PurchaseInvoiceDraft": return { page: "sales-purchase-invoice-drafts", params: { draftId: id } };
     case "SupplierReturn": return { page: "sales-purchase-returns", params: { returnId: id } };
     default: return null;

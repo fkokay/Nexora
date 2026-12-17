@@ -74,8 +74,8 @@ internal static class CustomerStatementSources
                 : k.SalesReturnId is { } sr ? new("SalesReturn", sr, Code(salesReturns, sr, x => x), salesReturns.ContainsKey(sr) ? sr : null)
                 : k.PurchaseInvoiceId is { } pi ? new("PurchaseInvoice", pi, Code(purchaseInvoices, pi, x => x), purchaseInvoices.ContainsKey(pi) ? pi : null)
                 : k.PurchaseInvoiceDraftId is { } pd ? new("PurchaseInvoiceDraft", pd, Code(drafts, pd, x => x), drafts.ContainsKey(pd) ? pd : null)
-                : k.SupplierPaymentId is { } sp ? new(payments.GetValueOrDefault(sp)?.IsCounterpartyRefund == true ? "CustomerRefund" : "SupplierPayment", sp, Code(payments, sp, x => x.Code),
-                    payments.TryGetValue(sp, out var payment) ? payment.PurchaseInvoiceId : null)
+                : k.SupplierPaymentId is { } sp ? new(payments.GetValueOrDefault(sp) is { } p ? p.IsCounterpartyRefund ? "CustomerRefund" : p.PurchaseInvoiceId is null ? "StandaloneSupplierPayment" : "SupplierPayment" : "SupplierPayment", sp, Code(payments, sp, x => x.Code),
+                    payments.TryGetValue(sp, out var payment) ? payment.PurchaseInvoiceId ?? (payment.IsCounterpartyRefund ? null : sp) : null)
                 : k.SupplierReturnId is { } su ? new("SupplierReturn", su, Code(supplierReturns, su, x => x), supplierReturns.ContainsKey(su) ? su : null)
                 : null;
             if (source is not null) result[entryId] = source;

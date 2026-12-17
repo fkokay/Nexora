@@ -2056,9 +2056,19 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             run: (row, opener) => runtime.runRowAction(component, button, row, opener),
           }];
         }) : [];
+        if (component[customerLedgerPresentation] === "document-links" && runtime.rights.view === true) {
+          rowActions.push({ id: "standalone-payment-document", label: "Belgeye git ›",
+            visible: (row) => row.sourceType === "StandaloneSupplierPayment",
+            disabled: (row) => typeof row.sourceOpenId === "string" && row.sourceOpenId ? null : "Ödeme belgesi açılamıyor.",
+            run: (row) => {
+              if (typeof row.sourceOpenId === "string" && row.sourceOpenId)
+                openWorkspacePage({ page: "supplier-payment-view", params: { id: row.sourceOpenId }, replace: false, from: runtime.tabKey });
+            },
+          });
+        }
         // The document number uses the same visible, enabled and authorized ERP navigation as the row menu.
         const documentActions = component[customerLedgerPresentation] === "document-links"
-          ? rowActions.filter(({ id }) => runtime.buttonById[id]?.props?.actionType === "erpPage") : [];
+          ? rowActions.filter(({ id }) => id === "standalone-payment-document" || runtime.buttonById[id]?.props?.actionType === "erpPage") : [];
         const invoiceList = runtime.tabKey === "sales-invoices" && runtime.queryById[queryName]?.operation === "satis.fatura.listele"
           && runtime.rights.view === true;
         const cellAction = invoiceList ? (code: string, row: Record<string, unknown>) => {
@@ -5761,7 +5771,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
         : item.id === "secimIpucu" && item.type === "alert"
           ? { ...item, [customerLedgerPresentation]: "empty" }
           : item.id === "liste" && item.type === "dataTable"
-            ? { ...item, [customerLedgerPresentation]: "document-links" } : item);
+            ? { ...item, props: { ...item.props,
+                valueLabels: [...(Array.isArray(item.props?.valueLabels) ? item.props.valueLabels : []), "sourceType:StandaloneSupplierPayment=Serbest ödeme"] },
+                [customerLedgerPresentation]: "document-links" } : item);
     }
     isV2 = definition.schemaVersion === 2;
     if (isV2) queryDefinitions = readPageQueries(definition);

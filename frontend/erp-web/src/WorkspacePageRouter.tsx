@@ -192,6 +192,8 @@ type RouterProps = Props & {
 const nonBuiltInPrefixes = ["custom-page:", "custom-page-preview:", "module:"];
 const isBuiltInPageKey = (key: string) => !nonBuiltInPrefixes.some((prefix) => key.startsWith(prefix));
 
+const SupplierPaymentViewPage = lazy(() => import("./customers/components/SupplierPaymentViewPage"));
+
 export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   const key = props.page;
   const createKind = requestCreateKind(key);
@@ -202,6 +204,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   if (key === SALES_REQUEST_VIEW_PAGE || key === SALES_REQUEST_EDIT_PAGE)
     return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
       token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
+  if (key === "supplier-payment-view") return <SupplierPaymentViewPage key={props.tenant.id} token={props.token} />;
   if (key === "purchase-invoice-view") return <PurchaseInvoiceViewPage token={props.token} />;
   if (key === "sales-invoice-view") return <SalesInvoiceViewPage token={props.token} role={props.tenant.role} />;
   if (key === "customer-account-closing") return <AccountClosingPage key={props.tenant.id} token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;

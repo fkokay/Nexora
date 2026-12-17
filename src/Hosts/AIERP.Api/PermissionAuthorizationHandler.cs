@@ -67,7 +67,9 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
             // Resolve the tenant database only for resource-level checks. Authentication
             // and tenant selection run before a tenant database has been selected.
             var tenantDb = http.RequestServices.GetRequiredService<TenantDbContext>();
-            var resourceAttributes = await ResolveResourceAttributesAsync(tenantDb, tenantId, resolved.Permission.ResourceType, resourceId, http.RequestAborted);
+            var resourceAttributes = resolved.Permission.Code == "erp.supplier-payments.read"
+                ? await ResolveSupplierPaymentAttributesAsync(tenantDb, tenantId, resourceId, http.RequestAborted)
+                : await ResolveResourceAttributesAsync(tenantDb, tenantId, resolved.Permission.ResourceType, resourceId, http.RequestAborted);
             if (resourceAttributes is not null)
             {
                 var attributes = new Dictionary<string, string>(resolved.Attributes, StringComparer.OrdinalIgnoreCase);
@@ -113,6 +115,14 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
         "erp.sales-quotes", "erp.sales-orders", "erp.purchase-requests", "erp.purchase-orders", "erp.sales-invoices",
         "erp.sales-deliveries", "erp.purchase-receipts", "erp.purchase-invoices", "erp.customers"
     };
+
+    private static async Task<Dictionary<string, string>?> ResolveSupplierPaymentAttributesAsync(TenantDbContext db, Guid tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id
+            && x.PurchaseInvoiceId == null && !x.IsCounterpartyRefund)
+            .Select(x => new { x.Status, x.SupplierId }).SingleOrDefaultAsync(ct);
+        return row is null ? null : ResourceAttributes(row.Status.ToString(), supplierId: row.SupplierId);
+    }
 
     private static async Task<Dictionary<string, string>?> ResolveResourceAttributesAsync(TenantDbContext db, Guid tenantId, string resourceType, Guid id,
         CancellationToken cancellationToken)

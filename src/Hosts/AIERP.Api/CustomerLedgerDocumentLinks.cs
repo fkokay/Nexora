@@ -15,7 +15,7 @@ internal static class CustomerLedgerDocumentLinks
         if (!Guid.TryParse(principal.FindFirstValue("sub"), out var userId)
             || principal.FindFirstValue("role") is not { Length: > 0 } role) return [];
 
-        // Collection/payment routes open their allocated invoice, not the collection/payment id.
+        // Allocated collections/payments open their invoices; standalone supplier payments open their own document.
         var candidates = sources.Where(x => x.OpenId.HasValue)
             .Select(x => (Type: x.Type, Id: x.OpenId!.Value)).Distinct().ToList();
         var checks = new List<((string Type, Guid Id) Key, ResolvedPlatformPermission Permission)>();
@@ -55,6 +55,15 @@ internal static class CustomerLedgerDocumentLinks
             foreach (var key in purchase)
                 if (invoices.TryGetValue(key.Id, out var entry))
                     Check(key, "/api/purchasing/invoices", entry.Status.ToString(), supplierId: entry.SupplierId);
+        }
+        var standalone = candidates.Where(x => x.Type == "StandaloneSupplierPayment").Select(x => x.Id).ToArray();
+        if (standalone.Length > 0)
+        {
+            var payments = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && standalone.Contains(x.Id)
+                && x.PurchaseInvoiceId == null && !x.IsCounterpartyRefund)
+                .Select(x => new { x.Id, x.Status, x.SupplierId }).ToListAsync(ct);
+            foreach (var entry in payments)
+                Check(("StandaloneSupplierPayment", entry.Id), "/api/purchasing/payments", entry.Status.ToString(), supplierId: entry.SupplierId);
         }
         var drafts = candidates.Where(x => x.Type == "PurchaseInvoiceDraft").Select(x => x.Id).ToArray();
         if (drafts.Length > 0)
