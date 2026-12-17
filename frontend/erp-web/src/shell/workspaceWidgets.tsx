@@ -65,7 +65,7 @@ export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
   // Settings categories (including old direct links) own their entire workspace.
   if (settingsCategoryForRoute(page) || page === "inventory-stock-card" || page === "manufacturing-work-centers" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
-  if (page === "fixed-asset-depreciation-run" || page === "foreign-trade") return false;
+  if (page === "fixed-asset-depreciation-run" || page === "foreign-trade" || page === "manufacturing-oee") return false;
   if (page === "manufacturing-quality") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;

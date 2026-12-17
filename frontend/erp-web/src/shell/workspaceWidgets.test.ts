@@ -68,6 +68,8 @@ describe("workspace widgets", () => {
 
   it("does not mount widgets on the redesigned work center list", () => {
     expect(workspacePageUsesWidgets("manufacturing-work-centers", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-oee", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-orders", {})).toBe(true);
     expect(workspacePageUsesWidgets("manufacturing-recipes", {})).toBe(true);
   });
 

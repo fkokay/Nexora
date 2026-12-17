@@ -16,7 +16,7 @@ vi.mock("../authApi",()=>({authenticatedFetch:vi.fn(async(url:string,_token:stri
   const method=init?.method??"GET";calls.push({url,method,body:init?.body?JSON.parse(String(init.body)):null});
   if(url.endsWith("/complete") && completionRequest) return completionRequest();
   if(url.startsWith("/api/manufacturing/operations")) return new Response(JSON.stringify(operationRows),{status:200});
-  if(url.startsWith("/api/manufacturing/oee")) return new Response(JSON.stringify(oeePayload),{status:200});
+  if(url.startsWith("/api/manufacturing/oee")) return new Response(JSON.stringify(typeof oeePayload === "function" ? await oeePayload(url) : oeePayload),{status:200});
   if(url.startsWith("/api/manufacturing/capacity-load")) {
     const payload = typeof capacityPayload === "function" ? await capacityPayload(url) : capacityPayload;
     return new Response(JSON.stringify(payload), { status: 200 });
@@ -188,12 +188,56 @@ describe("manufacturing workbench pages",()=>{
   it("shows OEE indicators and work-center metrics, then filters and reloads when a row is selected",async()=>{
     oeePayload={from:"2026-11-01",to:"2026-11-30",workCenters:[{id:"wc1",code:"WC-1",name:"Kesim",isActive:true,availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,goodQuantity:90,scrapQuantity:10,availabilityPercent:40,performancePercent:125,qualityPercent:90,oeePercent:45,completedOperationCount:2,orderCount:1}],total:{availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,goodQuantity:90,scrapQuantity:10,availabilityPercent:40,performancePercent:125,qualityPercent:90,oeePercent:45,completedOperationCount:2,orderCount:1},daily:[{date:"2026-11-30",availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,oeePercent:45,completedOperationCount:2}]};
     const {container}=render(<OeePage token="token"/>);
-    expect(await screen.findByText("Verimlilik (OEE)")).toBeTruthy();expect(screen.getAllByText("%45").length).toBeGreaterThanOrEqual(1);expect(screen.getAllByText("%125").length).toBeGreaterThanOrEqual(1);expect(screen.getByText("WC-1")).toBeTruthy();expect(screen.getByText("Kesim")).toBeTruthy();
+    expect(await screen.findByText("WC-1")).toBeTruthy();expect(screen.getByText("Verimlilik (OEE)")).toBeTruthy();expect(screen.getAllByText("%45").length).toBeGreaterThanOrEqual(1);expect(screen.getAllByText("%125").length).toBeGreaterThanOrEqual(1);expect(screen.getByText("Kesim")).toBeTruthy();
     const filters=screen.getByRole("group",{name:"OEE süzgeçleri"});
-    expect(filters.classList.contains("nx-filter-panel")).toBe(true);
-    expect(container.querySelector(".nx-summary-row")!.compareDocumentPosition(filters)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("row")[1]);
+    expect(filters.classList.contains("moee-filters")).toBe(true);
+    expect(filters.compareDocumentPosition(container.querySelector(".moee-metrics")!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("table",{name:"İş merkezi verimliliği"}).closest(".advanced-grid")).not.toBeNull();
+    expect(screen.getByText(/aynı üretim birden çok merkezde/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"İş merkezi: WC-1 Kesim"}));
     await waitFor(()=>expect(calls.some(x=>x.url.startsWith("/api/manufacturing/oee")&&x.url.includes("workCenterId=wc1"))).toBe(true));
+  });
+  it("does not connect null days or clamp values above 100 in the daily trend", async () => {
+    const daily = [54, 62, null, 105, 72].map((oeePercent, i)=>({
+      date: "2026-11-"+(21 + i), availableMinutes: 480, operatingMinutes: 300, plannedMinutes: 250,
+      oeePercent, completedOperationCount: oeePercent===null ? 0 : 1,
+    }));
+    oeePayload = { workCenters: [], total: { availableMinutes: 2400, operatingMinutes: 1200, plannedMinutes: 1000,
+      goodQuantity: 25, scrapQuantity: 0, availabilityPercent: 50, performancePercent: 83.33,
+      qualityPercent: 100, oeePercent: 41.67, completedOperationCount: 4 }, daily };
+    render(<OeePage token="token"/>);
+    const trend=await screen.findByRole("img",{name:"Günlük OEE eğilimi"});
+    expect(trend.querySelectorAll("polyline")).toHaveLength(2);
+    expect(trend.querySelectorAll("circle")).toHaveLength(4);
+    const above=trend.querySelector("circle title")?.parentElement;
+    expect(above).toBeTruthy();
+    expect(trend.textContent).toContain("%125");
+    expect(trend.textContent).toContain("%105");
+  });
+  it("shows an informative empty trend, not a zero-quality or zero-OEE line", async () => {
+    oeePayload = { workCenters: [], total: { availableMinutes: 480, operatingMinutes: 0, plannedMinutes: 0,
+      goodQuantity: 0, scrapQuantity: 0, availabilityPercent: 0, performancePercent: null,
+      qualityPercent: null, oeePercent: null, completedOperationCount: 0 }, daily: [] };
+    const {container}=render(<OeePage token="token"/>);
+    await screen.findByText("Bu aralıkta tamamlanan operasyon yok.");
+    expect(screen.queryByRole("img",{name:"Günlük OEE eğilimi"})).toBeNull();
+    expect(Array.from(container.querySelectorAll(".moee-metrics dd"), item=>item.textContent)).toEqual(["—","%0","—","—"]);
+    expect(calls.every(call=>call.method==="GET")).toBe(true);
+  });
+  it("ignores a stale OEE response after a date changes", async () => {
+    let late!: (value: unknown)=>void;
+    const buildPayload = (value: number)=>({workCenters: [], daily: [], total: {
+      availableMinutes: 480, operatingMinutes: 480, plannedMinutes: 480, goodQuantity: value, scrapQuantity: 100-value,
+      availabilityPercent: 100, performancePercent: 100, qualityPercent: value, oeePercent: value, completedOperationCount: 1,
+    }});
+    oeePayload = (url: string) => url.includes("from=2026-11-10") ? buildPayload(64)
+      : new Promise(resolve=>{ late=resolve; });
+    const {container}=render(<OeePage token="token"/>);
+    await waitFor(()=>expect(late).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Başlangıç tarihi"),{target:{value:"2026-11-10"}});
+    await waitFor(()=>expect(container.querySelector(".moee-metrics dd")?.textContent).toBe("%64"));
+    await act(async()=>late(buildPayload(49)));
+    expect(container.querySelector(".moee-metrics dd")?.textContent).toBe("%64");
   });
   it("keeps the capacity calendar and opens its daily allocations in the common grid",async()=>{
     capacityPayload={

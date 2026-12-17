@@ -1,1 +1,78 @@
-.manufacturing-oee{min-width:0}.manufacturing-oee .moee-row button{text-align:start;color:var(--nx-text)}.manufacturing-oee .moee-row button small{display:block;margin-top:3px;color:var(--nx-muted);font-size:11px;font-weight:500}.manufacturing-oee .moee-row:hover{background:color-mix(in srgb,var(--nx-primary) 5%,var(--nx-surface))}.manufacturing-oee tfoot th,.manufacturing-oee tfoot td{border-top:2px solid var(--nx-border);font-weight:700}.moee-percent{display:grid;gap:4px;min-width:64px;font-variant-numeric:tabular-nums}.moee-percent>i{display:block;height:4px;overflow:hidden;border-radius:3px;background:var(--nx-border)}.moee-percent>i>u{display:block;height:100%;background:var(--nx-primary);text-decoration:none}.moee-percent.is-ok>i>u{background:var(--nx-ok)}.moee-percent.is-warn>i>u{background:var(--nx-warn)}.moee-percent.is-bad>i>u{background:var(--nx-bad)}.moee-trend{margin-top:20px;padding:14px 16px;border:1px solid var(--nx-border);border-radius:10px;background:var(--nx-surface)}.moee-trend h2{margin:0 0 8px;font-size:16px}.moee-chart-wrap{overflow:auto}.moee-chart{display:block;width:100%;min-width:620px;height:175px;overflow:visible}.moee-chart line{stroke:var(--nx-border);stroke-width:1}.moee-chart text{fill:var(--nx-muted);font:11px sans-serif}.moee-chart polyline{stroke:var(--nx-primary);stroke-width:2}.moee-chart circle{fill:var(--nx-primary)}.moee-note{margin:10px 2px;color:var(--nx-muted);font-size:11px}
+.manufacturing-oee {
+  --moee-navy: #0a192f;
+  --moee-gold: #f6c23e;
+  --moee-light: #f8f9fa;
+  --moee-paper: var(--moee-light);
+  --moee-ink: var(--moee-navy);
+  --moee-border: color-mix(in srgb, var(--moee-ink) 21%, var(--moee-paper));
+  --moee-muted: color-mix(in srgb, var(--moee-ink) 71%, var(--moee-paper));
+  --moee-subtle: color-mix(in srgb, var(--moee-ink) 5%, var(--moee-paper));
+  --moee-highlight: color-mix(in srgb, var(--moee-gold) 11%, var(--moee-paper));
+  min-width: 0;
+}
+:root[data-theme="dark"] .manufacturing-oee { --moee-paper: var(--moee-navy); --moee-ink: var(--moee-light); }
+.manufacturing-oee :is(.moee-panel, .moee-filters, .moee-metrics) { min-width: 0; border: 1px solid var(--moee-border); border-radius: 5px; color: var(--moee-ink); }
+.manufacturing-oee .moee-filters { display: grid; grid-template-columns: minmax(125px, 1fr) minmax(125px, 1fr) minmax(180px, 1.7fr); gap: 14px; margin-block-start: 14px; padding: 11px 14px; background: var(--moee-subtle); }
+.manufacturing-oee .moee-filters label { display: grid; gap: 5px; min-width: 0; color: var(--moee-muted); font-size: 12px; font-weight: 650; }
+.manufacturing-oee .moee-filters :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; margin: 0; padding: 0 8px; border: 1px solid var(--moee-border); border-radius: 4px; color: var(--moee-ink); background: var(--moee-paper); font: inherit; font-size: 13px; }
+.manufacturing-oee .moee-filters :is(input, select):focus-visible, .manufacturing-oee .moee-center-link:focus-visible { outline: 2px solid var(--moee-ink); outline-offset: 1px; }
+.manufacturing-oee .moee-error { margin-block: 10px; padding: 9px 13px; border-inline-start: 3px solid var(--moee-gold); background: var(--moee-highlight); color: var(--moee-ink); font-size: 13px; }
+.manufacturing-oee .moee-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 14px 0 17px; padding: 0; background: var(--moee-paper); }
+.manufacturing-oee .moee-metrics div { padding: 10px 14px 12px; min-width: 0; border-inline-start: 1px solid var(--moee-border); }
+.manufacturing-oee .moee-metrics div:first-child { border-inline-start: 3px solid var(--moee-gold); border-radius: 4px 0 0 4px; background: var(--moee-highlight); }
+.manufacturing-oee .moee-metrics dt { color: var(--moee-muted); font-size: 12px; font-weight: 600; }
+.manufacturing-oee .moee-metrics dd { margin: 1px 0 0; font-size: 25px; font-weight: 700; line-height: 1.25; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.manufacturing-oee .moee-panel { overflow: hidden; background: var(--moee-paper); }
+.manufacturing-oee .moee-panel-head { display: flex; justify-content: space-between; align-items: start; gap: 7px; padding: 9px 13px; }
+.manufacturing-oee .moee-panel-head h2 { margin: 0; font-size: 17px; font-weight: 680; letter-spacing: -.014em; }
+.manufacturing-oee .moee-panel-head p { margin: 2px 0 0; color: var(--moee-muted); font-size: 12px; }
+.manufacturing-oee .moee-panel-head small { color: var(--moee-muted); font-size: 11px; white-space: nowrap; }
+.manufacturing-oee .moee-centers .tenant-page-embedded-grid { margin: 0; min-width: 0; }
+.manufacturing-oee .moee-centers :is(.advanced-grid, .advanced-grid-scroll, .advanced-grid-footer) { border: 0; border-radius: 0; box-shadow: none; }
+.manufacturing-oee .moee-centers .advanced-grid-toolbar { display: none; }
+.manufacturing-oee .moee-centers .advanced-grid-scroll { border-block-start: 1px solid var(--moee-border); }
+.manufacturing-oee .moee-centers table { width: 100%; min-width: 840px; font-variant-numeric: tabular-nums; }
+#root .app-shell .manufacturing-oee .moee-centers .advanced-grid-table > thead > tr > th { color: var(--moee-ink); background: var(--moee-subtle); }
+.manufacturing-oee .moee-centers thead th, .manufacturing-oee .moee-centers tfoot :is(th,td) { color: var(--moee-ink); background: var(--moee-subtle); }
+.manufacturing-oee .moee-centers tfoot :is(th,td) { font-weight: 650; }
+.manufacturing-oee .moee-center-link { border: 0; padding: 0; color: var(--moee-ink); background: transparent; font: inherit; text-align: start; cursor: pointer; }
+.manufacturing-oee .moee-center-link strong { display: block; text-decoration: underline; text-underline-offset: 2px; }
+.manufacturing-oee .moee-center-name { display: block; margin-block-start: 2px; color: var(--moee-muted); font-size: 11px; white-space: normal; }
+.manufacturing-oee .moee-row:hover { background: var(--moee-subtle); }
+#root .app-shell .manufacturing-oee .moee-row td.moee-oee-cell, .manufacturing-oee .moee-row td.moee-oee-cell { color: var(--moee-ink); background: var(--moee-highlight); font-weight: 700; }
+.manufacturing-oee .moee-quantity-note { display: flex; align-items: start; gap: 6px; margin: 0; padding: 8px 13px; border-top: 1px solid var(--moee-border); color: var(--moee-muted); font-size: 11px; }
+.manufacturing-oee .moee-quantity-note svg { flex: none; }
+.manufacturing-oee .moee-trend { margin-top: 16px; }
+.manufacturing-oee .moee-chart-wrap { width: 100%; min-width: 0; }
+.manufacturing-oee .moee-chart { display: block; width: 100%; height: 186px; }
+.manufacturing-oee .moee-chart line { stroke: var(--moee-border); stroke-width: 1; stroke-dasharray: 4 4; }
+.manufacturing-oee .moee-chart line.moee-axis { stroke-dasharray: none; }
+.manufacturing-oee .moee-chart text { fill: var(--moee-muted); font: 11px "Segoe UI", sans-serif; }
+.manufacturing-oee .moee-chart polyline { stroke: var(--moee-gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.manufacturing-oee .moee-chart circle { fill: var(--moee-gold); stroke: var(--moee-navy); stroke-width: 1; }
+.manufacturing-oee :is(.moee-note, .moee-chart-key) { color: var(--moee-muted); font-size: 11px; line-height: 1.5; }
+.manufacturing-oee .moee-note { margin: 12px 0 0; }
+.manufacturing-oee .moee-chart-key { margin: 0; padding: 0 13px 10px; }
+.manufacturing-oee .moee-chart-empty { display: grid; place-content: center; text-align: center; min-height: 155px; margin: 0; padding: 13px; border-top: 1px solid var(--moee-border); color: var(--moee-muted); font-size: 13px; }
+
+@media (max-width: 650px) {
+  .manufacturing-oee .moee-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 9px; }
+  .manufacturing-oee .moee-filters label:nth-child(3) { grid-column: 1 / -1; }
+  .manufacturing-oee .moee-filters label { gap: 3px; font-size: 11px; }
+  .manufacturing-oee .moee-filters :is(input, select) { height: 33px; }
+  .manufacturing-oee .moee-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 11px 0 13px; }
+  .manufacturing-oee .moee-metrics div { padding: 7px 10px 8px; }
+  .manufacturing-oee .moee-metrics div:nth-child(n+3) { border-top: 1px solid var(--moee-border); }
+  .manufacturing-oee .moee-metrics div:nth-child(3) { border-inline-start: 0; }
+  .manufacturing-oee .moee-metrics dd { font-size: 22px; }
+  .manufacturing-oee .moee-panel-head { padding: 8px 10px; }
+  .manufacturing-oee .moee-panel-head h2 { font-size: 15px; }
+  .manufacturing-oee .moee-panel-head small { font-size: 10px; }
+  .manufacturing-oee .moee-quantity-note { padding: 7px 10px; }
+  .manufacturing-oee .moee-trend { margin-top: 13px; }
+  .manufacturing-oee .moee-chart { height: 132px; }
+  .manufacturing-oee .moee-chart-empty { min-height: 105px; }
+}
+
+#root .app-shell .manufacturing-oee .moee-centers .advanced-grid-table .advanced-grid-sort { font-size: 11px; }
+#root .app-shell .manufacturing-oee .moee-filters :is(input, select) { border-color: var(--moee-border); border-radius: 4px; background: var(--moee-paper); color: var(--moee-ink); }
