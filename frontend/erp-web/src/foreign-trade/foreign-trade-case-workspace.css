@@ -1,14 +1,14 @@
 /* The approved standard case list keeps the shared grid and ERP chrome. */
 #root .app-shell [data-foreign-trade-case-list] {
   --trade-control-height: 38px;
-  --trade-ink: #0a192f;
-  --trade-paper: #f8f9fa;
-  --trade-accent: #f6c23e;
+  --trade-ink: var(--nx-brand-ink);
+  --trade-paper: var(--nx-filter-panel);
+  --trade-accent: var(--nx-brand-accent);
   --workspace-filter-ink: var(--trade-ink);
 }
 html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
   --trade-ink: var(--nx-text);
-  --trade-paper: var(--erp-surface);
+  --trade-paper: var(--nx-surface);
 }
 #root .app-shell [data-foreign-trade-case-list] :is(.list-workspace-filters, .list-workspace-commands) {
   background: var(--trade-paper);
@@ -39,7 +39,7 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
 #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-commands .page-shell-action[data-command="new"]:not([aria-disabled="true"]) {
   background: var(--trade-accent) !important;
   border-color: var(--trade-accent) !important;
-  color: #0a192f !important;
+  color: var(--nx-brand-ink) !important;
 }
 @media (min-width: 1050px) {
   #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands {
