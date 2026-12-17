@@ -757,6 +757,6 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 }
 @media (max-width: 879px) {
   #root .app-shell [data-hr-leave-filters] .list-workspace-filters {
-    max-height: min(380px, 55dvh);
+    max-height: min(420px, 58dvh);
   }
 }
