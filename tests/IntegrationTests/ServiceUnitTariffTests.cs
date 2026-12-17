@@ -1,3 +1,5 @@
+extern alias Api;
+
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -242,9 +244,9 @@ public sealed class ServiceUnitTariffTests
         builder.Services.AddAuthentication("service-tariff-test")
             .AddScheme<AuthenticationSchemeOptions, FixtureIdentity>("service-tariff-test", _ => { });
         builder.Services.AddSingleton<IPlatformPermissionAuthorizer>(new FixturePermissions());
-        builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        builder.Services.AddScoped<IAuthorizationHandler, Api::PermissionAuthorizationHandler>();
         builder.Services.AddAuthorization(options =>
-            options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new PermissionRequirement()).Build());
+            options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new Api::PermissionRequirement()).Build());
         await using var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
