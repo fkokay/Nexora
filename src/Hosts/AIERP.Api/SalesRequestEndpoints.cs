@@ -21,7 +21,7 @@ public static class SalesRequestEndpoints
 
         requests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, string? q = null,
             SalesRequestStatus? status = null, DateOnly? dateFrom = null, DateOnly? dateTo = null,
-            DateOnly? neededByFrom = null, DateOnly? neededByTo = null, int page = 1, int pageSize = 25) =>
+            DateOnly? neededByFrom = null, DateOnly? neededByTo = null, int page = 1, int pageSize = 25, string? requestCode = null) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
             page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
@@ -35,6 +35,11 @@ public static class SalesRequestEndpoints
             if (dateTo is { } end) query = query.Where(x => x.RequestDate <= end);
             if (neededByFrom is { } needStart) query = query.Where(x => x.NeededByDate >= needStart);
             if (neededByTo is { } needEnd) query = query.Where(x => x.NeededByDate <= needEnd);
+            if (!string.IsNullOrWhiteSpace(requestCode))
+            {
+                var exactCode = requestCode.Trim().ToUpperInvariant();
+                query = query.Where(x => x.Code == exactCode);
+            }
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var term = q.Trim();

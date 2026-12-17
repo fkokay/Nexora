@@ -8,6 +8,7 @@ import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
+import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
@@ -2843,6 +2844,31 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
+  const salesRequestToolbar = shell && !runtime.isPreview && !runtime.readOnly && page.source === "standard"
+    && page.code === "@sales-customer-requests" && barProps.openButton === "acDugmesi";
+  if (salesRequestToolbar) {
+    const recordCommand = (mode: "edit" | "view") => {
+      const edit = mode === "edit";
+      const id = edit ? "duzenleDugmesi" : "acDugmesi";
+      const item = flat.find((component) => component.id === id && component.type === "button");
+      const label = edit ? "Düzenle" : "Görüntüle";
+      if (!item || commands.open?.hidden || barCommandHidden(barProps, mode === "view" ? "view" : "open", barCommandVisible(barProps, runtime.scope)))
+        return { hidden: true };
+      const disabled = (current: PageRuntime) => !current.rights.view || !current.queryAllowed("talep")
+        || (edit && (!current.rights.update || !current.queryAllowed("guncelle"))) ? NO_OPERATION_RIGHT
+        : !current.selections.liste?.id ? "Bir talep seçin."
+        : !componentVisible(item, current) || componentDisabled(item, current)
+          ? disabledReasonOf(item, bindProps(item.props ?? {}, current.scope), current) || BUTTON_UNAVAILABLE
+          : busy ? BUTTON_UNAVAILABLE : undefined;
+      const disabledReason = disabled(runtime);
+      return { label, disabledReason, run: disabledReason ? undefined : () => {
+        if (!disabled(latest.current)) runButton(id);
+      } };
+    };
+    const view = recordCommand("view");
+    commands.open = recordCommand("edit");
+    commands.view = view;
+  }
   if (shell && runtime.standardListWorkspace === "customers" && page.code === "@customers" && commands.more) {
     const party = runtime.selections.liste;
     const entries = commands.more.filter((item) => !customerSalesActions.some((action) => action.id === item.id));
@@ -2903,7 +2929,9 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
   // Kayıt penceresi açıkken F2 aynı Yeni komutunu (onay dahil) çalıştırır. Gizli komutun (`hiddenCommands` / `commandWhen`)
   // `run`'ı yoktur: gizli Aç'ta satıra çift tıklama / Enter, gizli Yeni'de pencere içi F2 bir şey yapmaz.
   runtime.newCommand.current = commands.new?.run && !commands.new.disabledReason ? commands.new.run : null;
-  runtime.openCommand.current = commands.open?.run && !commands.open.disabledReason ? commands.open.run : null;
+  // Enter/double-click still open the read-only page, not the toolbar's Edit action.
+  const rowOpen = salesRequestToolbar ? commands.view : commands.open;
+  runtime.openCommand.current = rowOpen?.run && !rowOpen.disabledReason ? rowOpen.run : null;
   usePageCommands(commands);
   // Ctrl+F2 = Kaydet ve yeni (kayıt formlarındaki gibi): yalnız görünen sekmede ve açık pencere yokken.
   const saveAndNewRun = commands.barItems?.find((item) => item.id === SAVE_AND_NEW_COMMAND_ID);
@@ -5392,7 +5420,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const filtersRequired = filterInputs.some((component) => component.props?.required === true)
       || filterNames.some((name) => name && resultVisibility.includes(name + "."));
     const searchLabel = standardWorkspace === "inventory-stock" ? "Stok ara" : standardWorkspace === "customers" ? "Cari ara" : "Listede ara";
-    const headingSearch = filterView?.search ? <label className="list-workspace-search list-v2-search" title={filterView.search.hint || undefined}>
+    const exactSalesRequestSearch = standardWorkspace === "standard-list" && !runtime.isPreview && page.source === "standard"
+      && page.code === "@sales-customer-requests" && runtime.rights.view && runtime.queryAllowed("talepler") && runtime.queryAllowed("talep");
+    const headingSearch = filterView?.search ? exactSalesRequestSearch ? <SalesRequestExactSearch token={token} tabKey={tabKey}
+      id={filterView.searchInputId} label={searchLabel} value={filterView.values.search} hint={filterView.search.hint}
+      placeholder={filterView.search.placeholder} onChange={filterView.onSearch} />
+      : <label className="list-workspace-search list-v2-search" title={filterView.search.hint || undefined}>
       <Search size={16} aria-hidden="true" />
       <input type="search" id={filterView.searchInputId} aria-label={searchLabel} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} placeholder={filterView.search.placeholder}
         value={filterView.values.search} onChange={(event) => filterView.onSearch(event.target.value)} />

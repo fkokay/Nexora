@@ -1,5 +1,5 @@
 import { closeListRowMenu, listRowAction } from './listRowMenu';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesCustomerRequestsOperations.fixture.json';
 import { openWorkspacePage } from '../pageNavigation';
@@ -120,13 +120,99 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.bodyOf(h.writes()[0])).toEqual({ reason: 'Vazgeçildi' });
   });
 
-  it('opens read-only details in a view tab rather than a dialog', async () => {
+  it('replaces Aç with distinct Edit and View toolbar actions', async () => {
     h.setup(respond);
-    await h.select('ST-0011');
+    const row = await h.row('ST-0011');
+    expect(h.command('open').textContent).toContain('Düzenle');
+    expect(h.command('view').textContent).toContain('Görüntüle');
+    expect(off(h.command('open'))).toBe('true');
+    expect(off(h.command('view'))).toBe('true');
+    fireEvent.click(within(row).getByRole('cell', { name: 'Deneme Gıda' }));
+    await h.ready('view');
     await h.ready('open');
-    fireEvent.click(h.command('open'));
+    fireEvent.click(h.command('view'));
     await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-view', params: { id: R1 } }), T);
+    fireEvent.click(h.command('open'));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-edit', params: { id: R1 } }), T);
     expect(screen.queryByRole('dialog', { name: /Satış talebi · ST-0011/ })).toBeNull();
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('view remains enabled on quoted requests and row opening stays read-only', async () => {
+    h.setup(respond);
+    const row = await h.row('ST-0010');
+    fireEvent.click(within(row).getByRole('cell', { name: 'Deneme Gıda' }));
+    await h.ready('view');
+    expect(off(h.command('open'))).toBe('true');
+    fireEvent.click(h.command('view'));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-view', params: { id: R2 } }), T);
+    const openRow = await h.row('ST-0011');
+    fireEvent.doubleClick(within(openRow).getByRole('cell', { name: 'Deneme Gıda' }));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-view', params: { id: R1 } }), T);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('does not offer an active edit action when the update operation is denied', async () => {
+    const restricted = createHarness('sales-customer-requests', {
+      operations: catalog.operations.map(operation => operation.name === 'satis.talep.guncelle'
+        ? { ...operation, allowed: false } : operation),
+    });
+    restricted.before();
+    try {
+      restricted.setup(respond);
+      const row = await restricted.row('ST-0011');
+      fireEvent.click(within(row).getByRole('cell', { name: 'Deneme Gıda' }));
+      await restricted.ready('view');
+      expect(off(restricted.command('open'))).toBe('true');
+      fireEvent.click(restricted.command('open'));
+      expect(restricted.state.navigations).toEqual([]);
+      expect(restricted.writes()).toEqual([]);
+    } finally {
+      restricted.after(['sales-customer-request-view', 'sales-customer-request-edit']);
+    }
+  });
+
+  it('opens a case-insensitive exact request code only after explicit submission', async () => {
+    h.setup((path, method, url) => {
+      const code = new URL(url, 'https://fixture.invalid').searchParams.get('requestCode');
+      if (path === '/api/sales/requests/' && method === 'GET' && code) return code === 'st-0011' ? page([open]) : page([]);
+      if (path === '/api/sales/requests' && method === 'GET' && code) return code === 'st-0011' ? page([open]) : page([]);
+      return respond(path, method);
+    });
+    await h.cell('ST-0011');
+    const input = screen.getByRole('searchbox', { name: 'Listede ara' });
+    fireEvent.change(input, { target: { value: '  st-0011  ' } });
+    expect(h.state.navigations).toEqual([]);
+    expect(h.state.calls.some(call => call.url.includes('requestCode='))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Talep numarasını ara' }));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-view', params: { id: R1 } }), T);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('does not treat a lone partial result or customer name as an exact request number', async () => {
+    h.setup((path, method, url) => url.includes('requestCode=') ? page([open]) : respond(path, method));
+    await h.cell('ST-0011');
+    const input = screen.getByRole('searchbox', { name: 'Listede ara' });
+    for (const value of ['ST-001', 'Deneme Gıda']) {
+      fireEvent.change(input, { target: { value } });
+      await act(async () => { fireEvent.submit(input.closest('form')!); });
+      expect(h.state.navigations).toEqual([]);
+    }
+    expect(h.state.calls.filter(call => call.url.includes('requestCode='))).toHaveLength(2);
+  });
+
+  it('ignores an exact reply from a previous search after the input is changed', async () => {
+    let resolveExact: ((result: ReturnType<typeof page<typeof open>>) => void) | undefined;
+    h.setup((path, method, url) => url.includes('requestCode=ST-0011')
+      ? new Promise<ReturnType<typeof page<typeof open>>>(resolve => { resolveExact = resolve; }) : respond(path, method));
+    await h.cell('ST-0011');
+    const input = screen.getByRole('searchbox', { name: 'Listede ara' });
+    fireEvent.change(input, { target: { value: 'ST-0011' } });
+    fireEvent.submit(input.closest('form')!);
+    await waitFor(() => expect(resolveExact).toBeTypeOf('function'));
+    fireEvent.change(input, { target: { value: 'ST-0010' } });
+    await act(async () => resolveExact?.(page([open])));
+    expect(h.state.navigations).toEqual([]);
     expect(h.writes()).toEqual([]);
   });
 

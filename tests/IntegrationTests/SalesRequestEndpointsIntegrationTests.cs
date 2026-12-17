@@ -96,6 +96,24 @@ public sealed class SalesRequestEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Exact_request_code_lookup_is_normalized_and_tenant_scoped()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        using var exact = await GetJsonAsync(client, "/api/sales/requests/?requestCode=%20quoted-1%20&pageSize=2");
+        Assert.Equal(1, exact.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(QuotedRequestId, Assert.Single(exact.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        using var partial = await GetJsonAsync(client, "/api/sales/requests/?requestCode=QUOTED");
+        Assert.Equal(0, partial.RootElement.GetProperty("totalCount").GetInt32());
+        using var other = await GetJsonAsync(client, "/api/sales/requests/?requestCode=OTHER-1");
+        Assert.Equal(0, other.RootElement.GetProperty("totalCount").GetInt32());
+
+        using var ordinary = await GetJsonAsync(client, "/api/sales/requests/?q=QUOTED");
+        Assert.Equal(1, ordinary.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Create_rejects_invalid_input_without_writing_anything()
     {
         await using var app = await StartAsync();
