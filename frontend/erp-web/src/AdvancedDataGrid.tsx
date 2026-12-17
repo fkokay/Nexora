@@ -94,6 +94,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   newlyHiddenDefaults?: { key: string; indexes: number[] };
   minimumColumnWidths?: number[];
   fillColumns?: boolean;
+  /** Fill an embedded document grid without widening its utility columns. */
+  stretchDocumentColumns?: boolean;
   externalPagination?: boolean;
   workspaceSettings?: boolean;
   /** Caller-owned saved-on-demand lane; stays outside row counts, selection and export. */
@@ -564,15 +566,27 @@ export function DocumentInputGrid({
   // Only descriptive/picker columns absorb spare space, not line numbers, dates, totals or actions.
   const growable = widths.filter(value => value >= 160).length;
   let growableSoFar = 0;
-  const painted = widths.map(value => value >= 160
+  let painted = widths.map(value => value >= 160
     ? Math.min(Math.max(480, value), value + Math.floor(spare * ++growableSoFar / growable) - Math.floor(spare * (growableSoFar - 1) / growable))
     : value);
   const paintedWidth = painted.reduce((sum, value) => sum + value, 0);
+  const remaining = Math.max(0, scrollWidth - paintedWidth);
+  if (remaining > 0) {
+    // Keep compact controls (e.g. the row action) fixed; spread the remaining room across data columns.
+    const weight = painted.reduce((sum, value) => value >= 80 ? sum + value : sum, 0);
+    let used = 0;
+    if (weight > 0) painted = painted.map(value => {
+      if (value < 80) return value;
+      const previous = used;
+      used += value;
+      return value + Math.floor(remaining * used / weight) - Math.floor(remaining * previous / weight);
+    });
+  }
   return <div className="advanced-grid compact advanced-grid-document-editor" data-commerce-detail="true">
     <div className="advanced-grid-scroll" ref={scrollRef} tabIndex={0} role="region"
       aria-label={tableProps["aria-label"] || "Belge satırları"}>
       <table {...tableProps} className={`advanced-grid-table ${className ?? ""}`.trim()}
-        style={{ ...style, ...(width ? { minWidth: width, width: paintedWidth } : {}) }}>
+        style={{ ...style, ...(width ? { minWidth: width, width: paintedWidth + remaining } : {}) }}>
         {painted.length > 0 && <colgroup>{painted.map((value, index) =>
           <col key={index} style={value ? { width: value } : undefined} />)}</colgroup>}
         {children}
@@ -591,6 +605,7 @@ export default function AdvancedDataGrid({
   newlyHiddenDefaults,
   minimumColumnWidths,
   fillColumns = false,
+  stretchDocumentColumns = false,
   externalPagination = false,
   workspaceSettings,
   embedded = false,
@@ -719,18 +734,18 @@ export default function AdvancedDataGrid({
   const [columnDropMarker, setColumnDropMarker] = useState<ColumnDropMarker | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const fixedWorkspaceLane = Boolean(workspaceSettings && selectable);
+  const sizeColumnsToFrame = Boolean((workspaceSettings && selectable) || (embedded && (compactDetail || stretchDocumentColumns)));
   const [gridViewportWidth, setGridViewportWidth] = useState(0);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (!fixedWorkspaceLane || !scroll) return;
+    if (!sizeColumnsToFrame || !scroll) return;
     const measure = () => setGridViewportWidth(scroll.clientWidth);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(scroll);
     return () => observer.disconnect();
-  }, [fixedWorkspaceLane]);
+  }, [sizeColumnsToFrame]);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [footerColumns, setFooterColumns] = useState(false);
   const [clientSettingsHost, setClientSettingsHost] = useState<HTMLDivElement | null>(null);
@@ -1210,7 +1225,7 @@ export default function AdvancedDataGrid({
   // painted widths for sticky offsets and drag start, but never save the calculated stretch.
   const displayWidths = [...widths];
   const naturalTableWidth = selectColumns * selectColumnWidth + visibleColumns.reduce((sum, index) => sum + widths[index], 0);
-  if (fixedWorkspaceLane && gridViewportWidth > naturalTableWidth) {
+  if (sizeColumnsToFrame && gridViewportWidth > naturalTableWidth) {
     const unpinned = visibleColumns.filter(index => !columns[index]?.utility && !pinnedSide(index));
     const automaticallySized = unpinned.filter(index => settings.widths[index] === undefined);
     const expandable = automaticallySized.length ? automaticallySized : unpinned.length ? unpinned : visibleColumns.filter(index => !columns[index]?.utility);
@@ -2984,11 +2999,11 @@ export default function AdvancedDataGrid({
           {...(tableElement?.props || tableProps)}
           className={`${tableClass} erp-table advanced-grid-table`}
           data-density={settings.density}
-          style={fixedWorkspaceLane ? { ...(tableElement?.props.style ?? tableProps.style), width: paintedTableWidth, minWidth: paintedTableWidth } : (tableElement?.props.style ?? tableProps.style)}
+          style={sizeColumnsToFrame && paintedTableWidth > 0 ? { ...(tableElement?.props.style ?? tableProps.style), width: paintedTableWidth, minWidth: paintedTableWidth } : (tableElement?.props.style ?? tableProps.style)}
         >
-          {fixedWorkspaceLane ? <>
+          {sizeColumnsToFrame && paintedTableWidth > 0 ? <>
             {finalChildren.filter((node) => asElement(node) && node.type === "caption")}
-            <colgroup><col style={{ width: selectColumnWidth }} />{visibleColumns.map((index) => <col key={index} style={{ width: displayWidths[index] }} />)}</colgroup>
+            <colgroup>{selectable && <col style={{ width: selectColumnWidth }} />}{visibleColumns.map((index) => <col key={index} style={{ width: displayWidths[index] }} />)}</colgroup>
             {finalChildren.filter((node) => !asElement(node) || (node.type !== "caption" && node.type !== "colgroup"))}
           </> : finalChildren}
         </table>

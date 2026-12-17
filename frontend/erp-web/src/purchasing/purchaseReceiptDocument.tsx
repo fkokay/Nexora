@@ -228,7 +228,7 @@ export function PurchaseReceiptDocument({
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={lines.length} extra={receipt.warehouseName} />} />
         <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
-          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={showPrices ? "purchase-receipt-detail-lines-priced" : "purchase-receipt-detail-lines"} key={receipt.id} aria-label="Mal kabul satırları">
+          <AdvancedDataGrid className="dd-lines" embedded stretchDocumentColumns workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={showPrices ? "purchase-receipt-detail-lines-priced" : "purchase-receipt-detail-lines"} key={receipt.id} aria-label="Mal kabul satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
