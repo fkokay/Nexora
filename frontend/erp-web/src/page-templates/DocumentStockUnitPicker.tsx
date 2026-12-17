@@ -7,9 +7,9 @@ type StockUnits = {
   conversions: { unitCode: string; isActive: boolean }[];
 };
 
-export function DocumentStockUnitPicker({ id, label, stockItemId, value, token, disabled, onChange }: {
+export function DocumentStockUnitPicker({ id, label, stockItemId, value, token, disabled, compactFloating, onChange }: {
   id: string; label: string; stockItemId: string; value: string; token?: string; disabled: boolean;
-  onChange: (value: string) => void;
+  compactFloating?: boolean; onChange: (value: string) => void;
 }) {
   const [result, setResult] = useState<{ options: LookupOption[]; loading: boolean; error?: string }>({ options: [], loading: false });
   const [query, setQuery] = useState("");
@@ -34,7 +34,7 @@ export function DocumentStockUnitPicker({ id, label, stockItemId, value, token, 
   };
   const needle = query.trim().toLocaleLowerCase("tr-TR");
   return <LookupInput inputId={id} label="" ariaLabel={label} raw={value} placeholder="" allowClear={false}
-    disabled={disabled || !stockItemId} onOpen={open} floating appearance="select"
+    disabled={disabled || !stockItemId} onOpen={open} floating compactFloating={compactFloating} appearance="select"
     options={result.options.filter((option) => option.label.toLocaleLowerCase("tr-TR").includes(needle))}
     loading={result.loading} error={result.error} onChange={onChange} onSearch={setQuery} />;
 }

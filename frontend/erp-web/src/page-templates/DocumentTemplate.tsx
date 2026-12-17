@@ -459,7 +459,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     ...columns.map((c) => gridColumn(c.code, layout.columnLabels[c.code] ?? c.label,
       c.code === "unitCode" && lineUsesStockUnits ? "lookup" : c.type, c.calculated, c.required)),
   ];
-  const lineWidths = gridColumns.map(({ code, inputType }) => documentLineWidth(code, inputType));
+  const quoteUnitLayout = documentCode === "satis.teklif";
+  const lineWidths = gridColumns.map(({ code, inputType }) => quoteUnitLayout && code === "unitCode"
+    ? 156 : documentLineWidth(code, inputType));
   const pickerFor = (column: GridColumn, draft: GridDraft): GridPicker => {
     const operation = model?.lineColumns.find((c) => c.code === column.code)?.optionsOperation ?? "";
     const id = `${draft.key}:${column.code}`;
@@ -850,7 +852,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
           if (column.code === "unitCode" && lineUsesStockUnits) {
             const stockItemId = String(field.draft.cells.stockItemId ?? "");
             return <DocumentStockUnitPicker key={stockItemId} id={field.id} label={field.label} token={token}
-              stockItemId={stockItemId} value={field.value} disabled={!editable} onChange={(value) => {
+              stockItemId={stockItemId} value={field.value} disabled={!editable} compactFloating={quoteUnitLayout} onChange={(value) => {
                 if (value === field.value) return;
                 unitChangedFor.current[field.draft.key] = stockItemId;
                 dispatch({ type: "edit", key: field.draft.key, code: "unitPrice", value: "" });
@@ -898,7 +900,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       </div>
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
   </>;
-  return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined}>
+  return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined} data-quote-unit-layout={quoteUnitLayout || undefined}>
     <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}{counterActions}{manufacturingAction}</>} crumbs={[]} actions={actions}>
       {head}
       {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">

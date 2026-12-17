@@ -601,3 +601,19 @@
   min-height: var(--nx-record-field-h, 40px);
   min-width: 0;
 }
+
+/* Quote units stay inside the shared grid at narrow widths; the popup can show longer codes and errors. */
+.belge-template-page[data-quote-unit-layout] td[data-column="unitCode"] :is(.tenant-page-lookup, .tenant-page-lookup-control) {
+  width: 100%;
+  min-width: 0;
+}
+.belge-template-page[data-quote-unit-layout] .is-compact-floating .tenant-page-lookup-list {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overscroll-behavior: contain;
+}
+.belge-template-page[data-quote-unit-layout] .is-compact-floating .tenant-page-lookup-list :is(li, li > span) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

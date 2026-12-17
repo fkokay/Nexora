@@ -73,10 +73,12 @@ const quoteDocument = (status: string, transitions: string[], over: Record<strin
 type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
 let calls: Call[];
 let current: ReturnType<typeof quoteDocument>;
+let unitLookupFails: boolean;
 
 beforeEach(() => {
   calls = [];
   current = quoteDocument("Draft", ["ilet"]);
+  unitLookupFails = false;
   mockedApi.mockImplementation((async (url: string, _token?: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -95,6 +97,12 @@ beforeEach(() => {
         { lineNumber: 1, stockItemId: "00000001-0000-0000-0000-000000000000", stockCode: "ZYT-01", stockName: "Zeytinyağı", unitCode: "ADET", quantity: 24, enteredQuantity: 2, enteredUnitCode: "KOLİ", quoteCodes: [] },
         { lineNumber: 2, stockItemId: "00000002-0000-0000-0000-000000000000", stockCode: "SAB-02", stockName: "Sabun", unitCode: "ADET", quantity: 5, quoteCodes: ["TKL-7"] },
       ] };
+    if (url === "/api/stock/items/00000001-0000-0000-0000-000000000000/units") {
+      if (unitLookupFails) throw Object.assign(new Error("İstek başarısız (502)."), { status: 502 });
+      return { baseUnitCode: "ADET", conversions: [
+        { unitCode: "PALET-KORUYUCU-1500", isActive: true }, { unitCode: "KAPALI-BIRIM", isActive: false },
+      ] };
+    }
     if (url === "/api/document-models/satis.teklif/fill") return { values: { unitCode: "KG", unitPrice: 100, vatPercent: 20, discountPercent: 5, currencyCode: "TRY" } };
     throw Object.assign(new Error(`beklenmeyen istek ${method} ${url}`), { status: 404 });
   }) as never);
@@ -117,6 +125,39 @@ describe("Belge kalıbı · satış teklifi", () => {
     expect(screen.getByTestId("belge-genel-toplam").textContent).toContain("240,00");
     expect(within(screen.getByRole("table")).queryByText("Sevk edilen")).toBeNull();
     expect(screen.getByRole("button", { name: "İlet" })).toBeTruthy();
+  });
+
+  it("keeps the prefilled quote unit in a wider cell and shows unit errors only inside its accessible popup", async () => {
+    unitLookupFails = true;
+    show({ orderId: null, salesRequestId: REQUEST });
+    const unit = await screen.findByRole("combobox", { name: "Birim (satır 1)" }, T) as HTMLInputElement;
+    const price = screen.getByLabelText("Birim fiyat (satır 1)") as HTMLInputElement;
+    expect(unit.value).toBe("ADET");
+    expect(unit.title).toBe("ADET");
+    const currentWidth = unit.closest("table")!.querySelectorAll("col")[2].style.width;
+    expect(parseFloat(currentWidth)).toBeGreaterThanOrEqual(156);
+    const priceBeforeError = price.value;
+    fireEvent.click(unit);
+    const chooser = screen.getByRole("listbox", { name: "Birim (satır 1)" });
+    const error = await within(chooser).findByRole("alert", {}, T);
+    expect(error.textContent).toBe("İstek başarısız (502).");
+    expect(unit.getAttribute("aria-describedby")).toBe(error.id);
+    expect(unit.value).toBe("ADET");
+    expect(price.value).toBe(priceBeforeError);
+    expect(within(chooser).queryByText("Sonuç bulunamadı.")).toBeNull();
+    fireEvent.keyDown(unit, { key: "Escape" });
+    expect(screen.queryByRole("listbox", { name: "Birim (satır 1)" })).toBeNull();
+    expect(unit.getAttribute("aria-describedby")).toBeNull();
+
+    unitLookupFails = false;
+    fireEvent.click(unit);
+    expect(await screen.findByRole("option", { name: "PALET-KORUYUCU-1500" }, T)).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "KAPALI-BIRIM" })).toBeNull();
+    fireEvent.change(unit, { target: { value: "koruyucu" } });
+    fireEvent.keyDown(unit, { key: "Enter" });
+    expect(unit.value).toBe("PALET-KORUYUCU-1500");
+    expect(calls.filter((call) => call.method !== "GET" && call.url !== "/api/sales/quotes/preview"
+      && call.url !== "/api/document-models/satis.teklif/fill")).toEqual([]);
   });
 
   it("kayıt, göstermediği veriyi de geri gönderir: notlar, teslimat koşulları, kur, talep satırı ve özel alanlar", async () => {
