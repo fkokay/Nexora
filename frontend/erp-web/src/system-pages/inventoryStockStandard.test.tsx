@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as XLSX from 'xlsx';
 import { ActionBar } from '../action-bar/ActionBar';
 import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { CommandProvider } from '../commands/CommandProvider';
@@ -18,6 +19,7 @@ import { shellCommand } from './shellCommand';
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
+vi.mock('xlsx', async (original) => ({ ...(await original<typeof import('xlsx')>()), writeFileXLSX: vi.fn() }));
 
 type Operation = (typeof catalog.operations)[number];
 type Definition = { schemaVersion: number; components: { id: string; type: string; props?: Record<string, unknown> }[]; queries: { id: string; operation: string }[] };
@@ -62,6 +64,7 @@ const movement = (id: string, extra: Record<string, unknown> = {}) => ({
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
 let operations: Operation[] = catalog.operations;
+let categoryRows = [{ id: 'k1', name: 'Kırtasiye' }];
 /** Bir sonraki eşleşen isteği hataya çeviren kurallar (yöntem + yol öneki). */
 let failures: { method: string; url: string; status: number; error: string; exact?: boolean }[] = [];
 /** Verilirse kart özel alan değerleri okuması bu söz çözülene kadar bekler (kaynak okuması yükleniyor durumu). */
@@ -73,17 +76,20 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/warehouses/balances/page' || path === `/api/warehouses/${W}/balances/page`) {
-      const items = new URLSearchParams(url.split('?')[1] ?? '').get('q') === 'yok'
+      const params = query(url);
+      const items = params.get('q') === 'yok'
         ? []
-        : [balanceItem(card(S1, 'KLM', 'Kalem'), 5, 'Minimum altı'), balanceItem(card(S2, 'DFT', 'Defter', { trackingMode: 'Lot' }), 20, 'Yeterli')];
+        : [balanceItem(card(S1, 'KLM', 'Kalem'), 5, 'Minimum altı'), balanceItem(card(S2, 'DFT', 'Defter', { trackingMode: 'Lot', category: 'Özel Defterler' }), 20, 'Yeterli')].filter((row) =>
+          (!params.has('category') || row.stockItem.category === params.get('category'))
+          && (!params.has('trackingMode') || row.stockItem.trackingMode === params.get('trackingMode')));
       return {
-        items, page: 1, pageSize: 25, totalCount: items.length ? 2 : 0, belowMinimumCount: items.length ? 1 : 0, pageValuationAmountBase: items.length ? 1234.5 : 0, pageAvailableQuantity: items.length ? 23 : 0,
+        items, page: 1, pageSize: 25, totalCount: items.length, belowMinimumCount: items.length ? 1 : 0, pageValuationAmountBase: items.length ? 1234.5 : 0, pageAvailableQuantity: items.length ? 23 : 0,
         pageUnitCode: 'ADET', pageAvailableCount: 2, pageUnvaluedCount: 0, baseCurrencyCode: 'TRY',
       };
     }
     if (path === '/api/warehouses') return [{ id: W, code: 'MRK', name: 'Merkez', isActive: true }];
     if (path === `/api/warehouses/${W}/locations`) return [];
-    if (path === '/api/stock/categories') return [{ id: 'k1', name: 'Kırtasiye' }];
+    if (path === '/api/stock/categories') return categoryRows;
     if (path === '/api/tenant-settings/operations') return { tenantId: 't1', allowNegativeStock: false, updatedByUserId: null, updatedAt: null, rowVersion: 'o1' };
     if (path === '/api/stock/items/custom-fields') {
       return [{ id: 'd1', code: 'RENK', label: 'Renk', dataType: 'Text', maxLength: 40, version: 1, isRequired: false, isActive: true }];
@@ -120,7 +126,7 @@ function setup(role = 'TenantAdmin') {
     if (endpoint === '/api/system-pages/inventory-stock/published') {
       return {
         id: 'sp', code: '@inventory-stock', name: standard.title, description: null, revision: 1, forms: [],
-        rights: { view: true, insert: true, update: true, delete: true }, screenKey: 'inventory-stock', source: 'standard', standardVersion: 5,
+        rights: { view: true, insert: true, update: true, delete: true }, screenKey: 'inventory-stock', source: 'standard', standardVersion: 11,
         definitionJson: JSON.stringify(standard.definition),
       };
     }
@@ -200,7 +206,7 @@ const chooseWarehouse = async () => {
 };
 
 beforeEach(() => {
-  calls = []; failures = []; valuesGate = null; operations = catalog.operations; navigations = []; api.mockReset();
+  calls = []; failures = []; valuesGate = null; operations = catalog.operations; categoryRows = [{ id: 'k1', name: 'Kırtasiye' }]; navigations = []; api.mockReset();
   // Süzgeç alanı değerlerini sayfa başına tarayıcıda saklar; testler birbirine taşımasın.
   localStorage.clear();
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
@@ -248,6 +254,130 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     const before = gets('/api/warehouses/balances/page').length;
     fireEvent.click(screen.getByRole('button', { name: 'Depo seçimini temizle' }));
     await waitFor(() => expect(gets('/api/warehouses/balances/page').length).toBeGreaterThan(before), T);
+  });
+
+  it('searches the full permitted category catalog and submits both filters on the selected warehouse route', async () => {
+    categoryRows = [...Array.from({ length: 204 }, (_, i) => ({ id: String(i), name: `Arşiv ${i}` })), { id: 'new', name: 'Özel Defterler' }];
+    setup();
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    await chooseWarehouse();
+    const filters = within(screen.getByRole('region', { name: 'Süzgeçler' }));
+    fireEvent.click(filters.getByRole('button', { name: 'Kategori' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Kategori ara' }, T), { target: { value: 'Özel' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Özel Defterler' }, T));
+    fireEvent.click(filters.getByRole('combobox', { name: 'Takip türü' }));
+    fireEvent.click(within(await screen.findByRole('listbox', { name: 'Takip türü' }, T)).getByRole('option', { name: 'Lot' }));
+    await waitFor(() => {
+      const latest = query(gets(`/api/warehouses/${W}/balances/page`).at(-1)!.url);
+      expect(latest.get('category')).toBe('Özel Defterler');
+      expect(latest.get('trackingMode')).toBe('Lot');
+      expect(latest.get('page')).toBe('1');
+    }, T);
+    expect(await screen.findByRole('cell', { name: 'Defter' }, T)).toBeTruthy();
+    expect(screen.queryByRole('cell', { name: 'Kalem' })).toBeNull();
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    const reset = query(gets('/api/warehouses/balances/page').at(-1)!.url);
+    expect(reset.get('category')).toBeNull();
+    expect(reset.get('trackingMode')).toBeNull();
+    expect(reset.get('page')).toBe('1');
+    expect(writes()).toEqual([]);
+  });
+
+  it('hides category without catalog permission but keeps the authorized tracking filter', async () => {
+    operations = catalog.operations.map((operation) => operation.name === 'stok.kategoriler' ? { ...operation, allowed: false } : operation) as Operation[];
+    setup();
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    const filters = within(screen.getByRole('region', { name: 'Süzgeçler' }));
+    expect(filters.queryByRole('button', { name: 'Kategori' })).toBeNull();
+    expect(filters.getByRole('combobox', { name: 'Takip türü' })).toBeTruthy();
+    expect(gets('/api/stock/categories')).toEqual([]);
+  });
+
+  const optionalLabels = ['Ana Birim', 'Ana Barkod', 'Takip Türü', 'Rezerve Miktar', 'Maksimum Stok', 'Emniyet Stoku', 'Yeniden Sipariş Noktası', 'Tedarik Süresi'];
+  const stockHeaders = () => [...document.querySelectorAll('.tenant-page-data-grid th:not([data-grid-utility]):not(.advanced-grid-select-cell)')]
+    .map((header) => header.textContent ?? '');
+  const columnBox = (name: string) =>
+    screen.getByLabelText(name, { selector: 'input[type="checkbox"]' }) as HTMLInputElement;
+
+  it('adds only the approved eight columns, hidden by default, and remembers individual choices including re-hide', async () => {
+    const gridId = 'custom-page.@inventory-stock.liste';
+    const key = 'nexora.grid.user.v1:' + JSON.stringify([JSON.stringify(['t1', 'u1']), gridId]);
+    localStorage.setItem(key, JSON.stringify({ hiddenSet: true, hidden: [2], order: [7, 1, 0], widths: { 0: 199, 7: 43 }, pinned: { 7: 'right' } }));
+    const first = setup();
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    expect(stockHeaders().slice(0, 2)).toEqual(['Stok adı', 'Kod']);
+    expect(stockHeaders()).not.toContain('Kategori');
+    for (const label of optionalLabels) {
+      expect(stockHeaders()).not.toContain(label);
+      expect(columnBox(label).checked).toBe(false);
+    }
+    fireEvent.click(columnBox('Ana Birim'));
+    fireEvent.click(columnBox('Ana Barkod'));
+    expect(stockHeaders()).toEqual(expect.arrayContaining(['Ana Birim', 'Ana Barkod']));
+    expect(await screen.findAllByRole('cell', { name: 'ADET' }, T)).toHaveLength(2);
+    expect(screen.getByRole('cell', { name: '869KLM' })).toBeTruthy();
+    expect(stockHeaders()).not.toContain('Takip Türü');
+    fireEvent.click(columnBox('Ana Barkod'));
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    expect(saved.widths[0]).toBe(199);
+    expect(saved.widths[7]).toBeUndefined();
+    expect(saved.pinned[7]).toBeUndefined();
+    expect(saved.hidden).toContain(2);
+    first.unmount();
+    setup();
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    expect(stockHeaders()).toContain('Ana Birim');
+    expect(stockHeaders()).not.toContain('Ana Barkod');
+    expect(stockHeaders()).not.toContain('Kategori');
+  });
+
+  it('exports visible list columns using configured labels and never exports a hidden optional field', async () => {
+    vi.mocked(XLSX.writeFileXLSX).mockClear();
+    setup();
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    const workbookRows = async (count: number) => {
+      await waitFor(() => expect(XLSX.writeFileXLSX).toHaveBeenCalledTimes(count), T);
+      const book = vi.mocked(XLSX.writeFileXLSX).mock.calls[count - 1][0];
+      const bytes = XLSX.write(book, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+      const parsed = XLSX.read(bytes, { type: 'array' });
+      return XLSX.utils.sheet_to_json<unknown[]>(parsed.Sheets[parsed.SheetNames[0]], { header: 1 });
+    };
+    const exportExcel = () => fireEvent.click(command('export'));
+    exportExcel();
+    const initially = await workbookRows(1);
+    expect(initially[0]).toEqual(['Kod', 'Stok adı', 'Kategori', 'Depo bakiyesi', 'Kullanılabilir', 'Minimum', 'Durum']);
+    expect(initially).toHaveLength(3);
+    fireEvent.click(columnBox('Ana Barkod'));
+    exportExcel();
+    const shown = await workbookRows(2);
+    expect(shown[0]).toContain('Ana Barkod');
+    expect(shown[1]).toContain('869KLM');
+    expect(shown[0]).not.toContain('Takip Türü');
+    fireEvent.click(columnBox('Ana Barkod'));
+    exportExcel();
+    expect((await workbookRows(3))[0]).not.toContain('Ana Barkod');
+    expect(writes()).toEqual([]);
+  });
+
+  it('shell CSV uses the same visible-only columns as Excel', async () => {
+    const clips: Blob[] = [];
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { clips.push(blob as Blob); return 'blob:stock-csv'; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      setup();
+      await screen.findByRole('cell', { name: 'Kalem' }, T);
+      const runCsv = async () => { fireEvent.click(await menuItem(/CSV/)); };
+      await runCsv();
+      expect(await clips[0].text()).not.toContain('"Ana Barkod"');
+      fireEvent.click(columnBox('Ana Barkod'));
+      await runCsv();
+      expect(await clips[1].text()).toContain('"Ana Barkod"');
+      expect(await clips[1].text()).toContain('"869KLM"');
+      fireEvent.click(columnBox('Ana Barkod'));
+      await runCsv();
+      expect(await clips[2].text()).not.toContain('"Ana Barkod"');
+    } finally { create.mockRestore(); click.mockRestore(); }
   });
 
   it('Sıfırla arama ve süzgeçleri varsayılana döndürür', async () => {
@@ -416,11 +546,28 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(navigations[0]).toMatchObject({ page: 'inventory-stock-movements', params: { stockItemId: S1 }, replace: false });
   });
 
+  it('keeps Sil discoverable but disabled before a stock row is selected', async () => {
+    setup();
+    await screen.findByRole('cell', { name: 'Kalem' }, T);
+    fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' }));
+    const menu = await screen.findByRole('menu', {}, T);
+    const item = within(menu).getByRole('menuitem', { name: /^Sil/ }) as HTMLButtonElement;
+    expect(item.disabled).toBe(true);
+    fireEvent.click(item);
+    expect(writes()).toEqual([]);
+  });
+
   it('Sil names the selected stock card in the confirmation', async () => {
     setup();
     await selectCard();
-    await ready('delete');
-    fireEvent.click(command('delete'));
+    expect(screen.queryByRole('button', { name: /^Sil$/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' }));
+    const menu = await screen.findByRole('menu', {}, T);
+    expect(within(menu).getByRole('group', { name: 'Stok hareketleri' })).toBeTruthy();
+    const deleteItem = within(within(menu).getByRole('group', { name: 'Silme' })).getByRole('menuitem', { name: /^Sil/ });
+    expect(deleteItem.querySelector('svg')).toBeTruthy();
+    expect(writes()).toEqual([]);
+    fireEvent.click(deleteItem);
     const dialog = await screen.findByRole('alertdialog', {}, T);
     expect(within(dialog).getByRole('heading').textContent).toMatch(/^\S+ · Kalem stok kartı silinsin mi\?$/);
   });
@@ -430,8 +577,13 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
       ? { ...operation, allowed: false } : operation);
     setup('TenantUser');
     await selectCard();
-    expect(command('delete').getAttribute('aria-disabled')).toBe('true');
-    expect(await commandReason(command('delete'))).toContain('Bu işlem için yetkiniz yok');
+    fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' }));
+    const menu = await screen.findByRole('menu', {}, T);
+    const deleteItem = within(menu).getByRole('menuitem', { name: /^Sil/ }) as HTMLButtonElement;
+    expect(deleteItem.disabled).toBe(true);
+    expect(deleteItem.title).toContain('Bu işlem için yetkiniz yok');
+    fireEvent.click(deleteItem);
+    expect(writes()).toEqual([]);
     // Kart formu ayrı ekrandadır (inventory-stock-create); birim kuralı orada sınanır.
     expect(command('open').getAttribute('aria-disabled')).not.toBe('true');
   });
@@ -442,11 +594,11 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await ready('new');
     fireEvent.keyDown(document.body, { key: 'F2' });
     await waitFor(() => expect(navigations).toHaveLength(1), T);
-    expect(navigations[0]).toEqual({ page: 'inventory-stock-create', params: {}, replace: false, from: 'inventory-stock' });
+    expect(navigations[0]).toEqual({ page: 'inventory-stock-create', params: { stockList: 'inventory-stock' }, replace: false, from: 'inventory-stock' });
     // Liste kart formu taşımaz: pencere açılmaz, form kaynakları okunmaz.
     expect(screen.queryByRole('dialog', { name: /^Stok kartı/ })).toBeNull();
     expect(document.getElementById('page-input-kod')).toBeNull();
-    for (const path of ['/api/stock/categories', '/api/stock/items/custom-fields', '/api/manufacturing/boms']) expect(gets(path)).toEqual([]);
+    for (const path of ['/api/stock/items/custom-fields', '/api/manufacturing/boms']) expect(gets(path)).toEqual([]);
     expect(writes()).toEqual([]);
   });
 
@@ -458,16 +610,16 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await selectCard();
     fireEvent.click(command('open'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
-    expect(navigations[0]).toEqual({ page: 'inventory-stock-create', params: { id: S1 }, replace: false, from: 'inventory-stock' });
+    expect(navigations[0]).toEqual({ page: 'inventory-stock-create', params: { id: S1, stockList: 'inventory-stock' }, replace: false, from: 'inventory-stock' });
     // Seçili satırda Enter aynı Aç komutudur.
     listRow('Kalem').focus();
     fireEvent.keyDown(listRow('Kalem'), { key: 'Enter' });
     await waitFor(() => expect(navigations).toHaveLength(2), T);
-    expect(navigations[1].params).toEqual({ id: S1 });
+    expect(navigations[1].params).toEqual({ id: S1, stockList: 'inventory-stock' });
     // Başka bir satıra çift tıklama o satırı seçer ve onu açar.
     fireEvent.doubleClick(listRow('Defter'));
     await waitFor(() => expect(navigations).toHaveLength(3), T);
-    expect(navigations[2]).toEqual({ page: 'inventory-stock-create', params: { id: S2 }, replace: false, from: 'inventory-stock' });
+    expect(navigations[2]).toEqual({ page: 'inventory-stock-create', params: { id: S2, stockList: 'inventory-stock' }, replace: false, from: 'inventory-stock' });
     expect(listRow('Defter').getAttribute('aria-current')).toBe('true');
     expect(writes()).toEqual([]);
   });
@@ -491,10 +643,10 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
   it('Hareket gir does not depend on the filter depot: the depot is chosen in the window, then one movement posts', async () => {
     setup();
     await selectCard();
-    const item = await menuItem(/Hareket gir/);
+    const item = await menuItem(/Manuel stok girişi \/ çıkışı/);
     expect(item.hasAttribute('disabled')).toBe(false);
     fireEvent.click(item);
-    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — KLM · Kalem' }, T);
+    const dialog = await screen.findByRole('dialog', { name: 'Manuel stok girişi / çıkışı — KLM · Kalem' }, T);
     // Pencere yalnız giriş yapar: geçmiş tablosu, ters kayıt ve lot / seri ızgarası yok.
     expect(within(dialog).queryByText('Hareket 3')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Ters kayıt' })).toBeNull();
@@ -508,15 +660,15 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     const body = JSON.parse(writes()[0].body!) as Record<string, unknown>;
     expect(body).toMatchObject({ direction: 'Receipt', quantity: 3, description: 'Sayım farkı' });
     expect(body.tracking ?? []).toEqual([]);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Stok hareketi/ })).toBeNull(), T);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Manuel stok/ })).toBeNull(), T);
     expect(calls.some((call) => call.url.includes('/reverse'))).toBe(false);
   });
 
   it('a lot-tracked card captures allocation rows in the movement window', async () => {
     setup();
     await selectCard('Defter', S2);
-    fireEvent.click(await menuItem(/Hareket gir/));
-    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — DFT · Defter' }, T);
+    fireEvent.click(await menuItem(/Manuel stok girişi \/ çıkışı/));
+    const dialog = await screen.findByRole('dialog', { name: 'Manuel stok girişi / çıkışı — DFT · Defter' }, T);
     await pickDialogDepot('Merkez');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Satır ekle' }));
     fireEvent.change(document.getElementById('page-grid-hareketTakipIzgarasi-yeni-1-trackingCode')!, { target: { value: 'LOT-01' } });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createHarness, T } from './purchasingStandardHarness';
 import catalog from './fixedAssetDepreciationRunOperations.fixture.json';
 
@@ -97,6 +97,24 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
     harness.setup(respond(true));
     const item = await screen.findByText('Montaj masası', {}, T);
     expect(item.closest('.advanced-grid')?.querySelector('.advanced-grid-footer')?.hasAttribute('hidden')).toBe(false);
+  });
+
+  it.each([false, true])('uses one grid frame on all four tabs (published override: %s)', async (override) => {
+    harness.setup(respond(false, emptyText), override ? { publishedOverride: structuredClone(harness.standard.definition) } : {});
+    const frame = '.tenant-page-data-grid--single-frame';
+    for (const [tab, content] of [
+      [/^Kaydedilecek/, override ? emptyText : emptyGridText],
+      [/^Atlanacak/, 'Atlama gerekçesi korunuyor.'],
+      [/^Zaten kayıtlı/, 'Önceden kayıtlı dönem yok.'],
+      [/^Çalıştırma geçmişi/, /Sayfa 1 \/ 2/],
+    ] as const) {
+      fireEvent.click(await screen.findByRole('tab', { name: tab }, T));
+      const panel = screen.getByRole('tabpanel');
+      await waitFor(() => expect(panel.querySelector(frame)?.querySelector('.advanced-grid-table')).toBeTruthy(), T);
+      expect(panel.querySelectorAll(frame)).toHaveLength(1);
+      expect(await within(panel.querySelector<HTMLElement>(frame)!).findByText(content, {}, T)).toBeTruthy();
+    }
+    expect(harness.writes()).toEqual([]);
   });
 
   it('leaves a different published preview table as saved', async () => {

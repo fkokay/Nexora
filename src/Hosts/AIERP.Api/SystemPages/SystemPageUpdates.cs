@@ -35,12 +35,15 @@ internal static class SystemPageUpdates
     private static readonly HashSet<string> AppendKeys = new(StringComparer.Ordinal) { "component", "prop", "values" };
     private static readonly HashSet<string> ChildrenKeys = new(StringComparer.Ordinal) { "parent", "ids" };
     private static readonly HashSet<string> ParameterKeys = new(StringComparer.Ordinal) { "query", "names" };
+    private const string RolloutProperty = "optionalColumnsRollout";
+    private static readonly HashSet<string> RolloutProperties = new(StringComparer.Ordinal)
+        { "columns", "optionalColumns", RolloutProperty, "columnLabels", "columnFormats", "columnUnits", "columnSubtexts", "valueLabels" };
 
     /// <summary>
     /// <c>updates</c>: 0–12 entries. <c>below</c> is 2..version; <c>add</c> lists item keys with <c>since ≥ below</c> (so an
     /// item the firm deleted from a copy at or above its version is never brought back); at least one <c>set</c>, whose
     /// <c>from</c> values never include the standard's current value (not required for a children-only update or a
-    /// <c>parameters</c> update without <c>add</c>).
+    /// <c>parameters</c> update without <c>add</c>, or a guarded optional-column rollout).
     /// </summary>
     internal static IReadOnlyList<SystemPageUpdate> Parse(string file, JsonElement root, int version, IReadOnlyCollection<SystemPageItem> items,
         JsonNode definition, List<string> errors)
@@ -131,12 +134,82 @@ internal static class SystemPageUpdates
                     && Find(definition, key["component:".Length..]) is JsonObject input
                     && input["type"]?.GetValue<string>() == "input"
                     && input["props"]?["hidden"]?.GetValue<bool>() == true));
-            if (sets.Count == 0 && !childrenOnly && !parameterUpdate) errors.Add($"{where}: en az bir set gerekli.");
+            var rollout = appends.FirstOrDefault(x => x.Prop == RolloutProperty);
+            if (rollout is not null && (sets.Count != 0 || add.Count != 0 || children.Count != 0 || parameters.Count != 0
+                || !IsOptionalColumnRollout(definition, rollout, appends)))
+                errors.Add($"{where}: isteğe bağlı sütunlar aynı veri tablosunun sonuna birlikte eklenmelidir.");
+            if (sets.Count == 0 && !childrenOnly && !parameterUpdate && rollout is null)
+                errors.Add($"{where}: en az bir set gerekli.");
 
             if (errors.Count == count)
                 updates.Add(new SystemPageUpdate(id!, label!, below, add, sets, appends, children, parameters));
         }
         return updates;
+    }
+
+    private static string? StringValue(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static JsonObject? FindBoundQuery(JsonNode definition, string name) =>
+        (definition["queries"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x => NameOf(x) == name);
+
+    private static bool IsOptionalColumnRollout(JsonNode definition, SystemPageUpdateAppend rollout,
+        IReadOnlyList<SystemPageUpdateAppend> appends)
+    {
+        var table = Find(definition, rollout.Component);
+        if (StringValue(table?["type"]) != "dataTable" || table?["props"] is not JsonObject props
+            || props["columns"] is not JsonArray columns || columns.Count <= rollout.Values.Count
+            || StringValue(props["query"]) is not { } queryName || FindBoundQuery(definition, queryName) is not { } query
+            || StringValue(query["kind"]) != "read" || StringValue(query["operation"]) is null
+            || appends.Any(x => x.Component != rollout.Component || !RolloutProperties.Contains(x.Prop))
+            || appends.Select(x => x.Prop).Distinct(StringComparer.Ordinal).Count() != appends.Count
+            || rollout.Values.Distinct(StringComparer.Ordinal).Count() != rollout.Values.Count)
+            return false;
+
+        return columns.Skip(columns.Count - rollout.Values.Count).Select(StringValue).SequenceEqual(rollout.Values)
+            && appends.Any(x => x.Prop == "columns" && x.Values.SequenceEqual(rollout.Values))
+            && appends.Any(x => x.Prop == "optionalColumns" && x.Values.SequenceEqual(rollout.Values));
+    }
+
+    private static bool HasCompatibleColumnBaseline(JsonNode standard, JsonObject copy, SystemPageUpdateAppend rollout)
+    {
+        var standardTable = Find(standard, rollout.Component);
+        var table = Find(copy, rollout.Component);
+        if (StringValue(table?["type"]) != "dataTable" || table?["props"] is not JsonObject props
+            || props["columns"] is not JsonArray columns
+            || standardTable?["props"] is not JsonObject standardProps || standardProps["columns"] is not JsonArray standardColumns
+            || columns.Count != standardColumns.Count - rollout.Values.Count
+            || !columns.Select(StringValue).SequenceEqual(standardColumns.Take(columns.Count).Select(StringValue))
+            || (props["showColumnChooser"] is JsonValue chooser && chooser.TryGetValue<bool>(out var enabled) && !enabled)
+            || StringValue(props["query"]) is not { } queryName || queryName != StringValue(standardProps["query"])
+            || FindBoundQuery(copy, queryName) is not { } query || StringValue(query["kind"]) != "read"
+            || !JsonNode.DeepEquals(query["operation"], FindBoundQuery(standard, queryName)?["operation"]))
+            return false;
+
+        return true;
+    }
+
+    private static JsonNode? EffectiveSetTarget(SystemPageUpdate update, SystemPageUpdateSet set, JsonNode standard, JsonObject copy)
+    {
+        var standardProps = Find(standard, set.Component)?["props"];
+        var target = standardProps?[set.Prop];
+        if (set.Prop != "optionalColumns" || target is not JsonArray optional
+            || standardProps?[RolloutProperty] is not JsonArray rollout)
+            return target;
+
+        // A historical set sees today's standard, but must not reference rollout columns that a later update still needs to add.
+        var currentColumns = Find(copy, set.Component)?["props"]?["columns"] as JsonArray;
+        var projectedColumns = update.Set.Any(x => x.Component == set.Component && x.Prop == "columns")
+            ? standardProps["columns"] as JsonArray : currentColumns;
+        var appendedColumns = update.Append.Where(x => x.Component == set.Component && x.Prop == "columns")
+            .SelectMany(x => x.Values).ToArray();
+        if (projectedColumns is null && appendedColumns.Length == 0) return null;
+
+        var projected = (projectedColumns?.Select(StringValue) ?? []).Concat(appendedColumns).ToHashSet(StringComparer.Ordinal);
+        var newCodes = rollout.Select(StringValue).ToHashSet(StringComparer.Ordinal);
+        var applicable = optional.Where(x => !newCodes.Contains(StringValue(x)) || projected.Contains(StringValue(x))).ToArray();
+        return applicable.Length == optional.Count ? target
+            : applicable.Length == 0 ? null : new JsonArray(applicable.Select(x => x?.DeepClone()).ToArray());
     }
 
     /// <summary>
@@ -145,14 +218,20 @@ internal static class SystemPageUpdates
     /// </summary>
     internal static bool TryApply(SystemPageUpdate update, JsonNode standardDefinition, JsonObject copy)
     {
+        var rollout = update.Append.FirstOrDefault(x => x.Prop == RolloutProperty);
+        // A projection-driven or reordered tenant grid is not the old standard baseline.
+        // A previously applied rollout also no longer has the old columns, so it stays idempotent.
+        if (rollout is not null && !HasCompatibleColumnBaseline(standardDefinition, copy, rollout)) return false;
+
         var pending = false;
-        foreach (var set in update.Set)
+        var setTargets = update.Set.Select(set => (Set: set, Target: EffectiveSetTarget(update, set, standardDefinition, copy))).ToArray();
+        foreach (var (set, target) in setTargets)
         {
-            var current = Find(copy, set.Component)?["props"]?[set.Prop];
-            var target = Find(standardDefinition, set.Component)?["props"]?[set.Prop];
-            if (Find(copy, set.Component)?["props"] is not JsonObject) return false;
+            if (Find(copy, set.Component)?["props"] is not JsonObject props) return false;
+            var current = props[set.Prop];
+            if (JsonNode.DeepEquals(target, current)) continue;
             if (set.From.Any(x => JsonNode.DeepEquals(x, current))) pending = true;
-            else if (!JsonNode.DeepEquals(target, current)) return false;
+            else return false;
         }
         if (update.Parameters.Count > 0)
         {
@@ -174,10 +253,9 @@ internal static class SystemPageUpdates
                         node is JsonValue existing && existing.TryGetValue<string>(out var text) && text == value))));
         if (!pending) return false;
 
-        foreach (var set in update.Set)
+        foreach (var (set, target) in setTargets)
         {
             var props = (JsonObject)Find(copy, set.Component)!["props"]!;
-            var target = Find(standardDefinition, set.Component)?["props"]?[set.Prop];
             if (target is null) props.Remove(set.Prop);
             else props[set.Prop] = target.DeepClone();
         }

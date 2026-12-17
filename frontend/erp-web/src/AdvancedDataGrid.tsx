@@ -91,13 +91,21 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   initialPinned?: Record<number, "left" | "right">;
   /** Columns hidden until the viewer shows them from the column chooser (list `optionalColumns`); a saved choice wins. */
   initialHidden?: number[];
-  newlyHiddenDefaults?: { key: string; indexes: number[] };
+  newlyHiddenDefaults?: {
+    key: string;
+    indexes: number[];
+    legacyUtilityIndex?: number;
+    /** Earlier migration, used only if the saved settings predate that marker too. */
+    prior?: { key: string; indexes: number[] };
+  };
   minimumColumnWidths?: number[];
   fillColumns?: boolean;
   /** Fill an embedded document grid without widening its utility columns. */
   stretchDocumentColumns?: boolean;
   externalPagination?: boolean;
   workspaceSettings?: boolean;
+  /** Keep the search and grid tools when column settings move to the shared footer. */
+  retainWorkspaceToolbar?: boolean;
   /** Caller-owned saved-on-demand lane; stays outside row counts, selection and export. */
   inlineDraftRow?: { replaceKey?: string; requiredColumns: number[]; renderCell: (index: number, isFirst: boolean) => ReactNode; onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => void };
   /** Compact grid embedded in a record, not a full-page list. */
@@ -152,6 +160,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   hideFilters?: boolean;
   /** The page never offered export; do not register a fallback action with the page command bar. */
   hideExportCommand?: boolean;
+  /** Render the existing Excel action in the owning workspace's grid toolbar. */
+  dockedExcel?: { container: HTMLElement; disabled?: boolean };
   /** Hides the column chooser tool (toolbar and view menu). */
   hideColumnChooser?: boolean;
   /** Hides the pivot view tool (toolbar and view menu). */
@@ -180,7 +190,8 @@ export type GridPageTools = {
 export type GridToolbarToggle = { id: string; label: string; pressed: boolean; onToggle: () => void; icon?: ReactNode };
 export type GridExportActions = { exportExcel: () => Promise<void>; exportCsv: () => void;
   /** Clears the row checkboxes (e.g. after a bulk delete: the same keys would point at other rows once the list reloads). */
-  clearSelection?: () => void };
+  clearSelection?: () => void;
+  visibleColumnIndexes?: () => readonly number[] };
 type Row = {
   element: ReactElement<any>;
   key: string;
@@ -619,6 +630,7 @@ export default function AdvancedDataGrid({
   stretchDocumentColumns = false,
   externalPagination = false,
   workspaceSettings,
+  retainWorkspaceToolbar = false,
   embedded = false,
   settingsContainer,
   clientWorkspaceFooter,
@@ -645,6 +657,7 @@ export default function AdvancedDataGrid({
   hideCsv = false,
   hideFilters: providedHideFilters = false,
   hideExportCommand = false,
+  dockedExcel,
   toolbarLeading,
   hideColumnChooser: providedHideColumnChooser = false,
   hidePivot = false,
@@ -724,14 +737,35 @@ export default function AdvancedDataGrid({
       top: number;
       right: number;
     } | null>(null);
-  const settings =
-    settingsState.key === storageKey
-      ? settingsState.value
-      : readSettings(settingsStorageKey);
+  function pendingHiddenDefaults(value: GridSettings): readonly number[] {
+    if (!newlyHiddenDefaults || value.hiddenDefaultsKey === newlyHiddenDefaults.key) return [];
+    const earlier = newlyHiddenDefaults.prior;
+    return earlier && value.hiddenDefaultsKey !== earlier.key
+      ? [...earlier.indexes, ...newlyHiddenDefaults.indexes]
+      : newlyHiddenDefaults.indexes;
+  }
+  function migrateLegacyUtility(value: GridSettings): GridSettings {
+    if (!newlyHiddenDefaults || newlyHiddenDefaults.legacyUtilityIndex === undefined || value.hiddenDefaultsKey === newlyHiddenDefaults.key) return value;
+    const oldIndex = newlyHiddenDefaults.legacyUtilityIndex;
+    const widths = { ...value.widths };
+    const pinned = { ...value.pinned };
+    // The dedicated menu is fixed on the right. An old width, pin or order at its former
+    // slot must never become a preference for the first newly added data column.
+    delete widths[oldIndex];
+    delete pinned[oldIndex];
+    return {
+      ...value, widths, pinned, hiddenDefaultsKey: newlyHiddenDefaults.key,
+      order: value.order.filter((index) => index !== oldIndex),
+      hidden: value.hiddenSet
+        ? [...new Set([...value.hidden.filter((index) => index !== oldIndex), ...pendingHiddenDefaults(value)])]
+        : value.hidden,
+    };
+  }
+  const settings = migrateLegacyUtility(settingsState.key === storageKey ? settingsState.value : readSettings(settingsStorageKey));
   function setSettings(update: React.SetStateAction<GridSettings>) {
     setSettingsState((current) => {
       const base =
-          current.key === storageKey ? current.value : readSettings(settingsStorageKey),
+          migrateLegacyUtility(current.key === storageKey ? current.value : readSettings(settingsStorageKey)),
         value = typeof update === "function" ? update(base) : update;
       return { key: storageKey, value };
     });
@@ -931,10 +965,10 @@ export default function AdvancedDataGrid({
     : [];
   const cellText = (row: Row, index: number) =>
     editedValues[row.key]?.[index] ?? textOf(row.cells[index]?.props.children);
-  // Reports can keep their localized cell text while sorting an unformatted numeric value.
+  // A composed display cell can opt in to sorting by its raw number or identifier.
   const sortText = (row: Row, index: number) => {
     const raw = row.cells[index]?.props["data-grid-sort-value"];
-    return editedValues[row.key]?.[index] ?? (typeof raw === "number" ? String(raw) : cellText(row, index));
+    return editedValues[row.key]?.[index] ?? (typeof raw === "number" || typeof raw === "string" ? String(raw) : cellText(row, index));
   };
   const specialRows: ReactElement<any>[] = tbody
     ? Children.toArray(tbody.props.children).flatMap((node) => {
@@ -964,8 +998,8 @@ export default function AdvancedDataGrid({
   // Previously saved layouts could hide the menu when it was still in the column chooser.
   const effectiveHidden = (value: GridSettings) => {
     if (!value.hiddenSet) return initialHidden ?? value.hidden;
-    if (!newlyHiddenDefaults || value.hiddenDefaultsKey === newlyHiddenDefaults.key) return value.hidden;
-    return [...new Set([...value.hidden, ...newlyHiddenDefaults.indexes])];
+    const pending = pendingHiddenDefaults(value);
+    return pending.length ? [...new Set([...value.hidden, ...pending])] : value.hidden;
   };
   const hiddenIndexes = effectiveHidden(settings).filter((index) => !columns[index]?.dedicatedMenu);
   const visibleColumns = columnOrder.filter(
@@ -1520,7 +1554,7 @@ export default function AdvancedDataGrid({
   // Refreshed after every render so the page always calls the export over the current rows.
   useLayoutEffect(() => {
     if (!exportActionsRef) return;
-    exportActionsRef.current = { exportExcel, exportCsv, clearSelection };
+    exportActionsRef.current = { exportExcel, exportCsv, clearSelection, visibleColumnIndexes: () => visibleColumns };
   });
   useLayoutEffect(() => {
     if (!exportActionsRef) return;
@@ -1712,7 +1746,7 @@ export default function AdvancedDataGrid({
   useEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
-    if ((pageToolsRef && !fullscreen) || wrapToolbarTools || (workspaceSettings && !fullscreen)) {
+    if ((pageToolsRef && !fullscreen) || wrapToolbarTools || (workspaceSettings && !fullscreen && !retainWorkspaceToolbar)) {
       toolbar.classList.remove(collapsedToolsClass);
       setToolsCollapsed(false);
       return;
@@ -1750,7 +1784,7 @@ export default function AdvancedDataGrid({
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools, workspaceSettings, pageToolsRef]);
+  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools, workspaceSettings, retainWorkspaceToolbar, pageToolsRef]);
   useEffect(() => {
     if (!toolsCollapsed) setViewMenuOpen(false);
   }, [toolsCollapsed]);
@@ -2288,7 +2322,7 @@ export default function AdvancedDataGrid({
   const footerSettings = dockSettingsInFooter ? settingsContainer ?? clientSettingsHost : null;
   const toolbarTarget = fullscreen || dockSettingsInFooter ? null : toolbarContainer ?? null;
   const placeToolbar = (toolbar: ReactElement) =>
-    toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter && !embedded ? null : toolbar;
+    toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter && !embedded && !retainWorkspaceToolbar ? null : toolbar;
   const pivotAllowed = !hidePivot && filteredRows.length > 0;
   useImperativeHandle(pageToolsRef, () => ({
     openFilters: () => openToolPanel(filtersMenuRef.current),
@@ -2483,6 +2517,11 @@ export default function AdvancedDataGrid({
       aria-label={ariaLabel}
     >
       {!hideExportCommand && <GridExportCommand run={exportExcel} />}
+      {dockedExcel && createPortal(
+        <button type="button" className="advanced-grid-action list-workspace-excel-action" disabled={dockedExcel.disabled || filteredRows.length === 0}
+          onClick={() => void exportExcel()} title={labels.exportExcel}>
+          <FileSpreadsheet size={15} aria-hidden="true" /> Excel
+        </button>, dockedExcel.container)}
       {headerExport}
       {workspaceSettings && columnDropMarker && createPortal(
         <span

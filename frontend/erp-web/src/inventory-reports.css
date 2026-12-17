@@ -55,3 +55,19 @@ html[data-theme="dark"] .foreign-trade-report-tabs button.active { border-color:
     width: 100%;
   }
 }
+
+.inventory-reports-page td.inventory-report-stock-identity :is(.inventory-report-stock-code, .inventory-report-stock-name) {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.inventory-reports-page td.inventory-report-stock-identity .inventory-report-stock-code {
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+.inventory-reports-page td.inventory-report-stock-identity .inventory-report-stock-name {
+  margin-block-start: 2px;
+  color: var(--nx-text);
+  font-weight: 600;
+}

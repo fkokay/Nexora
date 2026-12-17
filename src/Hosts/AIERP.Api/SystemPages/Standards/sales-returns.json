@@ -3,7 +3,7 @@
   "title": "Satış İadeleri",
   "description": "Müşterilerden geri alınan ürünler. İade stok girişi yapar ve müşteri cari hesabına alacak yazar.",
   "module": "Satış & cari",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "query:iadeDepolari": {"since": 3, "label": "İade filtresinin depo seçenekleri"},
@@ -251,8 +251,10 @@
             "warehouseName",
             "lineCount",
             "grandTotal",
-            "status"
-          ],
+            "status",
+            "currencyCode",
+            "createdAt"
+          ], "optionalColumns": ["currencyCode","createdAt"], "optionalColumnsRollout": ["currencyCode","createdAt"],
           "columnLabels": [
             "code=İade no",
             "returnDate=Tarih",
@@ -614,6 +616,7 @@
   },
   "updates": [
     {"id": "taslak-31", "label": "Üst çubuğa Aç komutu", "below": 2, "set": [{"component": "komutlar", "prop": "openButton", "from": [null]}, {"component": "komutlar", "prop": "openLabel", "from": [null]}]},
-    {"id":"liste-filtreleri","label":"Belge listesi filtreleri","below":3,"set":[{"component":"suzgec","prop":"filters","from":[null]}],"parameters":[{"query":"iadeler","names":["status","dateFrom","dateTo","warehouseId","currencyCode"]}],"add":["query:iadeDepolari"]}
+    {"id":"liste-filtreleri","label":"Belge listesi filtreleri","below":3,"set":[{"component":"suzgec","prop":"filters","from":[null]}],"parameters":[{"query":"iadeler","names":["status","dateFrom","dateTo","warehouseId","currencyCode"]}],"add":["query:iadeDepolari"]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":4,"append":[{"component":"liste","prop":"columns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumnsRollout","values":["currencyCode","createdAt"]}]}
   ]
 }

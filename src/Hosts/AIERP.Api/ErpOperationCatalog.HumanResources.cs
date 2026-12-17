@@ -105,7 +105,8 @@ internal static partial class ErpOperationCatalog
 
         // ---- Personel ----
         yield return Read(HumanResourcesModule, "ik.personel.listele", "Personeli listele", employees,
-            [Query("q", "text"), Query("status", "text"), Query("department", "text"), .. paging],
+            [Query("q", "text"), Query("status", "text"), Query("department", "text"),
+                Query("jobTitle", "text"), Query("employmentCategory", "text"), .. paging],
             List(employeeColumns, "items") with { MetaPaths = meta });
         yield return Read(HumanResourcesModule, employeeRead, "Personel kaydı getir", employee, [id], Record(employeeColumns));
         yield return Write(HumanResourcesModule, "ik.personel.olustur", "Personel kaydı oluştur", "insert", "POST", employees,

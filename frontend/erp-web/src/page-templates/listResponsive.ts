@@ -3,6 +3,8 @@ import { createContext, useLayoutEffect, useState, type RefObject } from "react"
 import type { ShellAction } from "./PageShell";
 
 export const ListWorkspaceRefreshContext = createContext<ShellAction | undefined>(undefined);
+/** Optional host in the shared results toolbar, beside the workspace filter toggle. */
+export const ListGridExcelContext = createContext<HTMLElement | null>(null);
 
 export type ListMode = "full" | "narrow" | "cards";
 

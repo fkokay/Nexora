@@ -32,10 +32,10 @@ public sealed class PurchasingFaz2DocumentSystemPagesTests
 
     public static TheoryData<string, string, int> Keys => new()
     {
-        { "sales-purchase-delivery-notes", "Satınalma İrsaliyeleri", 6 },
-        { "sales-purchase-invoices", "Satınalma Faturaları", 7 },
-        { "sales-purchase-returns", "Satınalma İadeleri", 3 },
-        { "sales-purchase-invoice-drafts", "Satınalma faturası taslakları", 3 },
+        { "sales-purchase-delivery-notes", "Satınalma İrsaliyeleri", 7 },
+        { "sales-purchase-invoices", "Satınalma Faturaları", 8 },
+        { "sales-purchase-returns", "Satınalma İadeleri", 4 },
+        { "sales-purchase-invoice-drafts", "Satınalma faturası taslakları", 4 },
     };
 
     /// <summary>Every fill grid: (page, grid, fill query, fill operation, the dialog that saves it).</summary>

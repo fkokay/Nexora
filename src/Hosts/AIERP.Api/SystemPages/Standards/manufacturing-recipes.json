@@ -3,7 +3,7 @@
   "title": "Tanımlı reçeteler",
   "description": "Ürün reçetelerini (bileşen ve rota) listeleyin; yeni reçete oluşturun veya seçili reçeteyi Belge ekranında açın.",
   "module": "Üretim",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -135,7 +135,8 @@
         { "component": "acDugmesi", "prop": "legacyScreen", "from": [true] },
         { "component": "acDugmesi", "prop": "params", "from": [["bomId={{liste.seciliSatir.id}}"]] }
       ]
-    }
+    },
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["productTrackingMode"]}, {"component": "liste", "prop": "columnLabels", "values": ["productTrackingMode=Ürün izleme türü"]}, {"component": "liste", "prop": "optionalColumns", "values": ["productTrackingMode"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["productTrackingMode"]}, {"component": "liste", "prop": "valueLabels", "values": ["productTrackingMode:None=İzlenmez", "productTrackingMode:Lot=Lot", "productTrackingMode:Serial=Seri"]}]}
   ],
   "definition": {
     "schemaVersion": 2,
@@ -285,8 +286,9 @@
             "lineCount",
             "operationCount",
             "orderCount",
-            "isActive"
-          ],
+            "isActive",
+            "productTrackingMode"
+          ], "optionalColumnsRollout": ["productTrackingMode"], "optionalColumns": ["productTrackingMode"],
           "columnLabels": [
             "code=Kod",
             "name=Reçete",
@@ -295,7 +297,8 @@
             "lineCount=Bileşen",
             "operationCount=Operasyon",
             "orderCount=Üretim emri",
-            "isActive=Durum"
+            "isActive=Durum",
+            "productTrackingMode=Ürün izleme türü"
           ],
           "columnFormats": [
             "code=code",
@@ -307,7 +310,10 @@
           ],
           "valueLabels": [
             "isActive:true=Aktif",
-            "isActive:false=Pasif"
+            "isActive:false=Pasif",
+            "productTrackingMode:None=İzlenmez",
+            "productTrackingMode:Lot=Lot",
+            "productTrackingMode:Serial=Seri"
           ],
           "toneMap": [
             "Aktif=success"

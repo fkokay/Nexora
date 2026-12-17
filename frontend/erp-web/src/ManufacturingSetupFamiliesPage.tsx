@@ -1,46 +1,264 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Pencil, X } from "lucide-react";
+import AdvancedDataGrid from "./AdvancedDataGrid";
+import { ViewActiveContext } from "./commands/CommandProvider";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
 import { api } from "./erpApi";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListToolbar } from "./list-page/ListToolbar";
 import { activeBooleanCell } from "./list-page/BooleanCell";
-import { StatusTag } from "./list-page/StatusTag";
-import { confirmDialog } from "./confirmDialog";
 import "./list-page/list-page-v2.css";
 import "./manufacturing-setup-families.css";
 
 type Family = { id: string; code: string; name: string; isActive: boolean; rowVersion: string; recipeOperationCount: number; ruleCount: number; openOrderSnapshotCount: number };
 type Draft = { code: string; name: string };
+type Editor = { mode: "new" } | { mode: "edit"; family: Family };
+type Confirmation = "discard" | "delete" | null;
+
 const empty: Draft = { code: "", name: "" };
+const endpoint = "/api/manufacturing/setup-families";
+const retainAllRows = () => {};
+const codePattern = /^[A-Z0-9][A-Z0-9._-]{0,47}$/;
+const familyInUse = (family: Family) => !!(family.recipeOperationCount || family.ruleCount || family.openOrderSnapshotCount);
+
+function FamilyDialog({ editor, draft, dirty, busy, error, opener, fallbackFocus, onDraft, onClose, onSave, onToggle, onDelete }: {
+  editor: Editor; draft: Draft; dirty: boolean; busy: boolean; error: string; opener: HTMLElement | null;
+  fallbackFocus: () => HTMLElement | null; onDraft: (draft: Draft) => void; onClose: () => void; onSave: () => void;
+  onToggle: () => void; onDelete: () => void;
+}) {
+  const headingId = useId();
+  const codeId = useId();
+  const codesHelpId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const focusStart = useRef<HTMLInputElement>(null);
+  const safeAction = useRef<HTMLButtonElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation>(null);
+  const family = editor.mode === "edit" ? editor.family : null;
+  const creating = editor.mode === "new";
+  const title = creating ? "Yeni kurulum ailesi" : "Kurulum ailesini düzenle";
+  const valid = draft.name.trim().length > 0 && (!creating || codePattern.test(draft.code.trim()));
+  const canSave = valid && dirty && !busy;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      queueMicrotask(() => {
+        if (dialog.isConnected && dialog.open) return;
+        const usable = (element: HTMLElement | null) => !!element?.isConnected && !element.closest("[hidden]") && !element.matches(":disabled");
+        const target = usable(opener) ? opener : fallbackFocus();
+        if (usable(target)) target?.focus({ preventScroll: true });
+      });
+    };
+  }, [opener, fallbackFocus]);
+  useLayoutEffect(() => {
+    if (confirmation) safeAction.current?.focus();
+    else focusStart.current?.focus();
+  }, [confirmation]);
+  useLayoutEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  function cancel() {
+    if (busy) return;
+    if (confirmation) { setConfirmation(null); return; }
+    if (dirty) setConfirmation("discard");
+    else onClose();
+  }
+  function handleKeys(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === "Escape") { event.stopPropagation(); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!confirmation && canSave) onSave();
+      return;
+    }
+    if (event.key !== "Tab" || event.defaultPrevented) return;
+    const fields = [...event.currentTarget.querySelectorAll<HTMLElement>("input:not(:disabled):not([readonly]), button:not(:disabled)")];
+    const first = fields[0], last = fields.at(-1);
+    if (event.shiftKey ? event.target === first : event.target === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
+
+  return <dialog ref={dialogRef} className="setup-family-dialog" aria-labelledby={headingId} onKeyDown={handleKeys}
+    onCancel={event => { event.preventDefault(); cancel(); }}>
+    <div className="setup-family-dialog-header">
+      <h2 id={headingId}>{confirmation === "discard" ? "Değişikliklerden vazgeçilsin mi?" : confirmation === "delete" ? "Kurulum ailesini sil" : title}</h2>
+      <button className="secondary small-button setup-family-close" type="button" aria-label="Kapat" disabled={busy} onClick={cancel}><X size={16} aria-hidden="true" /></button>
+    </div>
+    {confirmation ? <div className="setup-family-fields">
+      <p>{confirmation === "discard" ? "Kaydedilmemiş değişiklikler kaybolacak." : `${family?.code} kodlu kurulum ailesi silinecek.`}</p>
+      <div className="setup-family-dialog-footer">
+        <button className="secondary" type="button" ref={safeAction} onClick={() => setConfirmation(null)}>Geri dön</button>
+        <button className={confirmation === "delete" ? "danger" : "secondary"} type="button" onClick={() => {
+          if (confirmation === "discard") onClose();
+          else { setConfirmation(null); onDelete(); }
+        }}>{confirmation === "discard" ? "Değişiklikleri at" : "Sil"}</button>
+      </div>
+    </div> :
+      <form aria-label={title} className="setup-family-fields" onSubmit={event => { event.preventDefault(); if (canSave) onSave(); }}>
+        <label><span id={codeId}>Kod</span><input ref={creating ? focusStart : undefined} value={draft.code} readOnly={!creating} disabled={busy}
+          aria-labelledby={codeId}
+          required={creating} maxLength={48} spellCheck={false} aria-describedby={creating ? codesHelpId : undefined}
+          onChange={event => onDraft({ ...draft, code: event.target.value.toUpperCase() })} />
+          {creating && <small id={codesHelpId}>Harf veya rakamla başlayın. Nokta, alt çizgi ve kısa çizgi de kullanılabilir.</small>}</label>
+        <label><span>Ad</span><input ref={creating ? undefined : focusStart} value={draft.name} required maxLength={160} disabled={busy}
+          onChange={event => onDraft({ ...draft, name: event.target.value })} /></label>
+        {family && <div className="setup-family-status"><span>Durum</span>{activeBooleanCell(family.isActive)}</div>}
+        {error && <p ref={errorRef} className="alert inline-alert" role="alert" tabIndex={-1}>{error}</p>}
+        <div className="setup-family-dialog-footer">
+          {family && <div className="setup-family-maintenance">
+            <button className="secondary" type="button" disabled={busy || dirty} onClick={onToggle}>{family.isActive ? "Pasife al" : "Etkinleştir"}</button>
+            <button className="secondary" type="button" disabled={busy || dirty || familyInUse(family)} onClick={() => setConfirmation("delete")}
+              title={familyInUse(family) ? "Kullanılıyor; pasife alın" : undefined}>Sil</button>
+          </div>}
+          <div className="setup-family-save-actions">
+            <button className="secondary" type="button" disabled={busy} onClick={cancel}>Vazgeç</button>
+            <button className="primary" type="submit" disabled={!canSave}>{busy ? "İşlem sürüyor…" : "Kaydet"}</button>
+          </div>
+        </div>
+      </form>}
+  </dialog>;
+}
 
 export default function ManufacturingSetupFamiliesPage({ token }: { token: string }) {
-  const [rows, setRows] = useState<Family[]>([]), [query, setQuery] = useState(""), [selected, setSelected] = useState<Family | null>(null),
-    [draft, setDraft] = useState<Draft>(empty), [creating, setCreating] = useState(false), [loading, setLoading] = useState(true),
-    [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
-  const load = useCallback(async () => { setLoading(true); try { setRows(await api<Family[]>("/api/manufacturing/setup-families", token)); setError(""); } catch (e) { setError((e as Error).message); } finally { setLoading(false); } }, [token]);
-  useEffect(() => { void load(); }, [load]);
-  const dirty = creating ? draft.code.trim() !== "" || draft.name.trim() !== "" : !!selected && draft.name.trim() !== selected.name;
-  const visible = useMemo(() => rows.filter(x => `${x.code} ${x.name}`.toLocaleLowerCase("tr-TR").includes(query.toLocaleLowerCase("tr-TR"))), [rows, query]);
-  const discard = async () => !dirty || window.confirm("Kaydedilmemiş değişiklikler var. Vazgeçilsin mi?");
-  const open = async (row: Family) => { if (!(await discard())) return; setSelected(row); setCreating(false); setDraft({ code: row.code, name: row.name }); setError(""); };
-  const startNew = async () => { if (!(await discard())) return; setSelected(null); setCreating(true); setDraft(empty); setError(""); document.getElementById("setup-family-code")?.focus(); };
-  async function save() {
-    setBusy(true); setError("");
+  const [rows, setRows] = useState<Family[]>([]);
+  const [query, setQuery] = useState("");
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [draft, setDraft] = useState<Draft>(empty);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [listError, setListError] = useState("");
+  const [editorError, setEditorError] = useState("");
+  const [notice, setNotice] = useState("");
+  const viewActive = useContext(ViewActiveContext);
+  const root = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const writes = useRef(false);
+  const currentLoad = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    currentLoad.current?.abort();
+    const controller = new AbortController();
+    currentLoad.current = controller;
+    setLoading(true);
+    setListError("");
     try {
-      const family = await api<Family>(creating ? "/api/manufacturing/setup-families" : `/api/manufacturing/setup-families/${selected!.id}`, token,
-        { method: creating ? "POST" : "PUT", body: JSON.stringify(creating ? draft : { name: draft.name, rowVersion: selected!.rowVersion }) });
-      const savedFamily = { ...family, recipeOperationCount: family.recipeOperationCount ?? selected?.recipeOperationCount ?? 0, ruleCount: family.ruleCount ?? selected?.ruleCount ?? 0, openOrderSnapshotCount: family.openOrderSnapshotCount ?? selected?.openOrderSnapshotCount ?? 0 };
-      setRows(prev => creating ? [...prev, savedFamily].sort((a,b) => a.code.localeCompare(b.code)) : prev.map(x => x.id === savedFamily.id ? savedFamily : x));
-      setSelected(savedFamily); setCreating(false); setDraft({ code: family.code, name: family.name }); setNotice("Kurulum ailesi kaydedildi.");
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      const families = await api<Family[]>(endpoint, token, { signal: controller.signal });
+      if (!controller.signal.aborted) setRows(families);
+    } catch (error) {
+      if (!controller.signal.aborted) setListError((error as Error).message);
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [token]);
+  useEffect(() => { void load(); return () => currentLoad.current?.abort(); }, [load]);
+  const fallbackFocus = useCallback(() => root.current?.querySelector<HTMLInputElement>('input[type="search"]') ?? null, []);
+  const normalizedQuery = query.trim().toLocaleLowerCase("tr-TR");
+  const visible = useMemo(() => rows.filter(row =>
+    [row.code, row.name].some(value => value.toLocaleLowerCase("tr-TR").includes(normalizedQuery)
+      || value.toLowerCase().includes(query.trim().toLowerCase()))), [rows, normalizedQuery, query]);
+  const family = editor?.mode === "edit" ? editor.family : null;
+  const dirty = editor?.mode === "new" ? !!(draft.code.trim() || draft.name.trim()) : !!family && draft.name.trim() !== family.name;
+  function open(next: Editor, trigger?: HTMLElement) {
+    if (editor || busy || loading) return;
+    opener.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setEditor(next);
+    setEditorError("");
+    setNotice("");
+    setDraft(next.mode === "edit" ? { code: next.family.code, name: next.family.name } : empty);
   }
-  async function setActive(active: boolean) { if (!selected) return; setBusy(true); try { const response = await api<Family>(`/api/manufacturing/setup-families/${selected.id}/${active ? "activate" : "deactivate"}`, token, { method: "POST" }); const family = { ...response, recipeOperationCount: selected.recipeOperationCount, ruleCount: selected.ruleCount, openOrderSnapshotCount: selected.openOrderSnapshotCount }; setRows(r => r.map(x => x.id === family.id ? family : x)); setSelected(family); setDraft({ code: family.code, name: family.name }); } catch(e) { setError((e as Error).message); } finally { setBusy(false); } }
-  async function remove() { if (!selected || selected.recipeOperationCount || selected.ruleCount || selected.openOrderSnapshotCount || !(await confirmDialog({ title: "Kurulum ailesini sil", message: `${selected.code} silinsin mi?`, tone: "danger", confirmLabel: "Sil" }))) return; setBusy(true); try { await api(`/api/manufacturing/setup-families/${selected.id}`, token, { method: "DELETE" }); setRows(r => r.filter(x => x.id !== selected.id)); setSelected(null); setCreating(false); } catch(e) { setError((e as Error).message); } finally { setBusy(false); } }
-  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "F2") { e.preventDefault(); void startNew(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && (creating || selected)) { e.preventDefault(); void save(); } if (e.key === "Escape" && (creating || selected)) { e.preventDefault(); void discard().then(ok => { if (ok) { setCreating(false); setSelected(null); } }); } }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); });
-  const commands: PageCommands = { new: { run: () => void startNew(), primary: !creating && !selected }, save: { run: () => void save(), disabledReason: busy || !dirty ? (busy ? "Kaydediliyor" : "Kaydedilecek değişiklik yok") : undefined, primary: creating || !!selected }, delete: { run: () => void remove(), disabledReason: !selected || creating ? "Kayıt seçin" : selected.recipeOperationCount || selected.ruleCount || selected.openOrderSnapshotCount ? "Kullanılıyor; pasife alın" : undefined }, refresh: { run: () => void load() }, export: { run: async () => { const XLSX = await import("xlsx"); const sheet = XLSX.utils.json_to_sheet(visible.map(x => ({ Kod: x.code, Ad: x.name, "Kullanıldığı reçete operasyonu": x.recipeOperationCount, "Kural sayısı": x.ruleCount, Durum: x.isActive ? "Aktif" : "Pasif" }))); const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, "Kurulum aileleri"); XLSX.writeFileXLSX(book, "kurulum-aileleri.xlsx"); } }, more: selected ? [{ id: "family-active", label: selected.isActive ? "Pasife al" : "Etkinleştir", run: () => void setActive(!selected.isActive), disabledReason: busy ? "İşlem sürüyor" : undefined }] : [] };
-  return <main className="manufacturing-setup-families-page list-v2"><PageCommandsSlot commands={commands}/><ListPageHeader title="Kurulum aileleri" description="Reçete rotalarında ve iş merkezi geçiş kurallarında kullanılan aile kodlarını tanımlayın." count={rows.length} countLabel="aile"/>{error && <div className="alert inline-alert" role="alert">{error}</div>}{notice && <div className="notice" role="status">{notice}</div>}
-    <DefinitionLayout className="setup-family-definition" paneOpen={creating || !!selected} paneLabel="Kurulum ailesi kaydı" list={<><ListToolbar search={query} onSearchChange={setQuery} searchLabel="Kurulum ailesi ara" searchPlaceholder="Kod veya ad" onRefresh={() => void load()}/><section className="panel list-v2-list"><div className="setup-family-grid"><div className="setup-family-head"><span>Kod</span><span>Ad</span><span>Reçete op.</span><span>Kural</span><span>Durum</span></div>{loading ? <p role="status">Yükleniyor…</p> : visible.length ? visible.map(row => <button className={`setup-family-row${selected?.id===row.id?" is-selected":""}`} key={row.id} onClick={() => void open(row)}><span>{row.code}</span><span>{row.name}</span><span>{row.recipeOperationCount}</span><span>{row.ruleCount}</span>{activeBooleanCell(row.isActive)}</button>) : <div className="setup-family-empty"><b>{rows.length ? "Eşleşen aile bulunamadı" : "Henüz kurulum ailesi tanımı yok"}</b>{!rows.length && <button className="primary small-button" onClick={() => void startNew()}>Kurulum ailesi ekle</button>}</div>}</div></section></>} pane={(creating || selected) ? <section className="panel setup-family-form"><h2>{creating ? "Yeni kurulum ailesi" : selected?.name}</h2><label>Kod<input id="setup-family-code" value={draft.code} disabled={!creating || busy} maxLength={48} onChange={e => setDraft(d => ({...d, code:e.target.value.toUpperCase()}))}/></label><label>Ad<input value={draft.name} maxLength={160} disabled={busy} onChange={e => setDraft(d => ({...d,name:e.target.value}))}/></label>{selected && <p><StatusTag tone={selected.isActive?"ok":"off"}>{selected.isActive?"Aktif":"Pasif"}</StatusTag></p>}<button className="primary" disabled={busy || !dirty} onClick={() => void save()}>Kaydet</button></section> : null}/>
+  function close() { setEditor(null); setEditorError(""); }
+  function update(result: Family, previous: Family | null) {
+    const row: Family = {
+      ...result,
+      recipeOperationCount: result.recipeOperationCount ?? previous?.recipeOperationCount ?? 0,
+      ruleCount: result.ruleCount ?? previous?.ruleCount ?? 0,
+      openOrderSnapshotCount: result.openOrderSnapshotCount ?? previous?.openOrderSnapshotCount ?? 0,
+    };
+    setRows(list => [...list.filter(entry => entry.id !== row.id), row].sort((a, b) => a.code.localeCompare(b.code)));
+    return row;
+  }
+  async function runWrite(action: () => Promise<void>) {
+    if (writes.current) return;
+    writes.current = true;
+    // Avoid a slower list response replacing a freshly saved local row.
+    if (loading) { currentLoad.current?.abort(); setLoading(false); }
+    setBusy(true);
+    setEditorError("");
+    try { await action(); } catch (error) { setEditorError((error as Error).message); }
+    finally { setBusy(false); writes.current = false; }
+  }
+  function save() {
+    if (!editor || !dirty || !draft.name.trim() || (!family && !codePattern.test(draft.code.trim()))) return;
+    void runWrite(async () => {
+      const result = await api<Family>(family ? `${endpoint}/${family.id}` : endpoint, token, {
+        method: family ? "PUT" : "POST", body: JSON.stringify(family
+          ? { name: draft.name, rowVersion: family.rowVersion }
+          : { code: draft.code.trim(), name: draft.name }),
+      });
+      update(result, family);
+      close();
+      setNotice("Kurulum ailesi kaydedildi.");
+    });
+  }
+  function toggle() {
+    if (!family || dirty) return;
+    void runWrite(async () => {
+      const result = await api<Family>(`${endpoint}/${family.id}/${family.isActive ? "deactivate" : "activate"}`, token, { method: "POST" });
+      setEditor({ mode: "edit", family: update(result, family) });
+    });
+  }
+  function remove() {
+    if (!family || familyInUse(family) || dirty) return;
+    void runWrite(async () => {
+      await api(`${endpoint}/${family.id}`, token, { method: "DELETE" });
+      setRows(list => list.filter(row => row.id !== family.id));
+      close();
+      setNotice("Kurulum ailesi silindi.");
+    });
+  }
+  const commands: PageCommands = {
+    new: { run: () => open({ mode: "new" }), primary: true, disabledReason: loading ? "Kurulum aileleri yükleniyor" : undefined },
+    refresh: { run: load, disabledReason: loading || editor ? "Şu anda yenilenemez" : undefined },
+    export: { disabledReason: !visible.length ? "Dışa aktarılacak kayıt yok" : undefined, run: async () => {
+      const XLSX = await import("xlsx");
+      const sheet = XLSX.utils.json_to_sheet(visible.map(x => ({ Kod: x.code, Ad: x.name, "Kullanıldığı reçete operasyonu": x.recipeOperationCount, "Kural sayısı": x.ruleCount, Durum: x.isActive ? "Aktif" : "Pasif" })));
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "Kurulum aileleri");
+      XLSX.writeFileXLSX(book, "kurulum-aileleri.xlsx");
+    } },
+  };
+
+  return <main className="manufacturing-setup-families-page list-v2" ref={root}>
+    <PageCommandsSlot commands={commands} />
+    <ListPageHeader title="Kurulum aileleri" description="Reçete rotalarında ve iş merkezi geçiş kurallarında kullanılan aile kodlarını tanımlayın."
+      count={visible.length} countLabel="aile" />
+    <ListToolbar search={query} onSearchChange={setQuery} searchLabel="Kurulum ailesi ara" searchPlaceholder="Kod veya ad" onRefresh={load}
+      filterReset={query ? { enabled: true, run: () => setQuery("") } : undefined} />
+    {listError && <div className="alert inline-alert" role="alert">{listError}</div>}
+    {notice && <div className="notice" role="status">{notice}</div>}
+    <AdvancedDataGrid gridId="manufacturing-setup-families" aria-label="Kurulum aileleri" initialColumnWidths={[135, 305, 140, 90, 103, 110]}
+      minimumColumnWidths={[100, 190, 120, 68, 88, 98]} fillColumns hideSearch hideFilters hidePivot hideExport hideExportCommand enableRowSelection={false}
+      serverData={{ page: 1, pageSize: Math.max(1, visible.length), total: visible.length, loading, hideFooter: true, supported: { filters: false, sorting: false }, onQueryChange: retainAllRows }}>
+      <thead><tr><th>Kod</th><th>Ad</th><th>Reçete op.</th><th>Kural</th><th>Durum</th><th>İşlem</th></tr></thead>
+      <tbody>
+        {visible.map(row => <tr key={row.id}>
+          <td className="setup-family-code">{row.code}</td><td>{row.name}</td>
+          <td className="nx-num">{row.recipeOperationCount}</td><td className="nx-num">{row.ruleCount}</td><td>{activeBooleanCell(row.isActive)}</td>
+          <td><button type="button" className="secondary small-button setup-family-edit" aria-label={`${row.code} düzenle`} disabled={loading}
+            onClick={event => open({ mode: "edit", family: row }, event.currentTarget)}><Pencil size={14} aria-hidden="true" /> Düzenle</button></td>
+        </tr>)}
+      </tbody>
+    </AdvancedDataGrid>
+    {!loading && !listError && !rows.length && <button className="secondary small-button setup-family-start" type="button"
+      onClick={event => open({ mode: "new" }, event.currentTarget)}>Kurulum ailesi ekle</button>}
+    {viewActive && editor && <FamilyDialog editor={editor} draft={draft} dirty={dirty} busy={busy} error={editorError} opener={opener.current}
+      fallbackFocus={fallbackFocus} onDraft={setDraft} onClose={close} onSave={save} onToggle={toggle} onDelete={remove} />}
   </main>;
 }

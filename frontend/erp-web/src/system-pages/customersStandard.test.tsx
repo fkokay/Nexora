@@ -23,7 +23,7 @@ const standard = JSON.parse(readFileSync(resolve(process.cwd(), `../../src/Hosts
 
 const C1 = '22222222-0000-0000-0000-000000000001';
 const C2 = '22222222-0000-0000-0000-000000000002';
-const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role })).replace(/=+$/, '')}.y`;
+const jwt = (role: string, tenantId?: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: tenantId })).replace(/=+$/, '')}.y`;
 
 const customer = (id: string, code: string, name: string, extra: Record<string, unknown> = {}) => ({
   id, code, name, type: 'Both', taxNumber: '1234567890', isActive: true, createdAt: '2026-01-01T00:00:00Z', rowVersion: `rv-${code}`,
@@ -74,7 +74,7 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(role = 'TenantAdmin', operations: unknown = catalog, source: 'standard' | 'override' = 'standard') {
+function setup(role = 'TenantAdmin', operations: unknown = catalog, source: 'standard' | 'override' = 'standard', tenantId?: string) {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
@@ -89,7 +89,7 @@ function setup(role = 'TenantAdmin', operations: unknown = catalog, source: 'sta
   return render(
     <CommandProvider>
       <ActionBar locale="tr" />
-      <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt(role)} onOpenLegacy={() => {}} /></KeepAliveViews>
+      <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt(role, tenantId)} onOpenLegacy={() => {}} /></KeepAliveViews>
       <ConfirmDialogHost />
     </CommandProvider>,
   );
@@ -137,6 +137,21 @@ afterEach(() => {
 });
 
 describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
+  it.each([undefined, 'customer-ledger-totals-v10'])('retains the balance column privacy preference for a saved %s profile', async (marker) => {
+    const gridKey = 'nexora.grid.user.v1:' + JSON.stringify([JSON.stringify(['tenant-cari', 'u1']), 'custom-page.@customers.liste']);
+    localStorage.setItem(gridKey, JSON.stringify({ hiddenSet: true, hidden: [2, 6], hiddenDefaultsKey: marker }));
+    setup('TenantAdmin', catalog, 'standard', 'tenant-cari');
+    await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
+    fireEvent.click(screen.getByLabelText('Görünüm ayarları', { selector: 'summary' }));
+    const checked = (label: string) => (screen.getByRole('checkbox', { name: label }) as HTMLInputElement).checked;
+    expect(checked('Cari Bakiye')).toBe(Boolean(marker));
+    expect(checked('Cari Borç')).toBe(Boolean(marker));
+    expect(checked('Cari Alacak')).toBe(Boolean(marker));
+    expect(checked('Ana firma')).toBe(false);
+    expect(checked('Oluşturulma tarihi')).toBe(false);
+    expect(writes()).toEqual([]);
+  });
+
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

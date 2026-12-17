@@ -1,208 +1,288 @@
-/* Adres tanımları (approved draft): two columns — the provinces on the left, the selected province's districts on
-   the right; Yeni / Düzenle open a small dialog. Colours are --nx-* tokens, so light and dark follow the theme. */
-#root .customer-location-definitions-page.cld-v2 { gap: 14px; }
-#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 20px; }
-#root .app-shell .customer-location-definitions-page.cld-v2 { height: calc(100dvh - 150px); min-height: 0; overflow: hidden; }
+/* The approved address workspace has one perimeter; the rail and table are unframed inside it. */
+#root .customer-location-definitions-page.cld-v2 {
+  --cld-bg: #f6f7f9;
+  --cld-line: color-mix(in srgb, var(--nx-text) 18%, var(--cld-bg));
+  --cld-control-line: color-mix(in srgb, var(--nx-text) 32%, var(--cld-bg));
+  --cld-accent: var(--nx-brand-accent, #f6c23e);
+  --cld-control: clamp(40px, 3vw, 50px);
+  --cld-row: clamp(39px, 3.4vw, 57px);
+  display: block;
+  min-inline-size: 0;
+}
+html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld-bg: var(--nx-canvas); }
+#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 14px; }
+#root .cld-v2 .cld-workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: max(600px, calc(100dvh - 116px));
+  border: 1px solid var(--cld-line);
+  background: var(--cld-bg);
+}
+#root .app-shell .cld-v2 .cld-heading {
+  flex: none;
+  min-height: clamp(59px, 4.8vw, 76px);
+  margin: 0;
+  padding: 9px clamp(16px, 1.85vw, 30px);
+  border-bottom: 1px solid var(--cld-line);
+  background: transparent !important;
+}
+#root .app-shell .cld-v2 .cld-workspace .cld-heading h1 { font-size: clamp(22px, 2.1vw, 32px) !important; font-weight: 740 !important; }
+#root .cld-v2 .cld-heading .list-v2-export-slot,
+#root .cld-v2 .cld-heading .heading-actions:has(> .list-v2-export-slot:only-child) { display: none; }
+#root .app-shell .cld-v2 .cld-heading .nx-action-bar {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#root .app-shell .cld-v2 .cld-heading .nx-action-bar__button {
+  font-size: clamp(14px, 1.1vw, 17px) !important;
+  padding-inline: 9px;
+  height: var(--cld-control);
+  border-color: transparent !important;
+  background: transparent !important;
+}
+#root .app-shell .cld-v2 .cld-heading .nx-action-bar__button:hover { background: var(--nx-line-soft) !important; }
+#root .cld-v2 .cld-heading .nx-action-bar__sep { display: none; }
+#root .cld-v2 .cld-heading .nx-action-bar__button svg { inline-size: 18px; block-size: 18px; }
 #root .cld-v2 .cld-layout {
   display: grid;
-  grid-template-columns: minmax(240px, 5fr) minmax(0, 8fr);
-  align-items: stretch;
-  gap: 14px;
+  grid-template-columns: minmax(224px, 21.2%) minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
 }
-@media (max-width: 900px) {
-  #root .app-shell .customer-location-definitions-page.cld-v2 { height: auto; min-height: 0; overflow: visible; }
-  #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); flex: none; }
-  #root .cld-v2 .cld-panel { height: auto; min-height: 260px; }
-  #root .cld-v2 .cld-province-list { max-height: 36vh; }
-  #root .cld-v2 .cld-districts .customer-table-wrap,
-  #root .cld-v2 .cld-districts .advanced-grid,
-  #root .cld-v2 .cld-districts .advanced-grid-scroll { height: auto; max-height: 52vh; }
-}
 #root .cld-v2 .cld-panel {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  height: 100%;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   min-width: 0;
-  border: 1px solid var(--nx-line);
-  border-radius: 12px;
-  background: var(--nx-surface);
-  overflow: hidden;
+  padding-inline: clamp(12px, 1.45vw, 24px);
+  background: transparent !important;
 }
-#root .cld-v2 .cld-panel-head {
+#root .cld-v2 .cld-provinces { border-inline-end: 1px solid var(--cld-line); }
+#root .app-shell .cld-v2 .cld-panel .cld-panel-head {
   display: flex;
-  flex-wrap: nowrap;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 58px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--nx-line);
+  padding-block: clamp(13px, 1.45vw, 24px) clamp(12px, 1.15vw, 19px);
+  background: transparent !important;
+  border-radius: 0 !important;
 }
-#root .cld-v2 .cld-panel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-#root .app-shell .cld-v2 .cld-panel-title h2 { margin: 0; color: var(--nx-text); font-size: 15px !important; line-height: 1.25; font-weight: 650; }
-#root .cld-v2 .cld-count {
-  min-width: 22px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--nx-muted) 12%, var(--nx-surface));
-  color: var(--nx-muted);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+#root .app-shell .cld-v2 .cld-panel-head .cld-panel-title {
+  min-width: 0;
+  background: transparent !important;
+  border-radius: 0 !important;
 }
-#root .cld-v2 .cld-head-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
-#root .cld-v2 :is(.cld-head-actions, .cld-panel-head) > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; white-space: nowrap; }
-#root .cld-v2 .cld-panel-head > .cld-head-action { min-height: 34px; }
-
-#root .cld-v2 .cld-tag {
+#root .app-shell .cld-v2 .cld-panel-title h2 {
+  margin: 0;
+  color: var(--nx-text);
+  font-size: clamp(19px, 2vw, 30px) !important;
+  line-height: 1.13;
+  font-weight: 730;
+  overflow-wrap: anywhere;
+}
+#root .cld-v2 .cld-count { display: block; margin-top: 5px; color: var(--nx-muted); font-size: clamp(13px, 1.2vw, 18px); }
+#root .cld-v2 .cld-head-actions { display: flex; flex: none; align-items: center; gap: 10px; }
+#root .app-shell .cld-v2 :is(.cld-head-actions, .cld-panel-head) > button {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--cld-control);
   white-space: nowrap;
+  font-size: clamp(14px, 1.1vw, 17px) !important;
+  box-shadow: none;
 }
-#root .cld-v2 .cld-tag.is-ok { background: color-mix(in srgb, var(--nx-ok) 13%, var(--nx-surface)); color: var(--nx-ok); }
-#root .cld-v2 .cld-tag.is-off { background: color-mix(in srgb, var(--nx-muted) 13%, var(--nx-surface)); color: var(--nx-muted); }
+#root .app-shell .cld-v2 .cld-head-action {
+  background: transparent !important;
+  color: var(--nx-text) !important;
+  border-color: transparent !important;
+  padding-inline: 4px;
+}
+#root .app-shell .cld-v2 .cld-head-actions > .primary {
+  min-inline-size: clamp(92px, 10.55vw, 176px);
+  padding-inline: clamp(11px, 1.8vw, 27px);
+  border-color: var(--cld-accent) !important;
+  border-radius: 4px;
+  background: var(--cld-accent) !important;
+  color: var(--nx-brand-ink, #0a192f) !important;
+  font-weight: 690;
+}
+#root .app-shell .cld-v2 .cld-head-action:hover { background: var(--nx-line-soft) !important; }
+#root .app-shell .cld-v2 .cld-head-actions > .primary:hover { filter: brightness(.94); }
+#root .app-shell .cld-v2 .list-row-menu-trigger {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 34px;
+  padding: 0;
+  border: 1px solid transparent !important;
+  border-radius: 4px;
+  background: transparent !important;
+  color: var(--nx-text);
+  box-shadow: none;
+}
+#root .cld-v2 .list-row-menu-trigger svg { inline-size: 20px; block-size: 20px; transform: rotate(90deg); }
+#root .app-shell .cld-v2 .list-row-menu-trigger:hover { background: var(--nx-line-soft) !important; }
+#root .app-shell .cld-v2 .list-row-menu-trigger:focus-visible,
+#root .app-shell .cld-v2 .cld-province:focus-visible,
+#root .app-shell .cld-v2 .cld-reset:focus-visible { outline: 2px solid var(--nx-field-focus-line); outline-offset: -2px; }
 
-/* Provinces: search + status filter, then a scrolling list of selectable rows. */
 #root .cld-v2 .cld-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--nx-line);
+  align-items: center;
+  gap: clamp(8px, 1.18vw, 18px);
+  padding-block: 6px clamp(11px, 1.32vw, 22px);
+  min-width: 0;
 }
-#root .app-shell .cld-v2 .cld-filters > label.cld-search {
+#root .cld-v2 .cld-provinces .cld-filters { grid-template-columns: minmax(0, 1fr); }
+#root .cld-v2 .cld-provinces .cld-filters[data-filter-active] { grid-template-columns: minmax(0, 1fr) auto; }
+#root .cld-v2 .cld-provinces .cld-search { grid-column: 1 / -1; }
+#root .cld-v2 .cld-districts .cld-filters { grid-template-columns: minmax(0, 440px) minmax(0, 350px) auto; justify-content: start; }
+#root .cld-v2 .cld-district-filters:has(.cld-advanced-tools:not([hidden])) { padding-bottom: 8px; }
+#root .app-shell .cld-v2 .cld-filters > label {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 7px;
+  position: relative;
+  gap: 8px;
   min-width: 0;
-  height: var(--nx-control-h, 34px);
-  padding: 0 10px;
-  border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius-control, 8px);
-  background: var(--nx-surface);
-  color: var(--nx-muted);
+  height: var(--cld-control);
+  margin: 0;
+  border: 1px solid var(--cld-control-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nx-text);
 }
-#root .app-shell .cld-v2 .cld-filters > .cld-search:focus-within {
-  border-color: var(--nx-field-focus-line);
-  outline: 2px solid var(--nx-field-focus-line);
-  outline-offset: -1px;
-}
+#root .app-shell .cld-v2 .cld-search { padding: 0 11px; }
 #root .cld-v2 .cld-search > svg { flex: none; }
-#root .cld-v2 .cld-search > input::placeholder { color: var(--nx-muted); opacity: 1; }
-#root .app-shell .cld-v2 .cld-search input,
-#root .app-shell .cld-v2 .cld-search input[type="search"] {
-  flex: 1 1 0;
-  width: 0;
+#root .cld-v2 .cld-filters > label:focus-within { outline: 2px solid var(--nx-field-focus-line); outline-offset: -1px; }
+#root .app-shell .cld-v2 .cld-filters :is(input[type="search"], select) {
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  height: 100%;
+  height: 100% !important;
   min-height: 0;
+  margin: 0;
   padding: 0;
   border: 0 !important;
-  border-color: transparent !important;
-  outline: 0;
-  background: transparent;
-  box-shadow: none;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
   appearance: none;
   color: var(--nx-text);
-  font: inherit;
-  font-size: 13px;
+  font: 400 clamp(14px, 1.12vw, 17px)/1.25 var(--nx-font) !important;
 }
-/* The shared form rule gives selects width: 100% and 8px vertical padding, which squeezed the auto column and cut
-   "Tümü" in the control-height box; size it to its options and centre the text vertically. */
-#root .app-shell .cld-v2 .cld-filters select {
-  width: auto;
-  min-width: 96px;
-  height: var(--nx-control-h, 34px);
-  min-height: 0;
-  padding: 0 28px 0 10px;
-  font-size: 13px;
-  line-height: normal;
+#root .app-shell .cld-v2 .cld-filters select { padding-inline: 11px 31px !important; }
+#root .cld-v2 .cld-filters select option { background: var(--nx-surface); color: var(--nx-text); }
+#root .cld-v2 .cld-status-select svg { position: absolute; inset-inline-end: 10px; pointer-events: none; }
+#root .cld-v2 .cld-search > input::placeholder { color: var(--nx-muted); opacity: 1; }
+#root .app-shell .cld-v2 .cld-reset {
+  display: grid;
+  place-items: center;
+  width: var(--cld-control);
+  height: var(--cld-control);
+  padding: 0;
+  border: 1px solid var(--cld-control-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nx-text);
 }
-#root .cld-v2 .cld-province-list {
-  min-height: 0;
-  max-height: none;
-  margin: 0;
-  padding: 4px 0;
-  overflow-y: auto;
-  list-style: none;
-}
+#root .cld-v2 .cld-province-list { margin: 0; padding: 6px 0 0; min-height: 0; overflow-y: auto; list-style: none; }
+#root .cld-v2 .cld-province-list > li + li { border-block-start: 1px solid var(--cld-line); }
 #root .app-shell .cld-v2 button.cld-province {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-height: 36px;
+  min-height: var(--cld-row);
   margin: 0;
-  padding: 7px 14px;
+  padding: 6px 5px;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--nx-text);
-  font: inherit;
-  font-size: 13px;
+  font: 500 clamp(14px, 1.15vw, 18px)/1.25 var(--nx-font);
   text-align: left;
-  cursor: pointer;
 }
-#root .app-shell .cld-v2 button.cld-province:hover { background: color-mix(in srgb, var(--nx-primary) 5%, var(--nx-surface)); }
-#root .app-shell .cld-v2 button.cld-province:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: -2px; }
+#root .app-shell .cld-v2 button.cld-province:hover { background: var(--nx-line-soft); }
 #root .app-shell .cld-v2 button.cld-province.is-selected {
-  background: color-mix(in srgb, var(--nx-primary) 10%, var(--nx-surface));
-  box-shadow: inset 3px 0 0 var(--nx-primary);
-  color: var(--nx-primary-strong, var(--nx-primary));
-  font-weight: 650;
+  padding-inline-start: 10px;
+  background: color-mix(in srgb, var(--cld-accent) 12%, var(--cld-bg)) !important;
+  box-shadow: inset 4px 0 0 var(--cld-accent) !important;
+  color: var(--nx-text);
+  font-weight: 700;
 }
-#root .cld-v2 .cld-province.is-inactive .cld-province-name { color: var(--nx-muted); }
+#root .cld-v2 .cld-province.is-inactive .cld-province-name, #root .cld-v2 .cld-tag.is-off { color: var(--nx-muted); }
+#root .cld-v2 .cld-tag { font-size: 11px; }
 #root .cld-v2 .cld-province-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#root .cld-v2 .cld-province-count { color: var(--nx-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-#root .cld-v2 .cld-province.is-selected .cld-province-count { color: inherit; }
-#root .cld-v2 .cld-empty { padding: 22px 14px; color: var(--nx-muted); font-size: 12.5px; text-align: center; }
-
-/* Districts: the shared toolbar row and grid inside the panel. */
-#root .cld-v2 .cld-districts > .list-v2-toolbar { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--nx-line); }
-#root .cld-v2 .cld-districts .list-v2-toolbar { min-height: 52px; align-items: center; gap: 8px; }
-#root .cld-v2 .cld-districts .list-v2-grid-tools { display: flex; align-items: center; gap: 6px; }
-#root .cld-v2 .cld-districts .advanced-grid-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; background: transparent; }
-#root .cld-v2 .cld-districts .advanced-grid-toolbar :is(.advanced-grid-action, .advanced-grid-menu > summary) { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; height: 32px; padding: 0 9px; gap: 6px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control, 8px); background: var(--nx-surface); color: var(--nx-text); font: 500 12px/1 var(--nx-font); white-space: nowrap; }
-#root .cld-v2 .cld-districts .advanced-grid-toolbar :is(.advanced-grid-action, .advanced-grid-menu > summary):hover:not(:disabled) { border-color: var(--nx-primary); background: color-mix(in srgb, var(--nx-primary) 5%, var(--nx-surface)); }
-#root .cld-v2 .cld-districts .advanced-grid-toolbar .advanced-grid-icon-action { width: 32px; padding: 0; }
-#root .cld-v2 .cld-districts .advanced-grid-toolbar .advanced-grid-menu { display: flex; align-items: center; }
-#root .cld-v2 .cld-districts .advanced-grid { border: 0; border-radius: 0; }
-#root .cld-v2 .cld-districts .customer-table-wrap,
-#root .cld-v2 .cld-districts .advanced-grid,
-#root .cld-v2 .cld-districts .advanced-grid-scroll { min-height: 0; height: 100%; }
-#root .cld-v2 .cld-districts .advanced-grid-table { width: 100%; min-width: 0; table-layout: fixed; }
-#root .cld-v2 .cld-districts .advanced-grid-table th:nth-child(1),
-#root .cld-v2 .cld-districts .advanced-grid-table td:nth-child(1) { width: auto; }
-#root .cld-v2 .cld-districts .advanced-grid-table th:nth-child(2),
-#root .cld-v2 .cld-districts .advanced-grid-table td:nth-child(2) { width: 105px; }
-#root .cld-v2 .cld-districts .advanced-grid-table th:last-child,
-#root .cld-v2 .cld-districts .advanced-grid-table td:last-child { width: 1%; text-align: right; }
-#root .cld-v2 .cld-districts .advanced-grid-table td:last-child { overflow: visible; }
-#root .cld-v2 .cld-districts tr.cld-inactive-row > td { color: var(--nx-muted); }
-#root .cld-v2 .cld-districts td:has(> .row-action) { white-space: nowrap; text-align: right; }
-#root .cld-v2 .cld-districts td:has(> .row-action) > .row-action { min-height: 26px; margin-left: 4px; padding: 0 8px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control, 6px); background: var(--nx-surface); color: var(--nx-text); font: 500 12px/1 var(--nx-font); cursor: pointer; }
-#root .cld-v2 .cld-districts td:has(> .row-action) > .row-action:hover:not(:disabled) { border-color: var(--nx-primary); color: var(--nx-primary-strong, var(--nx-primary)); }
-#root .cld-v2 .cld-districts td:has(> .row-action) > .row-action:disabled { opacity: .5; cursor: not-allowed; }
-#root .cld-v2 .list-v2-heading .list-v2-export-slot { display: none; }
-@media (max-width: 900px) {
-  #root .cld-v2 .cld-panel-head { flex-wrap: wrap; }
-  #root .cld-v2 .cld-head-actions { flex-wrap: wrap; }
+#root .cld-v2 .cld-province-count { font-size: .87em; font-variant-numeric: tabular-nums; }
+#root .cld-v2 .cld-empty { padding: 14px 4px; color: var(--nx-muted); font-size: 13px; }
+#root .cld-v2 .cld-advanced-tools[hidden] { display: none !important; }
+#root .cld-v2 .cld-grid {
+  --nx-grid-text-size: clamp(14px, 1.16vw, 18px);
+  --nx-grid-text-weight: 500;
+  --nx-grid-heading-weight: 730;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
 }
-
-/* The Yeni / Düzenle dialog: narrow, one column of fields. */
+#root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen),
+#root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { height: 100%; min-height: 0; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
+  border: 0 !important;
+  border-radius: 0 !important;
+  max-height: none;
+  background: transparent;
+}
+#root .cld-v2 .cld-grid .advanced-grid-active-filters { position: relative; background: var(--nx-surface); }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table { width: 100% !important; min-width: 0 !important; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td) {
+  height: var(--cld-row);
+  padding-inline: 9px;
+  color: var(--nx-text);
+  border: 0 !important;
+  border-block-end: 1px solid var(--cld-line) !important;
+  background: var(--cld-bg) !important;
+  font: 500 clamp(14px, 1.16vw, 18px)/1.2 var(--nx-font) !important;
+  text-transform: none;
+}
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th,
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th .advanced-grid-sort { font: 730 clamp(14px, 1.16vw, 18px)/1.2 var(--nx-font) !important; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > tbody > tr[data-grid-row]:hover > td { background: var(--nx-line-soft) !important; }
+#root .cld-v2 .cld-grid .advanced-grid-table th:last-child,
+#root .cld-v2 .cld-grid .cld-district-cell--actions { text-align: center; }
+#root .cld-v2 .cld-grid .advanced-grid-table th:last-child .advanced-grid-heading { justify-content: center; }
+#root .cld-v2 .cld-grid .cld-district-cell--actions .list-row-menu { justify-content: center; }
+#root .app-shell .cld-v2 .cld-grid tr.cld-inactive-row > .cld-district-cell--status { color: var(--nx-muted) !important; }
+#root .cld-v2 .cld-district-footer {
+  flex: none;
+  padding-block: 16px 18px;
+  color: var(--nx-muted);
+  font-size: clamp(13px, 1vw, 16px);
+}
 #root .modal.cld-modal { width: min(440px, calc(100vw - 32px)); max-width: none; }
 #root .modal.cld-modal .rf-identity { grid-template-columns: minmax(0, 1fr); }
 
-/* Başlık ve araç çubuğu sıkışmasın; paneller kalan yüksekliği alır. */
-.customer-location-definitions-page.cld-v2 > .list-v2-heading, .customer-location-definitions-page.cld-v2 > .nx-action-bar-slot { flex: 0 0 auto; }
-.customer-location-definitions-page.cld-v2 > .cld-layout { flex: 1 1 0; min-height: 0; }
+@media (max-width: 740px) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 8px; }
+  #root .cld-v2 .cld-workspace { height: auto; min-height: 0; }
+  #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); }
+  #root .cld-v2 .cld-provinces { border-inline-end: 0; border-block-end: 1px solid var(--cld-line); }
+  #root .cld-v2 .cld-province-list { max-height: 168px; }
+  #root .cld-v2 .cld-provinces .cld-filters { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
+  #root .cld-v2 .cld-provinces .cld-filters[data-filter-active] { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) auto; }
+  #root .cld-v2 .cld-provinces .cld-search { grid-column: auto; }
+  #root .cld-v2 .cld-districts .cld-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  #root .cld-v2 .cld-grid { --nx-grid-text-size: 13px; min-height: 188px; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { max-block-size: 50dvh; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td),
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th .advanced-grid-sort { padding-inline: 5px; font-size: 13px !important; min-width: 0 !important; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th, td):nth-child(2) { width: 82px !important; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th:last-child, td.cld-district-cell--actions) { width: 64px !important; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th, td):first-child { width: auto !important; }
+}

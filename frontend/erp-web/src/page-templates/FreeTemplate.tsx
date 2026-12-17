@@ -21,8 +21,10 @@ const FreePageTitleContext = createContext("");
  * görünür, canlıda hiç çizilmez. Dar kipte `hideOnMobile` üye (bölüm kutusu ≤ 480 px) ve bölüm (kalıp gövdesi ≤ 480 px)
  * çizilmez; gizli bölümün kutusu yerinde kalır ki ölçüm ve tuval işareti kopmasın.
  */
-export function FreeSection<C extends Component>({ block, title, members, render }: {
+export function FreeSection<C extends Component>({ block, title, members, render, flushTableId }: {
   block: C; title: string; members: C[]; render: (member: C) => ReactNode;
+  /** The selected table owns its frame even in a section with separate indicators and details. */
+  flushTableId?: string;
 }) {
   const canvas = useContext(CanvasAnchorContext);
   const pageNarrow = useContext(FreeNarrowContext);
@@ -39,9 +41,10 @@ export function FreeSection<C extends Component>({ block, title, members, render
   const cleanTitle = title.trim();
   const simpleTable = !canvas && members.filter((member) => member.type === "dataTable").length === 1
     && members.every((member) => ["dataTable", "text", "alert"].includes(member.type));
+  const flushTable = !canvas ? members.find((member) => member.id === flushTableId && member.type === "dataTable") : undefined;
   const pageOwnsTitle = simpleTable && !!cleanTitle && cleanTitle === pageTitle;
   const repeatsTableHeading = (member: C) => {
-    if (!simpleTable || member.type !== "dataTable" || !cleanTitle) return false;
+    if ((!simpleTable && member !== flushTable) || member.type !== "dataTable" || !cleanTitle) return false;
     const tableTitle = typeof member.props?.title === "string" ? member.props.title.trim() : "";
     return tableTitle === cleanTitle || (!tableTitle && pageOwnsTitle);
   };
@@ -49,9 +52,9 @@ export function FreeSection<C extends Component>({ block, title, members, render
     .filter((member) => !(narrow && member.props?.hideOnMobile === true))
     .flatMap((member) => {
       const node = render(member);
-      return node === null || node === undefined ? [] : [<div key={member.id} className={`free-cell${freeFullRow(member) ? " is-full" : ""}${repeatsTableHeading(member) ? " free-cell--shared-table-heading" : ""}`}>{node}</div>];
+      return node === null || node === undefined ? [] : [<div key={member.id} className={`free-cell${freeFullRow(member) ? " is-full" : ""}${repeatsTableHeading(member) ? " free-cell--shared-table-heading" : ""}${member === flushTable ? " free-cell--flush-table" : ""}`}>{node}</div>];
     });
-  return <section ref={ref} className={`free-section${simpleTable ? " free-section--table" : ""}`} data-cols={shown} hidden={hidden || undefined} aria-label={title || undefined}>
+  return <section ref={ref} className={`free-section${simpleTable ? " free-section--table" : ""}${flushTable ? " free-section--flush-table" : ""}`} data-cols={shown} hidden={hidden || undefined} aria-label={title || undefined}>
     {!hidden && <>
       {title && !pageOwnsTitle && <h3>{title}</h3>}
       <div className={`free-section-grid is-cols-${chosen}`}>

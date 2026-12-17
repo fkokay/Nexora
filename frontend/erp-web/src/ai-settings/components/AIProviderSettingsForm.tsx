@@ -1,10 +1,8 @@
 import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
-import { ShieldCheck, Sparkles } from "lucide-react";
-import type { FormEvent } from "react";
+import { ShieldCheck } from "lucide-react";
+import { useId, type FormEvent } from "react";
 import type { AIProviderSettings } from "./aiSettingsPresentation";
-import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
-import "../../platform-record-forms.css";
 import {
   formatOpenAiUsdPrice,
   OPENAI_GPT6_COMPARISON,
@@ -12,7 +10,9 @@ import {
 } from "./aiSettingsPresentation";
 
 type Props = {
-  settings: AIProviderSettings | null;
+  settings: AIProviderSettings;
+  english: boolean;
+  formId: string;
   provider: "OpenAI" | "NVIDIA";
   setProvider: (provider: "OpenAI" | "NVIDIA") => void;
   openAIKey: string;
@@ -40,6 +40,7 @@ type Props = {
 
 type CredentialCardProps = {
   title: string;
+  english: boolean;
   configured: boolean;
   value: string;
   onChange: (value: string) => void;
@@ -52,6 +53,7 @@ type CredentialCardProps = {
 
 function CredentialCard({
   title,
+  english,
   configured,
   value,
   onChange,
@@ -61,39 +63,21 @@ function CredentialCard({
   clear,
   onClearChange,
 }: CredentialCardProps) {
-  return (
-    <label>
-      <span className="prf-credential-title">
-        {title}
-        <span
-          className={
-            configured ? "credential-status configured" : "credential-status"
-          }
-        >
-          {configured ? "Anahtar kayıtlı" : "Yapılandırılmadı"}
-        </span>
-      </span>
-      <input
-        type="password"
-        autoComplete="new-password"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        maxLength={1024}
-      />
-      <small>{helpText}</small>
-      {configured && (
-        <span className="inline-check prf-check-inline">
-          <input
-            type="checkbox"
-            checked={clear}
-            onChange={(event) => onClearChange(event.target.checked)}
-          />{" "}
-          {clearLabel}
-        </span>
-      )}
-    </label>
-  );
+  const id = useId();
+  const hintId = id + "-hint";
+  return <div className="settings-ai-field">
+    <label htmlFor={id}>{title}</label>
+    <div className="settings-ai-key">
+      <input id={id} type="password" autoComplete="new-password" value={value}
+        onChange={event => onChange(event.target.value)} maxLength={1024}
+        placeholder={configured ? "••••••••••••••••••••" : placeholder} aria-describedby={hintId} />
+      <small id={hintId}>{english ? "The saved key is never displayed." : "Anahtar ekranda gösterilmez."} {helpText}</small>
+      {configured && <label className="settings-ai-clear">
+        <input type="checkbox" checked={clear} onChange={event => onClearChange(event.target.checked)} />{clearLabel}
+      </label>}
+    </div>
+  </div>;
+
 }
 
 function OpenAIModelSettings({
@@ -101,26 +85,30 @@ function OpenAIModelSettings({
   setModel,
   models,
   loading,
+  english,
   onLoad,
 }: {
   model: string;
   setModel: (value: string) => void;
   models: string[];
   loading: boolean;
+  english: boolean;
   onLoad: () => void;
 }) {
+  const modelId = useId();
   return (
-    <div className="prf-ai-model">
-      <div className="prf-ai-model-row">
-        <label htmlFor="openai-model">
-          OpenAI modeli
+    <div className="settings-ai-field settings-ai-model-select">
+        <label htmlFor={modelId}>
+          {english ? "Text model" : "Metin modeli"}
+        </label>
+        <div className="settings-ai-model-control">
           <select
-            id="openai-model"
+            id={modelId}
             value={model}
             onChange={(event) => setModel(event.target.value)}
             disabled={models.length === 0 && !model}
           >
-            <NativeSelectEmptyOption value={model}>Model seçin</NativeSelectEmptyOption>
+            <NativeSelectEmptyOption value={model}>{english ? "Select a model" : "Model seçin"}</NativeSelectEmptyOption>
             {model && !models.includes(model) && (
               <option value={model}>{model} · kayıtlı</option>
             )}
@@ -136,20 +124,21 @@ function OpenAIModelSettings({
               );
             })}
           </select>
-        </label>
         <button
           type="button"
           className="secondary prf-inline-btn"
           onClick={onLoad}
           disabled={loading}
         >
-          {loading ? "Yükleniyor…" : "Modelleri getir"}
+          {loading ? (english ? "Loading…" : "Yükleniyor…") : (english ? "Load models" : "Modelleri getir")}
         </button>
       </div>
-      <small>API anahtarınızla erişilebilen metin modelleri listelenir.</small>
-      <small>
-        Model listesi OpenAI API anahtarınızla sunucu üzerinden alınır.
-      </small>
+    </div>
+  );
+}
+
+function OpenAIModelDetails({ model }: { model: string }) {
+  return (<div className="settings-ai-model-details">
       {model && (
         <div className="ai-model-cost">
           <b>Seçili model maliyeti · {model}</b>
@@ -248,26 +237,30 @@ function NvidiaModelSettings({
   setModel,
   models,
   loading,
+  english,
   onLoad,
 }: {
   model: string;
   setModel: (value: string) => void;
   models: string[];
   loading: boolean;
+  english: boolean;
   onLoad: () => void;
 }) {
+  const modelId = useId();
   return (
-    <div className="prf-ai-model">
-      <div className="prf-ai-model-row">
-        <label htmlFor="nvidia-model">
-          NVIDIA modeli
+    <div className="settings-ai-field settings-ai-model-select">
+        <label htmlFor={modelId}>
+          {english ? "Text model" : "Metin modeli"}
+        </label>
+        <div className="settings-ai-model-control">
           <select
-            id="nvidia-model"
+            id={modelId}
             value={model}
             onChange={(event) => setModel(event.target.value)}
             disabled={models.length === 0 && !model}
           >
-            <NativeSelectEmptyOption value={model}>Model seçin</NativeSelectEmptyOption>
+            <NativeSelectEmptyOption value={model}>{english ? "Select a model" : "Model seçin"}</NativeSelectEmptyOption>
             {model && !models.includes(model) && (
               <option value={model}>{model} · kayıtlı</option>
             )}
@@ -277,170 +270,60 @@ function NvidiaModelSettings({
               </option>
             ))}
           </select>
-        </label>
         <button
           type="button"
           className="secondary prf-inline-btn"
           onClick={onLoad}
           disabled={loading}
         >
-          {loading ? "Yükleniyor…" : "Modelleri getir"}
+          {loading ? (english ? "Loading…" : "Yükleniyor…") : (english ? "Load models" : "Modelleri getir")}
         </button>
       </div>
-      <small>NVIDIA API kataloğundaki modeller listelenir.</small>
-      <small>Model listesi NVIDIA API’sinden sunucu üzerinden alınır.</small>
     </div>
   );
 }
 
-export default function AIProviderSettingsForm(props: Props) {
-  const {
-    settings,
-    provider,
-    setProvider,
-    openAIKey,
-    setOpenAIKey,
-    nvidiaKey,
-    setNvidiaKey,
-    openAIModel,
-    setOpenAIModel,
-    nvidiaModel,
-    setNvidiaModel,
-    openAIModels,
-    nvidiaModels,
-    loadingOpenAIModels,
-    loadingNvidiaModels,
-    clearOpenAI,
-    setClearOpenAI,
-    clearNvidia,
-    setClearNvidia,
-    onSave,
-    onLoadOpenAIModels,
-    onLoadNvidiaModels,
-    busy = false,
-  } = props;
-  if (!settings)
-    return (
-      <div className="panel-heading ai-settings-heading">
-        <div>
-          <span className="ai-settings-icon">
-            <Sparkles size={17} />
-          </span>
-          <div>
-            <h3>AI sağlayıcı bağlantısı</h3>
-            <p>
-              Bu firmanın Studio sohbetinde kullanılacak modeli ve erişim
-              bilgilerini yönetin.
-            </p>
-          </div>
-        </div>
-        <span className="ai-settings-scope">
-          <ShieldCheck size={14} /> Firma ayarı
-        </span>
+export default function AIProviderSettingsForm({
+  settings, formId, english, provider, setProvider, openAIKey, setOpenAIKey, nvidiaKey, setNvidiaKey,
+  openAIModel, setOpenAIModel, nvidiaModel, setNvidiaModel, openAIModels, nvidiaModels, loadingOpenAIModels,
+  loadingNvidiaModels, clearOpenAI, setClearOpenAI, clearNvidia, setClearNvidia,
+  onSave, onLoadOpenAIModels, onLoadNvidiaModels, busy,
+}: Props) {
+  const providerId = useId();
+  const openAi = provider === "OpenAI";
+  return <form id={formId} onSubmit={onSave}>
+    <fieldset className="settings-ai-fields" disabled={busy}>
+      <legend>{english ? "AI provider connection" : "AI sağlayıcı bağlantısı"}</legend>
+      <div className="settings-ai-field">
+        <label htmlFor={providerId}>{english ? "Provider" : "Sağlayıcı"}</label>
+        <select id={providerId} value={provider} onChange={event => setProvider(event.target.value as "OpenAI" | "NVIDIA")}>
+          <option value="OpenAI">OpenAI</option>
+          <option value="NVIDIA">NVIDIA NIM</option>
+        </select>
       </div>
-    );
-  return (
-    <RecordFormPage
-      variant="dialog"
-      className="prf-flush prf-no-cancel"
-      title="Yapay zekâ sağlayıcı ayarları"
-      mode="edit"
-      subtitle={<><span>{provider}</span>{" \u00b7 "}<span>{settings.provider !== provider ? "Kaydedilmedi" : ((provider === "OpenAI" ? settings.openAIKeyConfigured : settings.nvidiaKeyConfigured) ? "Etkin" : "Anahtar bekleniyor")}</span></>}
-      busy={busy}
-      saveLabel="Ayarları kaydet"
-      formId="ai-provider-settings-form"
-      onSubmit={onSave}
-      onCancel={() => undefined}
-    >
-      <p className="prf-note">
-        Bu firmanın Studio sohbetinde kullanılacak modeli ve erişim bilgilerini
-        yönetin.
-      </p>
-      <RecordFormGroup title="Sağlayıcı ve Erişim" bodyClassName="rf-identity">
-            <label htmlFor="ai-provider">
-              Aktif sağlayıcı
-              <select
-              id="ai-provider"
-              value={provider}
-              onChange={(event) =>
-                setProvider(event.target.value as "OpenAI" | "NVIDIA")
-              }
-            >
-              <option value="OpenAI">OpenAI</option>
-              <option value="NVIDIA">NVIDIA NIM</option>
-            </select>
-              <small>Yeni sohbetlerde kullanılacak yapay zekâ</small>
-            </label>
-
-            {provider === "OpenAI" ? (
-              <CredentialCard
-                title="OpenAI API anahtarı"
-                configured={settings.openAIKeyConfigured}
-                value={openAIKey}
-                onChange={setOpenAIKey}
-                placeholder={
-                  settings.openAIKeyConfigured
-                    ? "Yeni anahtar girerek değiştirin"
-                    : "sk-…"
-                }
-                helpText={
-                  settings.openAIKeyConfigured
-                    ? "Mevcut anahtar güvenli biçimde korunur."
-                    : "OpenAI hesabınızdaki API anahtarını girin."
-                }
-                clearLabel="OpenAI anahtarını sil"
-                clear={clearOpenAI}
-                onClearChange={setClearOpenAI}
-              />
-            ) : (
-              <CredentialCard
-                title="NVIDIA NIM API anahtarı"
-                configured={settings.nvidiaKeyConfigured}
-                value={nvidiaKey}
-                onChange={setNvidiaKey}
-                placeholder={
-                  settings.nvidiaKeyConfigured
-                    ? "Yeni anahtar girerek değiştirin"
-                    : "nvapi-…"
-                }
-                helpText={
-                  settings.nvidiaKeyConfigured
-                    ? "Mevcut anahtar güvenli biçimde korunur."
-                    : "NVIDIA NIM hesabınızdaki API anahtarını girin."
-                }
-                clearLabel="NVIDIA anahtarını sil"
-                clear={clearNvidia}
-                onClearChange={setClearNvidia}
-              />
-            )}
-      </RecordFormGroup>
-      <RecordFormGroup title="Model">
-          {provider === "OpenAI" ? (
-            <OpenAIModelSettings
-              model={openAIModel}
-              setModel={setOpenAIModel}
-              models={openAIModels}
-              loading={loadingOpenAIModels}
-              onLoad={onLoadOpenAIModels}
-            />
-          ) : (
-            <NvidiaModelSettings
-              model={nvidiaModel}
-              setModel={setNvidiaModel}
-              models={nvidiaModels}
-              loading={loadingNvidiaModels}
-              onLoad={onLoadNvidiaModels}
-            />
-          )}
-      </RecordFormGroup>
-          <div className="boundary-note">
-            <ShieldCheck size={17} />
-            <span>
-              API anahtarları sunucuda şifrelenerek saklanır ve tekrar
-              gösterilmez. Sağlayıcı seçimi bu firmanın Studio AI sohbetine
-              uygulanır.
-            </span>
-          </div>
-    </RecordFormPage>
-  );
+      {openAi
+        ? <OpenAIModelSettings english={english} model={openAIModel} setModel={setOpenAIModel} models={openAIModels}
+            loading={loadingOpenAIModels} onLoad={onLoadOpenAIModels} />
+        : <NvidiaModelSettings english={english} model={nvidiaModel} setModel={setNvidiaModel} models={nvidiaModels}
+            loading={loadingNvidiaModels} onLoad={onLoadNvidiaModels} />}
+      <CredentialCard title={english ? "API key" : "API anahtarı"} english={english}
+        configured={openAi ? settings.openAIKeyConfigured : settings.nvidiaKeyConfigured}
+        value={openAi ? openAIKey : nvidiaKey} onChange={openAi ? setOpenAIKey : setNvidiaKey}
+        placeholder={openAi ? "sk-…" : "nvapi-…"}
+        helpText={english ? "Enter a new key to replace the current one." : "Değiştirmek için yeni bir anahtar girin."}
+        clearLabel={openAi ? (english ? "Remove the OpenAI key" : "OpenAI anahtarını sil")
+          : (english ? "Remove the NVIDIA key" : "NVIDIA anahtarını sil")}
+        clear={openAi ? clearOpenAI : clearNvidia} onClearChange={openAi ? setClearOpenAI : setClearNvidia} />
+    </fieldset>
+    <section className="settings-ai-model-options">
+      <h3>{english ? "Model settings" : "Model ayarları"}</h3>
+      <p>{english ? "Default model and usage options." : "Varsayılan model ve kullanım seçenekleri."}</p>
+      {openAi && <OpenAIModelDetails model={openAIModel} />}
+      <div className="boundary-note"><ShieldCheck size={17} aria-hidden="true" />
+        <span>{english
+          ? "API keys are stored encrypted and never displayed. The provider applies to this company's Studio AI chat."
+          : "API anahtarları şifrelenerek saklanır ve tekrar gösterilmez. Sağlayıcı seçimi bu firmanın Studio AI sohbetine uygulanır."}</span>
+      </div>
+    </section>
+  </form>;
 }

@@ -1,0 +1,8 @@
+#root .stock-unit-tools { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+#root .stock-unit-tools > :is(button, .tenant-page-button) {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin: 0;
+}
+#root .stock-unit-tools-more { margin-inline-start: auto; }
+#root .advanced-grid-toolbar:has(> .stock-unit-tools) > .advanced-grid-view-menu { display: none; }
+#root .stock-unit-edit-fields { display: grid; gap: 12px; }
+#root .stock-unit-edit-fields label { display: grid; gap: 5px; }

@@ -3,7 +3,7 @@
  "title": "Satış Teklifleri",
  "description": "Müşteri taleplerini iskonto ve KDV hesaplarıyla teklif taslağına dönüştürün.",
  "module": "Satış & cari",
- "version": 5,
+ "version": 6,
  "stage": "preview",
  "items": {
   "component:komutlar": {
@@ -262,15 +262,19 @@
             "lineCount",
             "grandTotal",
             "status",
-            "projectCode"
+            "projectCode",
+            "currencyCode",
+            "createdAt"
           ],
      "optionalColumns": [
             "revisionNumber",
             "salespersonName",
             "salesOrderCode",
             "lineCount",
-            "projectCode"
-          ],
+            "projectCode",
+            "currencyCode",
+            "createdAt"
+          ], "optionalColumnsRollout": ["currencyCode","createdAt"],
      "columnLabels": [
             "code=Teklif no",
             "revisionNumber=Rev.",
@@ -515,7 +519,9 @@
   ]
  },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 3, "set": [{"component": "liste", "prop": "columns", "from": [["code", "revisionNumber", "customerName", "salespersonName", "salesOrderCode", "quoteDate", "validUntil", "lineCount", "grandTotal", "status"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+    {"id":"istege-sutun","label":"İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)","below":3,"set":[{"component":"liste","prop":"columns","from":[["code","revisionNumber","customerName","salespersonName","salesOrderCode","quoteDate","validUntil","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]}
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":4,"set":[{"component":"liste","prop":"columns","from":[["code","revisionNumber","customerName","salespersonName","salesOrderCode","quoteDate","validUntil","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[["revisionNumber","salespersonName","salesOrderCode","lineCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Teklif no","revisionNumber=Rev.","customerName=Müşteri","salespersonName=Plasiyer","salesOrderCode=Sipariş no","quoteDate=Teklif tarihi","validUntil=Geçerlilik","lineCount=Satır","grandTotal=Genel toplam","status=Durum","customerCode=Cari kodu","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}]
+    {"id":"project-context","label":"Project reference is available on document rows","below":4,"set":[{"component":"liste","prop":"columns","from":[["code","revisionNumber","customerName","salespersonName","salesOrderCode","quoteDate","validUntil","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[["revisionNumber","salespersonName","salesOrderCode","lineCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Teklif no","revisionNumber=Rev.","customerName=Müşteri","salespersonName=Plasiyer","salesOrderCode=Sipariş no","quoteDate=Teklif tarihi","validUntil=Geçerlilik","lineCount=Satır","grandTotal=Genel toplam","status=Durum","customerCode=Cari kodu","currencyCode=Döviz","createdAt=Oluşturulma"]]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":6,"append":[{"component":"liste","prop":"columns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumnsRollout","values":["currencyCode","createdAt"]}]}
+  ]
 }

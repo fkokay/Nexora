@@ -834,6 +834,12 @@ html[data-theme="dark"] #root .hr-page .hr-status--muted { border-color: #34445c
 /* ---- Bordro kural setleri, İşyeri ve takvim as definition screens (mockup 04 "Tanım ekranı") ---- */
 #root .hr-page.list-v2 .hr-def { min-width: 0; }
 #root .hr-page.list-v2 .hr-def .hr-panel.list-v2-list { margin: 0; }
+#root .hr-page.list-v2 .nx-def.hr-def--expand-list:not(.is-pane-open) { grid-template-columns: minmax(0, 1fr); }
+#root .hr-page.list-v2 .nx-def.hr-def--expand-list:not(.is-pane-open) > .nx-def-pane { display: none; }
+#root .app-shell .hr-payroll-rule-list .advanced-grid:not(.is-fullscreen) > :is(.advanced-grid-toolbar, .advanced-grid-active-filters) {
+  border-width: 0 0 1px !important;
+  border-radius: 0 !important;
+}
 #root .hr-page.list-v2 .hr-def-switch { display: flex; flex-wrap: wrap; gap: 6px; }
 #root .app-shell .hr-page.list-v2 .hr-def-switch > button {
   min-height: 28px; margin: 0; padding: 0 12px; border: 1px solid var(--nx-line); border-radius: 999px;

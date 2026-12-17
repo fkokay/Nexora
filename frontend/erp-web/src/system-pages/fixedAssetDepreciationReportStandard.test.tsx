@@ -68,6 +68,11 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     render(<CommandProvider><ActionBar locale="tr" /><KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt} onOpenLegacy={() => {}} /><ExportState /></KeepAliveViews></CommandProvider>);
     const title = await screen.findByRole('heading', { name: 'Amortisman raporu', level: 1 }, { timeout: 10000 });
     expect(title.closest('.free-template-page')?.querySelector('.nx-report-template')).toBeTruthy();
+    const filters = screen.getByRole('group', { name: 'Rapor parametreleri' });
+    const actions = screen.getByRole('group', { name: 'Rapor filtre işlemleri' });
+    expect(filters.contains(actions)).toBe(true);
+    expect(actions.contains(screen.getByRole('button', { name: 'Sıfırla' }))).toBe(true);
+    expect(actions.contains(screen.getByRole('button', { name: 'Raporu getir' }))).toBe(true);
     expect(screen.getByText('Rapor henüz getirilmedi.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Raporu getir' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Excel' }) as HTMLButtonElement).disabled).toBe(true);

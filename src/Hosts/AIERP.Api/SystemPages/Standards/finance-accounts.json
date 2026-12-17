@@ -3,7 +3,7 @@
   "title": "Kasalar",
   "description": "Kasa hesaplarını, bakiyelerini ve hesap ekstresini yönetin: manuel hareket, transfer / döviz ve ters kayıtla iptal.",
   "module": "Finans",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -574,8 +574,9 @@
             "currencyCode",
             "balance",
             "transactionCount",
-            "isActive"
-          ],
+            "isActive",
+            "createdAt"
+          ], "optionalColumnsRollout": ["createdAt"], "optionalColumns": ["createdAt"],
           "columnLabels": [
             "code=Kod",
             "name=Hesap",
@@ -1555,6 +1556,7 @@
     }
   },
   "updates": [
-    {"id": "project-field", "label": "Proje alanı eklendi", "below": 3, "set": [{"component": "hareketKarti", "prop": "inputs", "from": [["hareketYonu", "hareketTarihi", "hareketTutari", "hareketReferansi", "hareketAciklamasi", "hareketNakitAkisi"]]}, {"component": "transferKarti", "prop": "inputs", "from": [["hedefHesap", "transferTarihi", "transferReferansi", "transferTutari", "transferKuru"]]}], "add": ["component:hareketProjesi", "component:transferProjesi", "query:projeListesi"], "parameters": [{"query": "hareketEkle", "names": ["projectId"]}, {"query": "transferOlustur", "names": ["projectId"]}]}
+    {"id": "project-field", "label": "Proje alanı eklendi", "below": 3, "set": [{"component": "hareketKarti", "prop": "inputs", "from": [["hareketYonu", "hareketTarihi", "hareketTutari", "hareketReferansi", "hareketAciklamasi", "hareketNakitAkisi"]]}, {"component": "transferKarti", "prop": "inputs", "from": [["hedefHesap", "transferTarihi", "transferReferansi", "transferTutari", "transferKuru"]]}], "add": ["component:hareketProjesi", "component:transferProjesi", "query:projeListesi"], "parameters": [{"query": "hareketEkle", "names": ["projectId"]}, {"query": "transferOlustur", "names": ["projectId"]}]},
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["createdAt"]}, {"component": "liste", "prop": "optionalColumns", "values": ["createdAt"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["createdAt"]}]}
   ]
 }

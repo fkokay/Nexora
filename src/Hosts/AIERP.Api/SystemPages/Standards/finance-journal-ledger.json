@@ -3,7 +3,7 @@
   "title": "Yevmiye Defterleri",
   "description": "Yevmiye fi\u015fleri: tarih ve standart s\u00fczgeci, fi\u015f belgesi ve zinciri, sunucunun izin verdi\u011fi fi\u015flerde ters kay\u0131t.",
   "module": "Genel Muhasebe",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -283,8 +283,9 @@
             "description",
             "accountingBasis",
             "totalDebit",
-            "totalCredit"
-          ],
+            "totalCredit",
+            "createdAt"
+          ], "optionalColumnsRollout": ["createdAt"], "optionalColumns": ["createdAt"],
           "columnLabels": [
             "code=Fi\u015f",
             "entryDate=Tarih",
@@ -672,6 +673,7 @@
           ]
         }
       ]
-    }
+    },
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["createdAt"]}, {"component": "liste", "prop": "optionalColumns", "values": ["createdAt"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["createdAt"]}]}
   ]
 }

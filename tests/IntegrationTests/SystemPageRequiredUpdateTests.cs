@@ -330,7 +330,7 @@ public sealed class SystemPageRequiredUpdateTests
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
         var ledger = await db.TenantCustomPageRevisions.AsNoTracking()
             .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync();
-        Assert.Equal(["Update:cari-tutarlar", "Update:cari-doviz", "Update:kod-unvan-ara", "Update:v7-detay", "Update:v7-metin"], ledger.Where(x => x.StartsWith("Update:", StringComparison.Ordinal)));
+        Assert.Equal(["Update:cari-tutarlar", "Update:cari-doviz", "Update:kod-unvan-ara", "Update:v7-detay", "Update:v7-metin", "Update:optional-cols"], ledger.Where(x => x.StartsWith("Update:", StringComparison.Ordinal)));
         Assert.Equal("CreatedFromStandard", ledger[0]);
     }
 
@@ -443,8 +443,8 @@ public sealed class SystemPageRequiredUpdateTests
     }
 
     [Theory]
-    [InlineData("inventory-stock-movements-v2.json", 2, new[] { "CreatedFromStandard", "Update:sutun-suzgec", "Update:tarih-suzgec" })]
-    [InlineData("inventory-stock-movements-v3.json", 3, new[] { "CreatedFromStandard", "Update:tarih-suzgec" })]
+    [InlineData("inventory-stock-movements-v2.json", 2, new[] { "CreatedFromStandard", "Update:sutun-suzgec", "Update:tarih-suzgec", "Update:optional-cols" })]
+    [InlineData("inventory-stock-movements-v3.json", 3, new[] { "CreatedFromStandard", "Update:tarih-suzgec", "Update:optional-cols" })]
     public async Task Old_stock_movement_copy_gets_the_date_filter_bound_to_the_query_once(string fixture, int version, string[] expected)
     {
         await using var app = await StartApplicationAsync();
@@ -456,6 +456,9 @@ public sealed class SystemPageRequiredUpdateTests
         var standard = Standard("inventory-stock-movements");
         Assert.Equal(Strings(Find(standard, "suzgec")!["props"]!["filters"]), Strings(Find(definition, "suzgec")!["props"]!["filters"]));
         AssertDateParameters(definition);
+        var list = Find(definition, "liste")!["props"]!;
+        Assert.Equal(["warehouseName", "storageLocationName"], Strings(list["optionalColumnsRollout"]));
+        Assert.Equal(Strings(Find(standard, "liste")!["props"]!["optionalColumns"]), Strings(list["optionalColumns"]));
         Assert.True(TenantCustomPageSchema.Validate(definition.ToJsonString(), out var error, null, ErpOperationCatalog.TryGet, null), error);
 
         await PublishedDefinitionAsync(client, "inventory-stock-movements");
@@ -504,7 +507,8 @@ public sealed class SystemPageRequiredUpdateTests
     {
         var (file, json) = SystemPageStandards.EmbeddedFiles().Single(x => x.FileName == "inventory-stock-movements.json");
         var envelope = JsonNode.Parse(json)!.AsObject();
-        envelope["updates"]!.AsArray().Last()!["parameters"]![0]!["names"]!.AsArray().Add("yok");
+        var dateUpdate = envelope["updates"]!.AsArray().Single(x => x?["id"]?.GetValue<string>() == "tarih-suzgec")!;
+        dateUpdate["parameters"]![0]!["names"]!.AsArray().Add("yok");
 
         var errors = SystemPageStandards.Validate([(file, envelope.ToJsonString())]);
 

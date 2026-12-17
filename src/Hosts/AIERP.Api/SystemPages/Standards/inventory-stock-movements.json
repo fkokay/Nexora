@@ -1,7 +1,7 @@
 {
   "screenKey": "inventory-stock-movements", "title": "Stok Hareketleri",
   "description": "Stoku seçin; o stokun depo hareket geçmişi hemen listelenir.", "module": "Stok & Depo",
-  "version": 4, "stage": "preview",
+  "version": 5, "stage": "preview",
   "items": {
     "component:komutlar": { "since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "query:gecmis"] },
     "component:mevcutGostergesi": { "since": 1, "label": "Mevcut miktar göstergesi", "requires": ["query:stokOzeti", "component:suzgec"] },
@@ -50,11 +50,15 @@
         "props": { "title": "Stok hareketleri", "query": "gecmis", "paging": "server", "pageSize": 50,
                    "visibleWhen": "suzgec.stockItemId != null",
                    "columns": ["entryDate", "direction", "isReversal", "displayQuantity", "warehouseCode", "storageLocationCode",
-                               "trackingText", "description"],
-                   "optionalColumns": ["isReversal", "storageLocationCode", "trackingText"],
+                               "trackingText", "description",
+                               "warehouseName",
+                               "storageLocationName"], "optionalColumnsRollout": ["warehouseName", "storageLocationName"],
+                   "optionalColumns": ["isReversal", "storageLocationCode", "trackingText", "warehouseName", "storageLocationName"],
                    "columnLabels": ["entryDate=Tarih", "direction=Yön", "isReversal=Ters kayıt", "displayQuantity=Miktar",
                                     "warehouseCode=Depo", "storageLocationCode=Konum", "trackingText=Lot / seri",
-                                    "description=Açıklama", "unitCostBase=Birim maliyet"],
+                                    "description=Açıklama", "unitCostBase=Birim maliyet",
+                                    "warehouseName=Depo adı",
+                                    "storageLocationName=Konum adı"],
                    "columnUnits": ["displayQuantity=displayUnitCode", "warehouseCode=warehouseName",
                                    "storageLocationCode=storageLocationName"],
                    "columnFormats": ["entryDate=date", "direction=status", "isReversal=status", "displayQuantity=number",
@@ -97,6 +101,7 @@
   },
   "updates": [
     {"id": "sutun-suzgec", "label": "İkincil sütunlar ve süzgeçler sadeleştirildi", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable", "warehouseId|select|row|warehouseId|Depo|depolar:id:name:code|searchable"]]}]},
-    {"id": "tarih-suzgec", "label": "Başlangıç ve bitiş tarih süzgeci", "below": 4, "append": [{"component": "suzgec", "prop": "filters", "values": ["entryDate|date|row||Tarih"]}], "parameters": [{"query": "gecmis", "names": ["from", "to"]}]}
+    {"id": "tarih-suzgec", "label": "Başlangıç ve bitiş tarih süzgeci", "below": 4, "append": [{"component": "suzgec", "prop": "filters", "values": ["entryDate|date|row||Tarih"]}], "parameters": [{"query": "gecmis", "names": ["from", "to"]}]},
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 5, "append": [{"component": "liste", "prop": "columns", "values": ["warehouseName", "storageLocationName"]}, {"component": "liste", "prop": "columnLabels", "values": ["warehouseName=Depo adı", "storageLocationName=Konum adı"]}, {"component": "liste", "prop": "optionalColumns", "values": ["warehouseName", "storageLocationName"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["warehouseName", "storageLocationName"]}]}
   ]
 }

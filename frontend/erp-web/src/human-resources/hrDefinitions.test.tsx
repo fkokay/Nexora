@@ -254,6 +254,33 @@ describe('İK Dönem özeti (report 04)', () => {
 });
 
 describe('İK Bordro kural setleri (definition 04-alt)', () => {
+  it('uses one standard list surface with no blank side pane, and retains searchable rows and the shared pager', async () => {
+    await openTab(/Bordro kural setleri/);
+    const table = await screen.findByRole('table', { name: 'Kural seti kayıtları' });
+    const surface = table.closest<HTMLElement>('.native-list-page .list-workspace')!;
+    expect(surface).toBeTruthy();
+    expect(surface.querySelectorAll('.advanced-grid')).toHaveLength(1);
+    expect(surface.querySelector('.hr-panel, .hr-table-wrap')).toBeNull();
+    expect(surface.querySelector('.list-workspace-pager')).toBeTruthy();
+    expect(surface.closest('.nx-def')?.classList.contains('is-pane-open')).toBe(false);
+    const search = within(surface).getByRole('searchbox', { name: 'Tüm sütunlarda ara' });
+    fireEvent.change(search, { target: { value: 'yok-123' } });
+    expect(within(table).queryByText('2026')).toBeNull();
+    fireEvent.change(search, { target: { value: '2026' } });
+    const rule = within(table).getByText('2026').closest('tr')!;
+    fireEvent.keyDown(rule, { key: 'Enter' });
+    await screen.findByRole('region', { name: 'Kural seti kaydı' });
+    expect(surface.closest('.nx-def')?.classList.contains('is-pane-open')).toBe(true);
+    expect(posts()).toEqual([]);
+  });
+
+  it('does not load the grid or the rule set endpoint for a non-admin', async () => {
+    renderScreen(<HumanResourcesPage token="t" role="TenantUser" initialSection="rules" />);
+    expect(await screen.findByText('Bordro kural setlerini yalnız firma yöneticileri yönetebilir.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Kural seti kayıtları' })).toBeNull();
+    expect(gets()).not.toContain('/api/hr/payroll/rule-sets/');
+  });
+
   it('shows the record read-only and approves from İşlemler', async () => {
     await openTab(/Bordro kural setleri/);
     const row = await rowOf('2026', 'Kural seti kayıtları');

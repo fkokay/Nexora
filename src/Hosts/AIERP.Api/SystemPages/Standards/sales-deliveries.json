@@ -3,7 +3,7 @@
   "title": "Satış İrsaliyeleri",
   "description": "Sevk edilen sipariş satırlarını, depoları ve bağlı faturaları izleyin.",
   "module": "Satış & cari",
-  "version": 7,
+  "version": 8,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -498,7 +498,10 @@
             "status",
             "invoiceCode",
             "invoiceStatus",
-            "projectCode"
+            "projectCode",
+            "currencyCode",
+            "freeLineCount",
+            "unpricedLineCount"
           ],
           "optionalColumns": [
             "kind",
@@ -507,8 +510,11 @@
             "lineCount",
             "pricingState",
             "invoiceStatus",
-            "projectCode"
-          ],
+            "projectCode",
+            "currencyCode",
+            "freeLineCount",
+            "unpricedLineCount"
+          ], "optionalColumnsRollout": ["currencyCode","freeLineCount","unpricedLineCount"],
           "columnLabels": [
             "code=İrsaliye no",
             "kind=Tür",
@@ -523,7 +529,10 @@
             "invoiceCode=Fatura no",
             "invoiceStatus=Fatura",
             "createdAt=Oluşturulma",
-            "projectCode=Proje"
+            "projectCode=Proje",
+            "currencyCode=Döviz",
+            "freeLineCount=Bedelsiz satır",
+            "unpricedLineCount=Fiyatsız satır"
           ],
           "columnFormats": [
             "code=code",
@@ -535,7 +544,9 @@
             "status=status",
             "invoiceCode=code",
             "invoiceStatus=status",
-            "createdAt=date"
+            "createdAt=date",
+            "freeLineCount=number",
+            "unpricedLineCount=number"
           ],
           "columnUnits": [
             "pricedGrandTotal=currencyCode"
@@ -1135,10 +1146,11 @@
     }
   },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "columns", "from": [["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "pricedGrandTotal", "pricingState", "status", "invoiceCode", "invoiceStatus"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+    {"id":"istege-sutun","label":"İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)","below":4,"set":[{"component":"liste","prop":"columns","from":[["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","status","invoiceCode","invoiceStatus"],["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status","invoiceCode","invoiceStatus"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]}
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status","invoiceCode","invoiceStatus"]]},{"component":"liste","prop":"optionalColumns","from":[["kind","orderCode","warehouseName","lineCount","pricingState","invoiceStatus"]]},{"component":"liste","prop":"columnLabels","from":[["code=İrsaliye no","kind=Tür","orderCode=Sipariş no","customerName=Müşteri","deliveryDate=Sevk tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","invoiceCode=Fatura no","invoiceStatus=Fatura","createdAt=Oluşturulma"]]}]},
+    {"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","status","invoiceCode","invoiceStatus"],["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status","invoiceCode","invoiceStatus"]]},{"component":"liste","prop":"optionalColumns","from":[["kind","orderCode","warehouseName","lineCount","pricingState","invoiceStatus"]]},{"component":"liste","prop":"columnLabels","from":[["code=İrsaliye no","kind=Tür","orderCode=Sipariş no","customerName=Müşteri","deliveryDate=Sevk tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","invoiceCode=Fatura no","invoiceStatus=Fatura","createdAt=Oluşturulma"]]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]},
     {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 6, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "irsaliyeler", "names": ["dateFrom", "dateTo"]}]},
-    {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 7, "set": [{"component": "irsaliyeSekmeleri", "prop": "tabs", "from": [["İrsaliye Bilgileri=kalemTablosu", "Fatura İşlemleri=faturaBolumu,faturaAlanlari"]]}]}
+    {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 7, "set": [{"component": "irsaliyeSekmeleri", "prop": "tabs", "from": [["İrsaliye Bilgileri=kalemTablosu", "Fatura İşlemleri=faturaBolumu,faturaAlanlari"]]}]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":8,"append":[{"component":"liste","prop":"columns","values":["currencyCode","freeLineCount","unpricedLineCount"]},{"component":"liste","prop":"optionalColumns","values":["currencyCode","freeLineCount","unpricedLineCount"]},{"component":"liste","prop":"columnLabels","values":["currencyCode=Döviz","freeLineCount=Bedelsiz satır","unpricedLineCount=Fiyatsız satır"]},{"component":"liste","prop":"columnFormats","values":["freeLineCount=number","unpricedLineCount=number"]},{"component":"liste","prop":"optionalColumnsRollout","values":["currencyCode","freeLineCount","unpricedLineCount"]}]}
   ]
 }

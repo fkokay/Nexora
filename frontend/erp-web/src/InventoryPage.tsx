@@ -44,6 +44,7 @@ import {
   type StockCardField,
   type StockCardValues,
 } from "./inventory/stockCardForm";
+import { SERVICE_CATALOG_REFRESH, STOCK_CARD_ORIGIN_PARAM, persistedStockCardKind, stockCardKindFor, stockCardListFor, stockCardOrigin, type StockCardKind } from "./inventory/stockCardKind";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import {
@@ -1041,12 +1042,12 @@ export function InventoryPage({
     setProductImageUrl(values.productImageUrl); setMarketplaceProductId(values.marketplaceProductId);
   }
   /** Puts every field of a new stock card back to its default ("Temizle" and "Kaydet ve Yeni"). */
-  function resetItemFormFields() {
+  function resetItemFormFields(kind?: StockCardKind) {
     setItemTouched(new Set());
     setItemSaveAttempted(false);
     setItemFormNotice("");
     setItemCreateTab("basic");
-    setItemKind("Goods");
+    setItemKind(kind ?? (editingItem ? persistedStockCardKind(editingItem.itemKind) : stockCardKindFor(stockOrigin)));
     setVariantDimensions([{ name: "", values: "" }]); setExistingVariants([]); setItemRecipes([]);
     setItemUnitConversions([]);
     setItemUnitRemovals([]);
@@ -1056,12 +1057,12 @@ export function InventoryPage({
     applyStockCardValues(STOCK_CARD_DEFAULTS);
     setError("");
   }
-  async function openItemModal() {
+  async function openItemModal(kind = stockCardKindFor(stockOrigin)) {
     editRequestRef.current += 1;
     setEditingItem(null);
     setItemBaseline(null);
     setRecordNavIds(null);
-    resetItemFormFields();
+    resetItemFormFields(kind);
     try {
       setItemCustomFieldDefinitions(
         await api<StockCustomFieldDefinition[]>(
@@ -1075,10 +1076,15 @@ export function InventoryPage({
     }
   }
   // "Stok kartını aç" bu ekrana `id` parametresiyle gelebilir (tasarlanmış kart sayfası yayımlı değilken): o kart açılır.
-  const createParamId = usePageParams(section === "inventory-stock-create" ? "inventory-stock-create" : undefined).id ?? "";
+  const createParams = usePageParams(section === "inventory-stock-create" ? "inventory-stock-create" : undefined);
+  const createParamId = createParams.id ?? "";
+  const stockOrigin = stockCardOrigin(createParams[STOCK_CARD_ORIGIN_PARAM]);
   const openedParamIdRef = useRef("");
+  const lastStockOrigin = useRef(stockOrigin);
   useEffect(() => {
     if (section !== "inventory-stock-create") return;
+    const originChanged = lastStockOrigin.current !== stockOrigin;
+    lastStockOrigin.current = stockOrigin;
     if (createParamId) {
       if (openedParamIdRef.current === createParamId) return;
       openedParamIdRef.current = createParamId;
@@ -1088,8 +1094,8 @@ export function InventoryPage({
       return;
     }
     openedParamIdRef.current = "";
-    if (!itemModal && !editingItem) void openItemModal();
-  }, [section, itemModal, editingItem, createParamId]);
+    if (originChanged || (!itemModal && !editingItem)) void openItemModal();
+  }, [section, itemModal, editingItem, createParamId, stockOrigin]);
   function closeItemForm() {
     editRequestRef.current += 1;
     setItemModal(false);
@@ -1100,7 +1106,7 @@ export function InventoryPage({
       // Açılan kartın kimliği kalmaz: sonraki "Yeni" boş kartla başlar.
       openedParamIdRef.current = "";
       setPageParams("inventory-stock-create", {});
-      onNavigate?.("inventory-stock");
+      onNavigate?.(stockOrigin ?? stockCardListFor(itemKind));
     }
   }
   async function editItem(item: StockItem) {
@@ -1117,7 +1123,7 @@ export function InventoryPage({
     setItemUnitFactor("1");
     const loaded = stockCardValuesOf(item);
     applyStockCardValues(loaded);
-    setItemKind(item.itemKind === "Service" ? "Service" : "Goods");
+    setItemKind(persistedStockCardKind(item.itemKind));
     setItemBaseline({ values: loaded, custom: null });
     setItemCustomFieldDefinitions([]);
     setItemCustomFieldValues({});
@@ -1289,7 +1295,7 @@ export function InventoryPage({
       const body = {
         code,
         name,
-        barcode: barcode || null,
+        barcode: isService ? prior?.barcode ?? null : barcode || null,
         unitCode,
         category: category || null,
         minimumStock: Number(minimumStock),
@@ -1383,7 +1389,7 @@ export function InventoryPage({
       applyStockCardValues(STOCK_CARD_DEFAULTS);
       setItemCustomFieldValues({});
       if (section === "inventory-stock-create")
-        window.dispatchEvent(new Event("inventory-stock-refresh"));
+        window.dispatchEvent(new Event((stockOrigin ?? stockCardListFor(itemKind)) === "inventory-services" ? SERVICE_CATALOG_REFRESH : "inventory-stock-refresh"));
       if (!prior && stayAfterItemSaveRef.current) {
         // "Kaydet ve Yeni": keep the form open, cleared for the next card.
         resetItemFormFields();
@@ -2162,7 +2168,7 @@ export function InventoryPage({
   const allItemFormTabs: RecordFormTab[] = [
     { key: "basic", label: isServiceCard ? "Genel" : "Genel ve Stok Yönetimi", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.basic, newCardRules) },
     { key: "pricing", label: "Fiyat ve Vergi", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.pricing, newCardRules) },
-    { key: "logistics", label: "Lojistik ve Muhasebe", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.logistics, newCardRules) },
+    { key: "logistics", label: isServiceCard ? "Muhasebe" : "Lojistik ve Muhasebe", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.logistics, newCardRules) },
     {
       key: "units",
       label: "Birim ve Özel Alanlar",
@@ -2457,10 +2463,13 @@ export function InventoryPage({
     // no `new` while another dialog of the page is open
   } else if (section === "inventory-stock") {
     // An edited card stays in this tab; the new card opens in its own tab.
-    pageCommands.new = { primary: true, run: () => { setPageParams("inventory-stock-create", {}); onNavigate?.("inventory-stock-create"); } };
+    pageCommands.new = { primary: true, run: () => { setPageParams("inventory-stock-create", { [STOCK_CARD_ORIGIN_PARAM]: "inventory-stock" }); onNavigate?.("inventory-stock-create"); } };
     if (!editingItem) Object.assign(pageCommands, stockList.commands);
   } else if (section === "inventory-stock-create") {
-    pageCommands.new = { run: () => startNew(!!(code.trim() || name.trim()), openItemModal) };
+    pageCommands.new = { run: () => startNew(!!(code.trim() || name.trim()), () => {
+      setPageParams("inventory-stock-create", { [STOCK_CARD_ORIGIN_PARAM]: stockCardListFor(itemKind) });
+      return openItemModal(itemKind);
+    }) };
   } else if (section === "inventory-warehouses") {
     // Yeni, Sil (explained, with Pasife al); the open form registers Kaydet.
     Object.assign(pageCommands, warehouseScreen.commands);
@@ -3240,7 +3249,7 @@ export function InventoryPage({
           // A new record per card: PgUp / PgDn start untouched (Esc closes without asking).
           key={editingItem?.id ?? "new"}
           className="inventory-item-record-form"
-          title={editingItem ? editingItem.name : "Stok Kartı Tanımlama"}
+          title={editingItem ? editingItem.name : isServiceCard ? "Yeni hizmet kartı" : "Stok Kartı Tanımlama"}
           mode={editingItem ? "edit" : "create"}
           media={<StockCardImage token={token} itemId={editingItem?.id} />}
           subtitle={
@@ -3251,7 +3260,7 @@ export function InventoryPage({
                 {editingBalance?.belowMinimum && <StatusTag tone="bad">Minimum altı</StatusTag>}
                 {stockCardSummary(editingItem) && <span>{stockCardSummary(editingItem)}</span>}
               </>
-            ) : <span>Yeni stok kartı · kod ve ürün bilgileri</span>
+            ) : <span>{isServiceCard ? "Yeni hizmet kartı · kod ve hizmet bilgileri" : "Yeni stok kartı · kod ve ürün bilgileri"}</span>
           }
           dirty={itemDirty}
           recordNav={itemRecordNav}
@@ -3329,7 +3338,7 @@ export function InventoryPage({
               </label>,
               "rf-span-2",
             )}
-            {trackField(
+            {!isServiceCard && trackField(
               "barcode",
               <label>
                 Barkod
@@ -3394,23 +3403,8 @@ export function InventoryPage({
             )}
           </RecordFormGroup>
 
-          <div className="stock-kind-segment" role="radiogroup" aria-label="Kart türü">
-            {([["Goods", "Mal"], ["Service", "Hizmet"]] as const).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={itemKind === value}
-                className={itemKind === value ? "is-active" : undefined}
-                disabled={editingItem?.itemKind === "Service"}
-                title={editingItem?.itemKind === "Service" ? "Kayıtlı hizmet kartının türü değiştirilemez." : undefined}
-                onClick={() => {
-                  setItemKind(value);
-                  if (value === "Service") setTrackingMode("None");
-                }}
-              >{label}</button>
-            ))}
-            {isServiceCard && editingItem && editingItem.itemKind !== "Service" && <small>Mal kartı yalnız her depoda bakiyesi sıfırsa ve hiçbir belgede kullanılmadıysa Hizmet'e çevrilir.</small>}
+          <div className="stock-kind-segment">
+            <label>Kart türü <input type="text" readOnly value={isServiceCard ? "Hizmet" : "Mal"} /></label>
             {isServiceCard && <small>Hizmet kartı stok hareketi oluşturmaz; yalnızca fatura, teklif ve sipariş satırlarında kullanılır.</small>}
           </div>
 

@@ -143,8 +143,8 @@ afterEach(() => {
 });
 
 describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
-  it('is a version 2 preview (Liste kalıbı) of the Duran Varlık module and uses only operations from the catalog fixture', () => {
-    expect(standard.version).toBe(2);
+  it('is a version 3 preview (Liste kalıbı) of the Duran Varlık module and uses only operations from the catalog fixture', () => {
+    expect(standard.version).toBe(3);
     expect(standard.stage).toBe('preview');
     expect(standard.module).toBe('Duran Varlık');
     const names = new Set(catalog.operations.map((operation) => operation.name));

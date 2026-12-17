@@ -40,6 +40,53 @@ public sealed class HumanResourcesEndpointsIntegrationTests
     private static readonly Guid EmploymentWindowEmployee = Guid.Parse("17171717-1717-1717-1717-171717171717");
 
     [Fact]
+    public async Task Personnel_filters_compose_before_paging_and_keep_company_and_self_service_scope()
+    {
+        await using var app = await StartApplicationAsync();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            foreach (var row in await db.EmployeeRecords.Where(x => x.Id == EmployeeA || x.Id == EmployeeB).ToListAsync())
+            {
+                row.Department = "Talaşlı İmalat"; row.JobTitle = "CNC Operatörü"; row.EmploymentCategory = "Üretim";
+            }
+            db.EmployeeRecords.AddRange(
+                new EmployeeRecord { TenantId = TenantA, PersonnelCode = "A-000", FullName = "Assembly Fixture",
+                    Department = "Talaşlı İmalat", JobTitle = "Planlama Uzmanı", EmploymentCategory = "Üretim", HireDate = new(2024, 1, 1) },
+                new EmployeeRecord { TenantId = TenantA, PersonnelCode = "A-098", FullName = "Office Fixture",
+                    Department = "Talaşlı İmalat", JobTitle = "CNC Operatörü", EmploymentCategory = "Ofis", HireDate = new(2024, 1, 1) },
+                new EmployeeRecord { TenantId = TenantA, PersonnelCode = "A-099", FullName = "Turning Fixture",
+                    Department = "Talaşlı İmalat", JobTitle = "CNC Operatörü", EmploymentCategory = "Üretim", HireDate = new(2024, 1, 1) });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.GetTestClient();
+        var filters = "/api/hr/employees/?department=" + Uri.EscapeDataString("Talaşlı")
+            + "&jobTitle=CNC&employmentCategory=" + Uri.EscapeDataString("Üretim") + "&status=Active&pageSize=1";
+        SetIdentity(client, TenantA, Admin, "TenantAdmin");
+        var first = await client.GetFromJsonAsync<JsonElement>(filters + "&page=1");
+        var second = await client.GetFromJsonAsync<JsonElement>(filters + "&page=2");
+        Assert.Equal(2, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(EmployeeA, Assert.Single(first.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal("A-099", Assert.Single(second.GetProperty("items").EnumerateArray()).GetProperty("personnelCode").GetString());
+        var searched = await client.GetFromJsonAsync<JsonElement>(filters + "&page=1&q=Turning");
+        Assert.Equal(1, searched.GetProperty("totalCount").GetInt32());
+        Assert.Equal("A-099", Assert.Single(searched.GetProperty("items").EnumerateArray()).GetProperty("personnelCode").GetString());
+
+        SetIdentity(client, TenantA, EmployeeUserA, "Employee");
+        var self = await client.GetFromJsonAsync<JsonElement>(filters + "&page=1");
+        Assert.Equal(1, self.GetProperty("totalCount").GetInt32());
+        Assert.Equal(EmployeeA, Assert.Single(self.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        var hidden = await client.GetFromJsonAsync<JsonElement>(filters + "&page=1&q=Turning");
+        Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
+
+        SetIdentity(client, TenantB, Admin, "TenantAdmin");
+        var other = await client.GetFromJsonAsync<JsonElement>(filters + "&page=1");
+        Assert.Equal(1, other.GetProperty("totalCount").GetInt32());
+        Assert.Equal(EmployeeB, Assert.Single(other.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task Hr_reads_are_tenant_scoped_and_employee_self_service_is_limited_to_linked_user()
     {
         await using var app = await StartApplicationAsync();

@@ -380,6 +380,20 @@ const exportValue = (value: unknown): string | number | null => {
   return String(value);
 };
 
+/** Resolve optional-list shell export without ever falling back to all operation fields.
+ * Cards and grids that are not mounted use the explicit default-visible configuration. */
+export function optionalListExportColumns(
+  columns: { code: string; label: string }[], configured: string[], optional: string[],
+  shown: string[] | undefined, labels: Record<string, string>,
+): { code: string; label: string }[] {
+  const byCode = new Map(columns.map((column) => [column.code, column]));
+  const candidates = shown ?? configured.filter((code) => !optional.includes(code));
+  return candidates.flatMap((code) => {
+    const column = byCode.get(code);
+    return column && configured.includes(code) ? [{ ...column, label: labels[code] ?? column.label }] : [];
+  });
+}
+
 /** Başlık satırı + sorgu satırları; seçili sütun yoksa (ya da hiçbiri geçerli değilse) tüm sütunlar. */
 export function exportRows(
   columns: { code: string; label: string }[], rows: Record<string, unknown>[], chosen: string[],

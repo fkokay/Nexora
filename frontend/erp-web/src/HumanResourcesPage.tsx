@@ -15,6 +15,7 @@ import { localDateString } from "./dateUtils";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
+import { NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import "./human-resources.css";
 import ModuleRecordForm from "./human-resources/components/ModuleRecordForm";
 import { focusInvalidHrReportParam, HR_REPORT_FORM_ID, HrPeriodReport } from "./human-resources/components/HrPeriodReport";
@@ -2674,6 +2675,9 @@ export default function HumanResourcesPage({
   );
   // Definition screen: Onayla moved to İşlemler, so the grid drops the actions column.
   const ruleSetGridFields = payrollRuleSetVisibleFields.filter((field) => field.key !== "actions");
+  const payrollRuleSetWidths: Record<string, number> = {
+    taxYear: 92, effectivePeriod: 210, version: 92, officialSourceUrl: 200, rules: 155, status: 125, approvedAt: 155,
+  };
   const tabs: [Section, string][] = [
     ["employees", tr("Personel", "Employees")],
     ["leave", tr("İzinler", "Leave")],
@@ -5881,6 +5885,7 @@ export default function HumanResourcesPage({
                   </div>
                   <HrDefinitionScreen
                     paneLabel={tr("Kural seti kaydı", "Rule set record")}
+                    expandListWhenClosed
                     creating={hrCreating}
                     onClose={closeDefinition}
                     emptyText={tr(
@@ -5904,15 +5909,17 @@ export default function HumanResourcesPage({
                         closeLabel={tr("Kaydı kapat", "Close the record")}
                       />
                     ) : null}
-                    list={<>
-                  <div className="hr-panel list-v2-list">
-                    <div className="hr-table-wrap">
+                    list={<NativeListWorkspace embedded className="hr-payroll-rule-list" title={tr("Bordro kural setleri", "Payroll rule sets")}>
+                    <div className="customer-table-wrap tenant-page-data-grid-wrap">
                       <AdvancedDataGrid
-                        className="hr-table"
+                        className="customer-table tenant-page-grid-table"
                         gridId="hr-payroll-rule-sets"
-                        {...screenViewGridDefaults(ruleSetGridFields)}
+                        {...screenViewGridDefaults(ruleSetGridFields, ({ key }) => payrollRuleSetWidths[key])}
                         {...hrGridSelection(hrCurrent, selectDefinitionRow, hrGridExportRef, isEn)}
-                        externalPagination
+                        workspaceSettings
+                        retainWorkspaceToolbar
+                        fillColumns
+                        clientWorkspaceFooter={{ loading }}
                         aria-label={tr("Kural seti kayıtları", "Rule set records")}
                       >
                         <thead>
@@ -5986,31 +5993,24 @@ export default function HumanResourcesPage({
                               ))}
                             </tr>
                           ))}
-                          {!rules.length && (
+                          {!loading && !rules.length && (
                             <tr>
                               <td
+                                className="table-empty"
                                 colSpan={Math.max(
                                   1,
                                   ruleSetGridFields.length,
                                 )}
-                              >
-                                <div className="hr-empty">
-                                  <span>
-                                    {tr(
-                                      "Henüz kural seti yok. Kaynak bağlantısı ekleyerek bir taslak oluşturun.",
-                                      "No rule sets yet. Create a draft with a source link.",
-                                    )}
-                                  </span>
-                                </div>
-                              </td>
+                              >{tr(
+                                "Henüz kural seti yok. Kaynak bağlantısı ekleyerek bir taslak oluşturun.",
+                                "No rule sets yet. Create a draft with a source link.",
+                              )}</td>
                             </tr>
                           )}
                         </tbody>
                       </AdvancedDataGrid>
                     </div>
-                  </div>
-                  <HrListFooter shown={rules.length} loaded={rules.length} cap={Number.MAX_SAFE_INTEGER} isEn={isEn} />
-                    </>}
+                    </NativeListWorkspace>}
                     createForm={
                     <ModuleRecordForm
                       title={tr("Kaynaklı taslak oluştur", "Create sourced draft")}

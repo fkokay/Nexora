@@ -3,7 +3,7 @@
   "title": "Kampanya performansı",
   "description": "Kampanya uygulamaları, verilen indirim ve bağlantılı siparişler.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -185,14 +185,16 @@
             "appliedQuotes",
             "discountTotalsText",
             "linkedOrders",
-            "linkedOrderTotalsText"
+            "linkedOrderTotalsText",
+            "conversionPercent"
           ],
           "columnSubtexts": [
             "name=code"
           ],
           "optionalColumns": [
-            "code"
-          ],
+            "code",
+            "conversionPercent"
+          ], "optionalColumnsRollout": ["conversionPercent"],
           "columnLabels": [
             "name=Kampanya",
             "code=Kampanya kodu",
@@ -200,13 +202,15 @@
             "appliedQuotes=Uygulanan teklifler",
             "discountTotalsText=İndirim tutarı",
             "linkedOrders=Bağlantılı sipariş",
-            "linkedOrderTotalsText=Sipariş toplamı"
+            "linkedOrderTotalsText=Sipariş toplamı",
+            "conversionPercent=Siparişe dönüşüm (%)"
           ],
           "columnFormats": [
             "code=code",
             "applications=number",
             "appliedQuotes=number",
-            "linkedOrders=number"
+            "linkedOrders=number",
+            "conversionPercent=number"
           ],
           "emptyText": "Eşleşen kampanya yok.",
           "slot": "list"
@@ -273,5 +277,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":2,"append":[{"component":"liste","prop":"columns","values":["conversionPercent"]},{"component":"liste","prop":"optionalColumns","values":["conversionPercent"]},{"component":"liste","prop":"columnLabels","values":["conversionPercent=Siparişe dönüşüm (%)"]},{"component":"liste","prop":"columnFormats","values":["conversionPercent=number"]},{"component":"liste","prop":"optionalColumnsRollout","values":["conversionPercent"]}]}
+  ]
 }

@@ -3,7 +3,7 @@
   "title": "Duran Varlıklar",
   "description": "Edinim, amortisman, zimmet ve elden çıkarmaları tek kıymet kaydından yönetin.",
   "module": "Duran Varlık",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -405,8 +405,14 @@
             "inServiceDate",
             "acquisitionCostBase",
             "remainingBookValueBase",
-            "status"
+            "status",
+            "category",
+            "acquisitionDate",
+            "usefulLifeMonths",
+            "depreciatedMonths"
           ],
+          "optionalColumns": ["category", "acquisitionDate", "usefulLifeMonths", "depreciatedMonths"],
+          "optionalColumnsRollout": ["category", "acquisitionDate", "usefulLifeMonths", "depreciatedMonths"],
           "columnLabels": [
             "assetCode=Kod",
             "name=Kıymet",
@@ -416,6 +422,7 @@
             "acquisitionCostBase=Maliyet",
             "residualValueBase=Kalıntı değer",
             "usefulLifeMonths=Faydalı ömür (ay)",
+            "depreciatedMonths=Amortismana ayrılan ay",
             "accumulatedDepreciationBase=Birikmiş amortisman",
             "remainingBookValueBase=Net defter",
             "vukTaxYear=VUK yılı",
@@ -430,6 +437,7 @@
             "acquisitionCostBase=money",
             "residualValueBase=money",
             "usefulLifeMonths=number",
+            "depreciatedMonths=number",
             "accumulatedDepreciationBase=money",
             "remainingBookValueBase=money",
             "vukDepreciationLowerLimitTry=money",
@@ -967,5 +975,17 @@
         ]
       }
     ]
-  }
+  },
+  "updates": [
+    {
+      "id": "optional-columns", "label": "Duran varlık listesi için isteğe bağlı sütunlar", "below": 3,
+      "set": [
+        {"component": "liste", "prop": "columns", "from": [["assetCode", "name", "inServiceDate", "acquisitionCostBase", "remainingBookValueBase", "status"]]},
+        {"component": "liste", "prop": "optionalColumns", "from": [null, []]},
+        {"component": "liste", "prop": "optionalColumnsRollout", "from": [null, []]},
+        {"component": "liste", "prop": "columnLabels", "from": [["assetCode=Kod", "name=Kıymet", "category=Kategori", "acquisitionDate=Edinim tarihi", "inServiceDate=Kullanıma giriş", "acquisitionCostBase=Maliyet", "residualValueBase=Kalıntı değer", "usefulLifeMonths=Faydalı ömür (ay)", "accumulatedDepreciationBase=Birikmiş amortisman", "remainingBookValueBase=Net defter", "vukTaxYear=VUK yılı", "vukDepreciationLowerLimitTry=VUK alt sınırı (TL)", "vukCommuniqueNumber=VUK tebliği", "status=Durum"]]},
+        {"component": "liste", "prop": "columnFormats", "from": [["assetCode=code", "acquisitionDate=date", "inServiceDate=date", "acquisitionCostBase=money", "residualValueBase=money", "usefulLifeMonths=number", "accumulatedDepreciationBase=money", "remainingBookValueBase=money", "vukDepreciationLowerLimitTry=money", "status=status", "monthlyDepreciationBase=money"]]}
+      ]
+    }
+  ]
 }

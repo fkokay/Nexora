@@ -55,7 +55,7 @@ async function renderPage() {
       </ActionBarSlotProvider>
     </CommandProvider>,
   );
-  await waitFor(() => expect(screen.getByRole('button', { name: /Ankara/ })).toBeTruthy());
+  await waitFor(() => expect(within(provinceList()).getByRole('button', { name: /Ankara/ })).toBeTruthy());
 }
 const provincePanel = () => screen.getByRole('region', { name: 'İller' });
 const provinceList = () => screen.getByRole('list', { name: 'İl listesi' });
@@ -65,9 +65,9 @@ const command = (id: string) => bar().querySelector<HTMLElement>(`[data-command=
 describe('Adres tanımları', () => {
   it('shows provinces on the left and the selected province’s districts on the right; no form is open', async () => {
     await renderPage();
-    expect(screen.getByRole('heading', { name: /Adres tanımları/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Adres Tanımları/ })).toBeTruthy();
     expect(within(provinceList()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Ankara2', 'ArdahanPasif0', 'İstanbul1']);
-    expect(screen.getByRole('button', { name: /Ankara/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(provinceList()).getByRole('button', { name: /Ankara/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('heading', { name: 'Ankara ilçeleri' })).toBeTruthy();
     expect(screen.getByText('Çankaya')).toBeTruthy();
     expect(screen.queryByText('Kadıköy')).toBeNull();
@@ -81,12 +81,15 @@ describe('Adres tanımları', () => {
     await renderPage();
     const page = document.querySelector('.customer-location-definitions-page') as HTMLElement;
     const breadcrumb = within(page).getByText('Cari hesaplar › Tanımlar') as HTMLElement;
-    const title = within(page).getByRole('heading', { name: /Adres tanımları/ }) as HTMLElement;
+    const title = within(page).getByRole('heading', { name: /Adres Tanımları/ }) as HTMLElement;
     const toolbar = within(page).getByRole('toolbar', { name: 'İşlemler çubuğu' }) as HTMLElement;
     const panels = within(page).getByRole('region', { name: 'İller' }) as HTMLElement;
     expect(breadcrumb.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(title.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.compareDocumentPosition(panels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.closest('.cld-heading')).toBeTruthy();
+    expect(command('refresh')).toBeTruthy();
+    expect(command('export')).toBeTruthy();
   });
 
   it('filters provinces by name and status', async () => {
@@ -128,10 +131,43 @@ describe('Adres tanımları', () => {
 
   it('İli düzenle opens the province dialog filled with the selected province', async () => {
     await renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'İli düzenle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ankara il işlemleri' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'İli düzenle' }));
     const dialog = screen.getByRole('dialog', { name: 'İl tanımı' });
     expect((within(dialog).getByPlaceholderText('İl adı') as HTMLInputElement).value).toBe('Ankara');
     expect(within(dialog).getByRole('button', { name: /^Kaydet/ })).toBeTruthy();
+  });
+
+  it('filters districts by status and search, resets them, and does not carry the filters to another province', async () => {
+    await renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'İlçe durumu' }), { target: { value: 'inactive' } });
+    expect(screen.queryByText('Çankaya')).toBeNull();
+    expect(screen.getByText('Evren')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'İlçe ara' }), { target: { value: 'Çankaya' } });
+    expect(screen.queryByText('Evren')).toBeNull();
+    expect(command('export').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'İlçe filtrelerini sıfırla' }));
+    expect(screen.getByText('Çankaya')).toBeTruthy();
+    expect(screen.getByText('Evren')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'İlçe durumu' }), { target: { value: 'inactive' } });
+    fireEvent.click(screen.getByRole('button', { name: /İstanbul/ }));
+    expect(screen.getByText('Kadıköy')).toBeTruthy();
+    expect((screen.getByRole('combobox', { name: 'İlçe durumu' }) as HTMLSelectElement).value).toBe('all');
+  });
+
+  it('keeps district editing and activation on the matching record via the row menu', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Evren ilçe işlemleri' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Düzenle' }));
+    const dialog = screen.getByRole('dialog', { name: 'İlçe tanımı' });
+    expect((within(dialog).getByPlaceholderText('İlçe adı') as HTMLInputElement).value).toBe('Evren');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Evren ilçe işlemleri' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Etkinleştir' }));
+    await waitFor(() => {
+      const call = apiMock.mock.calls.find(([url, , init]) => url === '/api/location-definitions/districts/2' && (init as RequestInit)?.method === 'PUT');
+      expect(JSON.parse(String((call?.[2] as RequestInit)?.body))).toEqual({ provinceId: 6, name: 'Evren', isActive: true });
+    });
   });
 });
 

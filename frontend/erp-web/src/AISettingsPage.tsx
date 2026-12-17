@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import "./ai-settings.css";
 import AIProviderInspector from "./ai-settings/components/AIProviderInspector";
 import AIProviderSettingsForm from "./ai-settings/components/AIProviderSettingsForm";
 import AILiveEvaluationSection from "./ai-settings/components/AILiveEvaluationSection";
-import AISettingsHeader from "./ai-settings/components/AISettingsHeader";
+import { SettingsPageHeader } from "./workspace-settings/components/SettingsPageHeader";
 import type {
   AIProviderSettings,
   LiveAiEvaluationResult,
@@ -18,10 +18,15 @@ type RequestApi = <T>(
 export default function AISettingsPage({
   token,
   requestApi,
+  english,
+  title,
 }: {
   token: string;
   requestApi: RequestApi;
+  english: boolean;
+  title: string;
 }) {
+  const formId = useId();
   const [settings, setSettings] = useState<AIProviderSettings | null>(null);
   const [provider, setProvider] = useState<"OpenAI" | "NVIDIA">("OpenAI");
   const [openAIKey, setOpenAIKey] = useState(""),
@@ -45,27 +50,31 @@ export default function AISettingsPage({
     [evaluationResult, setEvaluationResult] =
       useState<LiveAiEvaluationResult | null>(null);
 
-  async function load() {
-    const result = await requestApi<AIProviderSettings>(
-      "/api/ai-settings",
-      token,
-    );
-    setSettings(result);
-    setProvider(result.provider);
-    setOpenAIModel(result.openAIModel);
-    setNvidiaModel(result.nvidiaModel);
+  useEffect(() => {
+    let current = true;
+    setSettings(null);
+    setError("");
+    setNotice("");
     setOpenAIKey("");
     setNvidiaKey("");
+    setOpenAIModels([]);
+    setNvidiaModels([]);
     setClearOpenAI(false);
     setClearNvidia(false);
-    setEvaluationStatus(result.liveEvaluationEnabled ? "enabled" : "disabled");
-  }
-  useEffect(() => {
-    void load().catch((e) => setError((e as Error).message));
-  }, [token]);
+    void requestApi<AIProviderSettings>("/api/ai-settings", token).then(result => {
+      if (!current) return;
+      setSettings(result);
+      setProvider(result.provider);
+      setOpenAIModel(result.openAIModel);
+      setNvidiaModel(result.nvidiaModel);
+      setEvaluationStatus(result.liveEvaluationEnabled ? "enabled" : "disabled");
+    }).catch(error => { if (current) setError((error as Error).message); });
+    return () => { current = false; };
+  }, [token, requestApi]);
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (busy || !settings) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -92,6 +101,8 @@ export default function AISettingsPage({
       );
       setOpenAIKey("");
       setNvidiaKey("");
+      setClearOpenAI(false);
+      setClearNvidia(false);
       setNotice("AI sağlayıcı ayarları güvenli biçimde kaydedildi.");
     } catch (e) {
       setError((e as Error).message);
@@ -166,15 +177,21 @@ export default function AISettingsPage({
   }
 
   return (
-    <div className="ai-settings-page">
-      <AISettingsHeader
-        error={error}
-        notice={notice}
-      />
-      <div className="ai-settings-layout ai-settings-layout--single-column">
-        <section className="panel ai-settings-panel">
+    <div className="settings-ai">
+      <SettingsPageHeader section title={title} english={english} dirty={false}
+        description={english ? "Manage connection and model preferences." : "Bağlantı ve model tercihlerini yönetin."}
+        actions={<button type="submit" form={formId} className="primary settings-ai-save" disabled={busy || !settings}>
+          {busy ? (english ? "Saving…" : "Kaydediliyor…") : (english ? "Save" : "Kaydet")}
+        </button>} />
+      {error && <div className="alert inline-alert" role="alert">{error}</div>}
+      {notice && <div className="notice" role="status">{notice}</div>}
+      {!settings && !error && <p role="status">{english ? "Loading provider settings…" : "Sağlayıcı ayarları yükleniyor…"}</p>}
+      {settings && <>
+        <div className="settings-ai-form">
           <AIProviderSettingsForm
             settings={settings}
+            english={english}
+            formId={formId}
             provider={provider}
             setProvider={setProvider}
             openAIKey={openAIKey}
@@ -198,7 +215,9 @@ export default function AISettingsPage({
             onLoadOpenAIModels={() => void loadOpenAIModels()}
             onLoadNvidiaModels={() => void loadNvidiaModels()}
           />
-        </section>
+        </div>
+        <details className="settings-ai-advanced">
+          <summary>{english ? "Provider details and diagnostics" : "Sağlayıcı ayrıntıları ve tanılama"}</summary>
         <AIProviderInspector
           settings={settings}
           provider={provider}
@@ -215,7 +234,8 @@ export default function AISettingsPage({
           evaluationResult={evaluationResult}
           onRun={() => void runSyntheticEvaluation()}
         />
-      </div>
+        </details>
+      </>}
     </div>
   );
 }

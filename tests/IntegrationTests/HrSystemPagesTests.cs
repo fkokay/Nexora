@@ -314,17 +314,15 @@ public sealed class HrSystemPagesTests
     }
 
     [Theory]
-    [InlineData("hr-employees", "Personel")]
-    [InlineData("hr-employee-create", "Yeni personel")]
-    [InlineData("hr-leave-requests", "İzin talepleri")]
-    [InlineData("hr-attendance", "Puantaj")]
-    [InlineData("hr-period-summary", "Dönem özeti")]
-    [InlineData("hr-workplace-calendar", "İşyeri ve takvim")]
-    public void Standard_is_preview_and_uses_hr_operations(string key, string title)
+    [InlineData("hr-employees", "Personel", 5)]
+    [InlineData("hr-employee-create", "Yeni personel", 5)]
+    [InlineData("hr-leave-requests", "İzin talepleri", 3)]
+    [InlineData("hr-attendance", "Puantaj", 4)]
+    [InlineData("hr-period-summary", "Dönem özeti", 3)]
+    [InlineData("hr-workplace-calendar", "İşyeri ve takvim", 1)]
+    public void Standard_is_preview_and_uses_hr_operations(string key, string title, int version)
     {
         var standard = SystemPageStandards.All[key];
-        // Kalıba taşınan ekranlar (2. sürüm); kalan ekranlar henüz kalıpsız (1. sürüm).
-        var version = key == "hr-employee-create" ? 5 : key == "hr-attendance" ? 3 : key == "hr-period-summary" ? 3 : key == "hr-employees" ? 3 : key == "hr-leave-requests" ? 2 : 1;
         Assert.Equal((version, "preview", title, "İnsan Kaynakları"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since >= 1 && x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
@@ -353,11 +351,53 @@ public sealed class HrSystemPagesTests
             var props = Props(key, "liste");
             Assert.Equal(("server", 50), ((string)props["paging"]!, (int)props["pageSize"]!));
         }
-        Assert.Equal(new[] { "personnelCode", "fullName", "department", "jobTitle", "employmentCategory", "status" },
-            Strings(Props("hr-employees", "liste")["columns"]));
+        var employeeGrid = Props("hr-employees", "liste");
+        var optional = new[] { "hireDate", "terminationDate" };
+        Assert.Equal(new[] { "personnelCode", "fullName", "department", "jobTitle", "employmentCategory", "status" }.Concat(optional), Strings(employeeGrid["columns"]));
+        Assert.Equal(optional, Strings(employeeGrid["optionalColumns"]));
+        Assert.Equal(optional, Strings(employeeGrid["optionalColumnsRollout"]));
         Assert.DoesNotContain("status:OnLeave", Strings(Props("hr-employees", "liste")["valueLabels"]).Select(x => x.Split('=')[0]));
         // KVKK: the leave note is not a default column (hidden in the list and left out of the export).
         Assert.DoesNotContain("note", Strings(Props("hr-leave-requests", "liste")["columns"]));
+    }
+
+    [Theory]
+    [InlineData("fixed-assets")]
+    [InlineData("hr-employees")]
+    [InlineData("hr-leave-requests")]
+    [InlineData("hr-attendance")]
+    public void Optional_columns_roll_out_once_without_replacing_custom_column_layouts(string key)
+    {
+        var standard = SystemPageStandards.All[key];
+        var update = Assert.Single(standard.Updates, item => item.Id == "optional-columns");
+        var target = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+        var oldCopy = target.DeepClone().AsObject();
+        static JsonObject TableProps(JsonObject definition) => definition["components"]!.AsArray().OfType<JsonObject>()
+            .Single(node => (string?)node["id"] == "liste")["props"]!.AsObject();
+        var oldProps = TableProps(oldCopy);
+        foreach (var set in update.Set)
+        {
+            if (set.From[0] is { } previous) oldProps[set.Prop] = previous.DeepClone();
+            else oldProps.Remove(set.Prop);
+        }
+
+        var customized = oldCopy.DeepClone().AsObject();
+        var customColumns = TableProps(customized)["columns"]!.AsArray();
+        var first = customColumns[0]!.DeepClone();
+        customColumns.RemoveAt(0);
+        customColumns.Add(first);
+        var customBefore = customized.ToJsonString();
+        Assert.False(SystemPageUpdates.TryApply(update, target, customized));
+        Assert.Equal(customBefore, customized.ToJsonString());
+
+        var previousColumns = Strings(oldProps["columns"]);
+        Assert.True(SystemPageUpdates.TryApply(update, target, oldCopy));
+        var optional = Strings(oldProps["optionalColumnsRollout"]);
+        Assert.Equal(optional, Strings(oldProps["optionalColumns"]));
+        Assert.Equal(previousColumns.Concat(optional), Strings(oldProps["columns"]));
+        Assert.Equal(target["queries"]!.ToJsonString(), oldCopy["queries"]!.ToJsonString());
+        Assert.True(TenantCustomPageSchema.Validate(oldCopy.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, target, oldCopy));
     }
 
     [Fact]

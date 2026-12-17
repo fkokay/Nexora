@@ -39,6 +39,9 @@ const englishLabels: Record<string, string> = {
   Kapanış: "Closing", "Raf / konum": "Shelf / location", "Transfer no": "Transfer no", Tarih: "Date",
   "Çıkış deposu": "Source warehouse", "Varış deposu": "Target warehouse",
 };
+const stockName = (row: Row) => typeof row.stockName === "string" ? row.stockName.trim() : "";
+// Preserve existing Excel columns and their positions, especially raw code and numeric values.
+const movementExportName: [string, string] = ["stockName", "Stok adı"];
 const numberFields = new Set(["quantity", "unitCost", "value", "opening", "inQuantity", "outQuantity", "closing"]);
 const money = (value: number) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
@@ -114,16 +117,28 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     try {
       const XLSX = await import("xlsx");
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([labels.map(x => x[1]), ...rows.map(row => labels.map(([key]) => row[key] ?? ""))]), "Rapor");
+      const exportColumns = kind === "movement" ? [...labels, movementExportName] : labels;
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+        exportColumns.map(([, label]) => label),
+        ...rows.map(row => exportColumns.map(([key]) => kind === "movement" && key === "stockName" ? stockName(row) : row[key] ?? "")),
+      ]), "Rapor");
       XLSX.writeFileXLSX(workbook, kind + "-raporu.xlsx");
     } catch (cause) { setExportError((cause as Error).message); }
   };
   const heading = (label: string) => english ? englishLabels[label] ?? label : label;
   const renderTable = () => [
     <thead key="head"><tr>{labels.map(([key, label]) => <th key={key} className={numberFields.has(key) ? "nx-num" : undefined}>{heading(label)}</th>)}</tr></thead>,
-    <tbody key="body">{rows.map((row, i) => <tr key={String(row.id ?? ((row.stockItemId ?? row.stockCode) + "-" + (kind === "location" ? [row.warehouseId, row.locationCode ?? i].join("-") : row.warehouseId ?? i)))}>{labels.map(([key]) =>
-      <td key={key} className={typeof row[key] === "number" ? "nx-num" : undefined} data-grid-sort-value={typeof row[key] === "number" ? row[key] : undefined}>{cellText(row[key])}</td>
-    )}</tr>)}</tbody>
+    <tbody key="body">{rows.map((row, i) => <tr key={String(row.id ?? ((row.stockItemId ?? row.stockCode) + "-" + (kind === "location" ? [row.warehouseId, row.locationCode ?? i].join("-") : row.warehouseId ?? i)))}>{labels.map(([key]) => {
+      const value = row[key];
+      if (kind === "movement" && key === "stockCode") {
+        const name = stockName(row);
+        return <td key={key} data-grid-sort-value={value} className="inventory-report-stock-identity">
+          <span className="inventory-report-stock-code">{value}</span>
+          {name && <span className="inventory-report-stock-name">{name}</span>}
+        </td>;
+      }
+      return <td key={key} className={typeof value === "number" ? "nx-num" : undefined} data-grid-sort-value={typeof value === "number" ? value : undefined}>{cellText(value)}</td>;
+    })}</tr>)}</tbody>
   ];
 
   const dateAltered = asOfReport ? asOf !== today : from !== yearStart || to !== today;

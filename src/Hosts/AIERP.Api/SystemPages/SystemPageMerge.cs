@@ -44,7 +44,11 @@ internal static class SystemPageMerge
             if (props is null || columns is null || hiddenColumns.Count == 0) continue;
 
             var remaining = Filter(columns, x => !hiddenColumns.Contains(x));
-            if (remaining.Count == 0) { AddOnce(notes, AllHiddenNote); continue; }
+            var optionalNames = (props["optionalColumns"] as JsonArray)?.Select(column => column?.GetValue<string>())
+                .ToHashSet(StringComparer.Ordinal);
+            var wouldShowRollout = props["optionalColumnsRollout"] is JsonArray
+                && optionalNames is { Count: > 0 } && remaining.All(column => optionalNames.Contains(column?.GetValue<string>()));
+            if (remaining.Count == 0 || wouldShowRollout) { AddOnce(notes, AllHiddenNote); continue; }
             props["columns"] = remaining;
             // Keep per-column settings consistent with the visible columns.
             if (props["columnFormats"] is JsonArray formats)
@@ -58,6 +62,12 @@ internal static class SystemPageMerge
                 var remainingNames = remaining.Select(x => x?.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
                 if (keptOptional.Count == 0 || remainingNames.All(x => x is null || keptOptional.Any(k => k?.GetValue<string>() == x))) props.Remove("optionalColumns");
                 else props["optionalColumns"] = keptOptional;
+                if (props["optionalColumnsRollout"] is JsonArray rollout)
+                {
+                    var keptRollout = Filter(rollout, x => !hiddenColumns.Contains(x));
+                    if (keptRollout.Count == 0 || props["optionalColumns"] is null) props.Remove("optionalColumnsRollout");
+                    else props["optionalColumnsRollout"] = keptRollout;
+                }
             }
         }
         return new SystemPageImportResult(definition.ToJsonString(), notes);

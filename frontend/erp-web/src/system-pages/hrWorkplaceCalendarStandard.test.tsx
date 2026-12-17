@@ -30,6 +30,29 @@ afterEach(() => h.after());
 describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('renders the standard calendar grid flush without flattening another tab', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    const panel = screen.getByRole('tabpanel');
+    const gridCell = (await h.cell('IST')).closest('.free-cell')!;
+    expect(panel.querySelector('.free-section--flush-table')).not.toBeNull();
+    expect(gridCell.classList.contains('free-cell--flush-table')).toBe(true);
+    expect(gridCell.classList.contains('free-cell--shared-table-heading')).toBe(true);
+    expect(panel.querySelectorAll('.advanced-grid')).toHaveLength(1);
+    expect(panel.querySelectorAll('.free-cell--flush-table')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
+    await h.cell('Ayşe Yılmaz');
+    expect(screen.getByRole('tabpanel').querySelector('.free-section--flush-table')).toBeNull();
+    expect(screen.getByRole('tabpanel').querySelectorAll('.advanced-grid')).toHaveLength(1);
+  });
+
+  it('does not apply the standard calendar layout to a published override', async () => {
+    h.setup(respond, { publishedOverride: h.standard.definition });
+    await h.cell('IST');
+    expect(screen.getByRole('tabpanel').querySelector('.free-cell--flush-table')).toBeNull();
+  });
+
   it('shows the three tabs, calendar rows, approval state and weekly visual', async () => {
     h.setup(respond);
     await waitForCalendars();

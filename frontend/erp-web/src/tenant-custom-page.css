@@ -669,3 +669,67 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 @media (max-width: 560px) {
   .tenant-page-dialog--cash-statement .cash-statement-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Puantaj: the date and staff controls share one flat filter surface. */
+#root .app-shell [data-attendance-filters] [data-component="tarihAraligi"] .tenant-page-form-card,
+#root .app-shell [data-attendance-filters] .list-template-filters > .tenant-page-filter-bar {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-width: 0;
+  width: 100%;
+}
+
+#root .app-shell .tenant-custom-page[data-attendance-filters][data-flat-standard-list] .list-workspace-filter-header h2,
+#root .app-shell [data-attendance-filters] .list-workspace-filter-header h2 {
+  font-size: 14px !important;
+  color: var(--nx-text) !important;
+}
+
+#root .app-shell [data-attendance-filters] .list-workspace-extra-filters,
+#root .app-shell [data-attendance-filters] .list-workspace-filters .tenant-page-filter-row,
+#root .app-shell [data-attendance-filters] .list-workspace-filters [data-component="tarihAraligi"] .tenant-page-form-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+#root .app-shell [data-attendance-filters] :is([data-component="tarihAraligi"], .list-template-filters)
+  :is(.tenant-page-form-card-cell, .tenant-page-input, .tenant-page-lookup-control, .erp-date-input) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+#root .app-shell [data-attendance-filters] :is([data-component="tarihAraligi"], .list-template-filters)
+  :is(.erp-date-input, .tenant-page-lookup-control > input, .list-v2-filter > input, .list-v2-filter > select,
+      .nx-find-select-trigger, .workspace-filter-select-trigger) {
+  box-sizing: border-box;
+  block-size: 36px;
+  min-block-size: 36px;
+}
+
+#root .app-shell [data-attendance-filters] .list-template-filters
+  :is(.nx-find-select-trigger, .workspace-filter-select-trigger) { width: 100%; }
+
+/* The generic inline form puts labels beside controls and caps cells at 220px. */
+#root .app-shell [data-attendance-filters] .list-template-above-control.is-form-card[data-component="tarihAraligi"]
+  .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell {
+  width: 100%;
+  max-width: none;
+}
+#root .app-shell [data-attendance-filters] .list-template-above-control.is-form-card[data-component="tarihAraligi"]
+  .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell label.list-v2-filter:not(.list-v2-search):not(.list-v2-chip) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+@media (max-width: 879px) {
+  #root .app-shell [data-attendance-filters] .list-workspace-filters {
+    max-height: min(380px, 55dvh);
+  }
+}

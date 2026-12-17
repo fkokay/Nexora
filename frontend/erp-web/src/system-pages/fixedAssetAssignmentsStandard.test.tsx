@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import * as XLSX from 'xlsx';
 import { createHarness, T, page } from './purchasingStandardHarness';
 import catalog from './fixedAssetAssignmentsOperations.fixture.json';
 const standard = JSON.parse(readFileSync(resolve(process.cwd(), '../../src/Hosts/AIERP.Api/SystemPages/Standards/fixed-asset-assignments.json'), 'utf8')) as any;
 vi.mock('../erpApi', () => ({ api: vi.fn() }));
+vi.mock('xlsx', async (original) => ({ ...(await original<typeof import('xlsx')>()), writeFileXLSX: vi.fn() }));
 const harness = createHarness('fixed-asset-assignments', catalog);
 const employeeId = '81200000-0000-0000-0000-000000000001';
 const assignment = { assignmentId: '81200000-0000-0000-0000-000000000002', assetId: '81200000-0000-0000-0000-000000000003',
@@ -20,6 +22,8 @@ const get = (path: string, method: string, url: string) => {
   if (path.endsWith('/assignments')) return page([assignment], params.has('employeeId') ? 1 : 100);
   return undefined;
 };
+const other = { ...assignment, assignmentId: '81200000-0000-0000-0000-000000000004',
+  employeeName: 'Bora Demir', assetName: 'Servis aracı', assetCode: 'DV-ARC-002', assignedDate: '2026-10-25' };
 beforeEach(harness.before);
 afterEach(() => harness.after());
 describe('Zimmet listesi standart tanımı', () => {
@@ -61,6 +65,44 @@ describe('Zimmet listesi standart tanımı', () => {
       const found = new URL(latest.url, 'http://localhost').searchParams;
       expect(['employeeId', 'category', 'employmentStatus', 'assignedFrom'].map((key) => found.get(key))).toEqual([null, null, null, null]);
     }, T);
+    expect(harness.writes()).toEqual([]);
+  });
+  it.each([false, true])('docks one native Excel export and keeps the applied delivery date range (published override: %s)', async (override) => {
+    vi.mocked(XLSX.writeFileXLSX).mockClear();
+    harness.setup((path, method, url) => {
+      if (path === '/api/fixed-assets/assignments' && method === 'GET') {
+        const criteria = new URL(url, 'http://localhost').searchParams;
+        return page(criteria.get('assignedFrom') && criteria.get('assignedTo') ? [assignment] : [assignment, other]);
+      }
+      return get(path, method, url);
+    }, { publishedOverride: override ? standard.definition : undefined });
+    expect(await harness.cell('Servis aracı')).toBeTruthy();
+    const excel = await screen.findByRole<HTMLButtonElement>('button', { name: /^Excel$/ }, T);
+    const toolbar = excel.closest<HTMLElement>('.list-workspace-commands');
+    expect(toolbar).not.toBeNull();
+    expect(within(toolbar!).getByRole('button', { name: 'Filtre paneli' })).toBeTruthy();
+    expect(document.querySelector('[data-command="export"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^XLSX$/ })).toBeNull();
+    for (const [name, value] of [['Teslim başlangıcı', '01.11.2026'], ['Teslim bitişi', '15.11.2026']]) {
+      const input = screen.getByRole('textbox', { name });
+      expect(input.closest('.assignment-date-filter')).not.toBeNull();
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    }
+    await waitFor(() => {
+      const { url } = harness.gets('/api/fixed-assets/assignments').at(-1)!;
+      const applied = new URL(url, 'http://localhost').searchParams;
+      expect(Object.fromEntries(applied)).toMatchObject({ assignedFrom: '2026-11-01', assignedTo: '2026-11-15', page: '1' });
+      expect(screen.queryByText('Servis aracı', { selector: '.tenant-page-data-grid td' })).toBeNull();
+      expect(excel.disabled).toBe(false);
+    }, T);
+    fireEvent.click(excel);
+    await waitFor(() => expect(XLSX.writeFileXLSX).toHaveBeenCalledOnce(), T);
+    const [book, filename] = vi.mocked(XLSX.writeFileXLSX).mock.calls[0];
+    expect(filename).toMatch(/\.xlsx$/);
+    const records = XLSX.utils.sheet_to_json<Record<string, string>>(book.Sheets[book.SheetNames[0]]);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ 'Personel kodu': 'PER-0123', 'Kıymet': 'Bakım cihazı' });
     expect(harness.writes()).toEqual([]);
   });
 });

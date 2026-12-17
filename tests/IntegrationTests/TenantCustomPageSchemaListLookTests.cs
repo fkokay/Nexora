@@ -93,6 +93,15 @@ public sealed class TenantCustomPageSchemaListLookTests
     }
 
     [Fact]
+    public void Optional_column_rollout_requires_a_unique_subset_of_optional_columns()
+    {
+        Accepted(V2(Table(new { query = "q1", columns = new[] { "a", "b", "c" }, optionalColumns = new[] { "b", "c" }, optionalColumnsRollout = new[] { "c" } })));
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumnsRollout = new[] { "b" } })), "'optionalColumns'");
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumns = new[] { "b" }, optionalColumnsRollout = new[] { "a" } })), "'optionalColumns'");
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumns = new[] { "b" }, optionalColumnsRollout = new[] { "b", "b" } })), "'optionalColumns'");
+    }
+
+    [Fact]
     public void Grid_tool_flags_are_booleans_on_data_tables_only()
     {
         Accepted(V2(Table(new { query = "q1", showGridSearch = false, showColumnFilters = false, showColumnChooser = true, showExport = false, showPivot = false })));

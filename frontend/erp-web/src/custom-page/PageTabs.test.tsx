@@ -16,6 +16,21 @@ function setup(extra: Partial<Parameters<typeof PageTabs>[0]> = {}) {
 afterEach(cleanup);
 
 describe('PageTabs', () => {
+  it('can change a visible caption and skip an unavailable panel without renumbering navigation', () => {
+    const onActiveChange = vi.fn();
+    setup({ tabs: [tabs[0], { ...tabs[1], unavailable: true }, { ...tabs[2], displayLabel: 'Muhasebe' }],
+      requestedTab: { tab: 2, key: 'old-link' }, defaultTab: 2, onActiveChange });
+    const accounting = screen.getByRole('tab', { name: 'Muhasebe' });
+    expect(accounting.id).toMatch(/-tab-2$/);
+    expect(accounting.getAttribute('aria-selected')).toBe('true');
+    expect(onActiveChange).toHaveBeenLastCalledWith('Notlar');
+    expect(screen.queryByLabelText('giris-b')).toBeNull();
+    fireEvent.keyDown(accounting, { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: 'Genel' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Genel' }), { key: 'End' });
+    expect(accounting.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('renders all panels and hides inactive', () => {
     setup({ defaultTab: 1 });
     const panels = screen.getAllByRole('tabpanel', { hidden: true });
