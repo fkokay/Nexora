@@ -42,7 +42,7 @@ import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { DepreciationBookControl, DepreciationCategoryControl, DepreciationMonthControl, reportMonth } from "./page-templates/DepreciationReportInputs";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, FolderOpen, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { CommercePrintByIdButton } from "./commerce-print/CommercePrintButton";
 import type { PrintKind } from "./commerce-print/commercePrint";
@@ -207,7 +207,7 @@ const salesRequestMenuGroups = {
   info: { id: "request-info", title: "Bilgi" },
 };
 const salesRequestMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
-  acDugmesi: { icon: FolderOpen, menuGroup: salesRequestMenuGroups.record },
+  acDugmesi: { icon: Eye, menuGroup: salesRequestMenuGroups.record },
   duzenleDugmesi: { icon: SquarePen, menuGroup: salesRequestMenuGroups.record },
   teklifDugmesi: { icon: FileText, menuGroup: salesRequestMenuGroups.quote },
   iptalDugmesi: { icon: Ban, menuGroup: salesRequestMenuGroups.danger },
