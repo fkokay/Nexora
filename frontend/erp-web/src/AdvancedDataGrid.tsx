@@ -565,13 +565,14 @@ export function DocumentInputGrid({
   const growable = widths.filter(value => value >= 160).length;
   let growableSoFar = 0;
   const painted = widths.map(value => value >= 160
-    ? value + Math.floor(spare * ++growableSoFar / growable) - Math.floor(spare * (growableSoFar - 1) / growable)
+    ? Math.min(Math.max(480, value), value + Math.floor(spare * ++growableSoFar / growable) - Math.floor(spare * (growableSoFar - 1) / growable))
     : value);
+  const paintedWidth = painted.reduce((sum, value) => sum + value, 0);
   return <div className="advanced-grid compact advanced-grid-document-editor" data-commerce-detail="true">
     <div className="advanced-grid-scroll" ref={scrollRef} tabIndex={0} role="region"
       aria-label={tableProps["aria-label"] || "Belge satırları"}>
       <table {...tableProps} className={`advanced-grid-table ${className ?? ""}`.trim()}
-        style={{ ...style, ...(width ? { minWidth: `max(100%, ${width}px)` } : {}) }}>
+        style={{ ...style, ...(width ? { minWidth: width, width: paintedWidth } : {}) }}>
         {painted.length > 0 && <colgroup>{painted.map((value, index) =>
           <col key={index} style={value ? { width: value } : undefined} />)}</colgroup>}
         {children}

@@ -56,7 +56,7 @@ export type DocLine = {
   discountPercent: number | null; vatPercent: number | null; lineSubtotal: number; discountAmount: number; taxAmount: number; lineTotal: number;
   deliveredQuantity?: number; enteredCurrencyCode?: string | null; enteredUnitPrice?: number | null; enteredUnitCode?: string | null;
   isVatIncluded?: boolean; exchangeRate?: number; salesRequestLineNumber?: number | null;
-  description?: string; expenseAccountId?: string | null; vatRate?: number | null;
+  description?: string; expenseAccountId?: string | null; vatRate?: number | null; standalonePurchaseReceiptLineId?: string | null;
   /** Delivery line metadata is retained on read and sent back on save. */
   isFreeOfCharge?: boolean; trackingCode?: string | null; expiryDate?: string | null; storageLocationId?: string | null;
 };
@@ -83,8 +83,9 @@ export type OrderPreview = {
   currencyCode: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; lines: PreviewLine[]; taxes: PreviewTax[];
 };
 export type PreviewLineRequest = {
-  rowKey: string; stockItemId?: string; description?: string; expenseAccountId?: string; quantity: number; unitPrice: number; discountPercent: number; vatPercent: number;
+  rowKey: string; stockItemId?: string; description?: string; expenseAccountId?: string; standalonePurchaseReceiptLineId?: string; quantity: number; unitPrice: number; discountPercent: number; vatPercent: number;
   unitCode?: string; currencyCode?: string; isVatIncluded?: boolean;
+  purchaseAmounts?: PurchaseInvoiceAmounts;
   /** İrsaliye satırı: bedelsiz işareti ve geri gönderilen izleme / raf bilgisi. */
   isFreeOfCharge?: boolean; trackingCode?: string; expiryDate?: string; storageLocationId?: string;
   /** Dövizli satırın kayıtlı kuru: kayıt ve hesap bugünkü kuru yeniden aramasın diye geri gönderilir. */
@@ -155,22 +156,37 @@ const PURCHASE_ORDER_BINDING: DocumentBinding = {
     currencyCode: h.currencyCode || "TRY", targetWarehouseId: h.values.targetWarehouseId || null, projectId: h.values.projectId || null, notes: h.values.notes || null, lines }),
 };
 
+export type PurchaseInvoiceAmounts = { subtotal: number; discountAmount: number; taxAmount: number; total: number };
+const cents = (n: number) => Math.round((n + Number.EPSILON) * 100);
+export function purchaseInvoiceAmounts(quantity: number, price: number, vatRate: number): PurchaseInvoiceAmounts {
+  const subtotal = cents(quantity * price);
+  const tax = Math.round(subtotal * vatRate / 100);
+  return { subtotal: subtotal / 100, discountAmount: 0, taxAmount: tax / 100, total: (subtotal + tax) / 100 };
+}
+
 const PURCHASE_INVOICE_BINDING: DocumentBinding = {
   code: "satinalma.fatura", noun: "fatura taslağı", newTitle: "Yeni satınalma faturası", entity: "invoice", invoiceDraft: true, creationRoutes: {}, pageKey: "purchase-invoice-document",
   base: "/api/purchasing/standalone-invoices", documentRoute: (id) => `/api/purchasing/standalone-invoices/${encodeURIComponent(id)}/document`,
-  calculateRoute: "/api/document-models/satinalma.fatura/calculate", customFieldRoute: null, maxLines: 200,
+  calculateRoute: "/api/document-models/satinalma.fatura/calculate", customFieldRoute: null, maxLines: 100,
   transitionRoutes: { muhasebelestir: "post" }, dateFields: ["invoiceDate", "dueDate"], textFields: ["invoiceNumber", "notes"],
   newValues: () => ({ invoiceNumber: "", invoiceDate: today(), dueDate: "", notes: "" }),
   valuesOf: (e) => ({ invoiceNumber: str(e.invoiceNumber) || str(e.code), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode), invoiceDate: str(e.invoiceDate) || today(), dueDate: str(e.dueDate),
     notes: str(e.notes), receiptCode: str(e.receiptCode) }),
   previewBody: (h, lines) => ({ currencyCode: h.currencyCode || "TRY", lines }),
-  writeBody: (h, lines, _custom, existing) => ({ ...(existing ? { expectedRowVersion: existing.rowVersion } : { requestId: crypto.randomUUID() }),
-    supplierId: h.customerId, invoiceNumber: h.values.invoiceNumber || h.code, invoiceDate: h.values.invoiceDate, dueDate: h.values.dueDate || null,
-    currencyCode: h.currencyCode || "TRY", notes: h.values.notes || null, projectId: h.values.projectId || null,
-    lines: lines.map((line, i) => ({ lineNumber: i + 1, description: line.description, quantity: line.quantity, unitCode: line.unitCode || null,
-      unitPrice: line.unitPrice, subtotal: line.quantity * line.unitPrice, discountAmount: 0, taxAmount: line.quantity * line.unitPrice * line.vatPercent / 100,
-      total: line.quantity * line.unitPrice * (1 + line.vatPercent / 100), expenseAccountId: line.expenseAccountId || null,
-      vatRate: line.vatPercent, standalonePurchaseReceiptLineId: null })) }),
+  writeBody: (h, lines, _custom, existing) => {
+    const entries = lines.map((line, index) => ({
+      lineNumber: index + 1, description: line.description, quantity: line.quantity, unitCode: line.unitCode || null,
+      unitPrice: line.unitPrice, ...(line.purchaseAmounts ?? purchaseInvoiceAmounts(line.quantity, line.unitPrice, line.vatPercent)),
+      expenseAccountId: line.expenseAccountId || null, vatRate: line.vatPercent,
+      standalonePurchaseReceiptLineId: line.standalonePurchaseReceiptLineId || null,
+    }));
+    const sum = (key: keyof PurchaseInvoiceAmounts) => entries.reduce((total, line) => total + cents(line[key]), 0) / 100;
+    return { ...(existing ? { expectedRowVersion: existing.rowVersion } : { requestId: h.requestId || crypto.randomUUID() }),
+      supplierId: h.customerId, invoiceNumber: h.values.invoiceNumber || h.code, invoiceDate: h.values.invoiceDate,
+      dueDate: h.values.dueDate || null, currencyCode: h.currencyCode || "TRY", notes: h.values.notes || null,
+      projectId: h.values.projectId || null, subtotal: sum("subtotal"), discountTotal: sum("discountAmount"),
+      taxTotal: sum("taxAmount"), grandTotal: sum("total"), lines: entries };
+  },
 };
 
 const today = () => localToday();
@@ -300,6 +316,7 @@ export function normalizeDocument(binding: DocumentBinding, raw: RawDocument): B
   }
   const lines = ((entity.lines ?? []) as RawLine[]).map((line): DocLine => ({
     ...(line as unknown as DocLine),
+    ...(binding.invoiceDraft ? { lineSubtotal: Number(line.subtotal ?? line.lineSubtotal ?? 0), lineTotal: Number(line.total ?? line.lineTotal ?? 0) } : {}),
     exchangeRate: (line.exchangeRateToOrderCurrency ?? line.exchangeRateToQuoteCurrency) as number | undefined,
     salesRequestLineNumber: (line.salesRequestLineNumber as number | null | undefined) ?? null,
   }));
