@@ -104,7 +104,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
         const string route = "/api/sales/requests/";
         const string policyRoute = "/api/settings/request-entry-policy";
         var policy = new { salesCustomerRequired = false, salesEstimatedUnitPriceRequired = true,
-            purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true };
+            purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true, purchaseProjectRequired = false };
         object Body(decimal? estimatedUnitPrice, Guid? customerId = null) => new
         {
             code = "POLICY-1", customerId, requestDate = "2026-11-10",
@@ -117,6 +117,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
             Assert.False(defaultPolicy.RootElement.GetProperty("salesEstimatedUnitPriceRequired").GetBoolean());
             Assert.False(defaultPolicy.RootElement.GetProperty("purchaseSupplierRequired").GetBoolean());
             Assert.False(defaultPolicy.RootElement.GetProperty("purchaseEstimatedUnitPriceRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("purchaseProjectRequired").GetBoolean());
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(null))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(policyRoute, new { salesCustomerRequired = false })).StatusCode);

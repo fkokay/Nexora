@@ -36,7 +36,8 @@ public sealed class AddRequestEntryPolicy : Migration
                 SalesCustomerRequired = table.Column<bool>(type: "bit", nullable: false),
                 SalesEstimatedUnitPriceRequired = table.Column<bool>(type: "bit", nullable: false),
                 PurchaseSupplierRequired = table.Column<bool>(type: "bit", nullable: false),
-                PurchaseEstimatedUnitPriceRequired = table.Column<bool>(type: "bit", nullable: false)
+                PurchaseEstimatedUnitPriceRequired = table.Column<bool>(type: "bit", nullable: false),
+                PurchaseProjectRequired = table.Column<bool>(type: "bit", nullable: false)
             },
             constraints: table =>
             {

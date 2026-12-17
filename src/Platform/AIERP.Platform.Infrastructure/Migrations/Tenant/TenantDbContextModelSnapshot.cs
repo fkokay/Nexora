@@ -19915,6 +19915,9 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<bool>("PurchaseEstimatedUnitPriceRequired")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("PurchaseProjectRequired")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("PurchaseSupplierRequired")
                         .HasColumnType("bit");
 

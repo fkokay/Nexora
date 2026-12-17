@@ -84,7 +84,7 @@ public sealed class PurchaseRequestSelfApprovalIntegrationTests
         const string purchaseRoute = "/api/purchasing/requests/";
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(policyRoute,
             new { salesCustomerRequired = true, salesEstimatedUnitPriceRequired = false,
-                purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true })).StatusCode);
+                purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true, purchaseProjectRequired = true })).StatusCode);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
@@ -93,19 +93,25 @@ public sealed class PurchaseRequestSelfApprovalIntegrationTests
             await db.SaveChangesAsync();
         }
 
-        object Body(Guid? supplier, decimal? estimatedPrice) => new
+        object Body(Guid? supplier, decimal? estimatedPrice, Guid? project = null) => new
         {
             code = "PR-POLICY-1", requestDate = "2026-12-17", description = "Palet donanımı",
-            preferredSupplierId = supplier, lines = new[] { new { stockItemId = stockId, quantity = 2, estimatedUnitPrice = estimatedPrice } }
+            preferredSupplierId = supplier, projectId = project, lines = new[] { new { stockItemId = stockId, quantity = 2, estimatedUnitPrice = estimatedPrice } }
         };
         using var missing = await client.PostAsJsonAsync(purchaseRoute, Body(null, null));
         await AssertStatusCodeAsync(HttpStatusCode.BadRequest, missing);
         using var missingDocument = JsonDocument.Parse(await missing.Content.ReadAsStringAsync());
         var errors = missingDocument.RootElement.GetProperty("errors");
         Assert.True(errors.TryGetProperty("preferredSupplierId", out _));
+        Assert.True(errors.TryGetProperty("projectId", out _));
         Assert.True(errors.TryGetProperty("lines[0].estimatedUnitPrice", out _));
 
-        using var invalidSupplier = await client.PostAsJsonAsync(purchaseRoute, Body(customerId, 0m));
+        using var emptyProject = await client.PostAsJsonAsync(purchaseRoute, Body(customerId, 0m, Guid.Empty));
+        await AssertStatusCodeAsync(HttpStatusCode.BadRequest, emptyProject);
+        using var emptyProjectDocument = JsonDocument.Parse(await emptyProject.Content.ReadAsStringAsync());
+        Assert.True(emptyProjectDocument.RootElement.GetProperty("errors").TryGetProperty("projectId", out _));
+
+        using var invalidSupplier = await client.PostAsJsonAsync(purchaseRoute, Body(customerId, 0m, Guid.NewGuid()));
         await AssertStatusCodeAsync(HttpStatusCode.BadRequest, invalidSupplier);
         using var invalidDocument = JsonDocument.Parse(await invalidSupplier.Content.ReadAsStringAsync());
         var invalidErrors = invalidDocument.RootElement.GetProperty("errors");

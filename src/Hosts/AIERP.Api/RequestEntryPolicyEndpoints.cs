@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore;
 namespace AIERP.Api;
 
 internal sealed record RequestEntryPolicySettings(bool SalesCustomerRequired, bool SalesEstimatedUnitPriceRequired,
-    bool PurchaseSupplierRequired, bool PurchaseEstimatedUnitPriceRequired);
+    bool PurchaseSupplierRequired, bool PurchaseEstimatedUnitPriceRequired, bool PurchaseProjectRequired);
 
 internal sealed record RequestEntryPolicyWrite(bool? SalesCustomerRequired, bool? SalesEstimatedUnitPriceRequired,
-    bool? PurchaseSupplierRequired, bool? PurchaseEstimatedUnitPriceRequired);
+    bool? PurchaseSupplierRequired, bool? PurchaseEstimatedUnitPriceRequired, bool? PurchaseProjectRequired);
 
 internal static class RequestEntryPolicyEndpoints
 {
     internal const string Route = "/api/settings/request-entry-policy";
-    private static readonly RequestEntryPolicySettings Defaults = new(true, false, false, false);
+    private static readonly RequestEntryPolicySettings Defaults = new(true, false, false, false, false);
 
     internal static void MapRequestEntryPolicyEndpoints(this WebApplication app)
     {
@@ -30,8 +30,8 @@ internal static class RequestEntryPolicyEndpoints
                 || !Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)
                 || !Guid.TryParse(principal.FindFirstValue("sub"), out var userId))
                 return Results.Forbid();
-            if (body is not (true or false, true or false, true or false, true or false))
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["policy"] = ["Dört ayarın da değeri belirtilmelidir."] });
+            if (body is not (true or false, true or false, true or false, true or false, true or false))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["policy"] = ["Beş ayarın da değeri belirtilmelidir."] });
 
             await using var transaction = db.Database.IsSqlServer() ? await db.Database.BeginTransactionAsync(ct) : null;
             var policies = db.Set<TenantRequestEntryPolicy>();
@@ -47,6 +47,7 @@ internal static class RequestEntryPolicyEndpoints
             row.SalesEstimatedUnitPriceRequired = body.SalesEstimatedUnitPriceRequired!.Value;
             row.PurchaseSupplierRequired = body.PurchaseSupplierRequired!.Value;
             row.PurchaseEstimatedUnitPriceRequired = body.PurchaseEstimatedUnitPriceRequired!.Value;
+            row.PurchaseProjectRequired = body.PurchaseProjectRequired!.Value;
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "request-entry-policy.updated", Resource = "request-entry-policy" });
             await db.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
@@ -69,5 +70,5 @@ internal static class RequestEntryPolicyEndpoints
     };
 
     private static RequestEntryPolicySettings ToSettings(TenantRequestEntryPolicy x) => new(
-        x.SalesCustomerRequired, x.SalesEstimatedUnitPriceRequired, x.PurchaseSupplierRequired, x.PurchaseEstimatedUnitPriceRequired);
+        x.SalesCustomerRequired, x.SalesEstimatedUnitPriceRequired, x.PurchaseSupplierRequired, x.PurchaseEstimatedUnitPriceRequired, x.PurchaseProjectRequired);
 }

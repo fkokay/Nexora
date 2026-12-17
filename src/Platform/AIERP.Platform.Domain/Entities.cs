@@ -119,6 +119,7 @@ public sealed class TenantRequestEntryPolicy
     public bool SalesEstimatedUnitPriceRequired { get; set; }
     public bool PurchaseSupplierRequired { get; set; }
     public bool PurchaseEstimatedUnitPriceRequired { get; set; }
+    public bool PurchaseProjectRequired { get; set; }
 }
 
 public sealed class TenantCompanyProfile

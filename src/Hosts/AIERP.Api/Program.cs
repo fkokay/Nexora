@@ -5872,6 +5872,8 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
     if (userId is null) return Results.Forbid();
     var policy = await RequestEntryPolicyEndpoints.GetPolicyAsync(db, tenantId, ct);
     var policyErrors = new Dictionary<string, string[]>();
+    if (policy.PurchaseProjectRequired && (request.ProjectId is null || request.ProjectId == Guid.Empty))
+        policyErrors["projectId"] = ["Proje kodu seçilmelidir."];
     if (request.PreferredSupplierId == Guid.Empty || (policy.PurchaseSupplierRequired && request.PreferredSupplierId is null))
         policyErrors["preferredSupplierId"] = ["Tedarikçi seçilmelidir."];
     for (var i = 0; i < request.Lines.Count; i++)
@@ -5885,6 +5887,8 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
         : null;
     if (request.PreferredSupplierId is not null && preferredSupplierName is null)
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["preferredSupplierId"] = ["Aktif tedarikçi türünde bir cari seçilmelidir."] });
+    if (request.ProjectId is { } requestProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == requestProjectId))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
     await using var transaction = await db.Database.BeginTransactionAsync();
     var customDefinitions = await db.PurchaseRequestCustomFieldDefinitions.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseRequestCustomFieldDefinitions] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [IsActive] = 1").ToListAsync();
     if (!TryNormalizePurchaseRequestFields(request.CustomFields, customDefinitions, out var customValues, out var customErrors))
@@ -5908,8 +5912,6 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
     }
     var requesterName = await platformDb.Users.Where(x => x.Id == userId).Select(x => x.DisplayName).SingleAsync();
     var requestCode = string.IsNullOrWhiteSpace(request.Code) ? await TenantDocumentNumbering.NextAsync(db, tenantId, "PurchaseRequest", null, request.RequestDate, ct) : request.Code.Trim().ToUpperInvariant();
-    if (request.ProjectId is { } requestProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == requestProjectId))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
     var purchaseRequest = new PurchaseRequest { TenantId = tenantId, ProjectId = request.ProjectId, PreferredSupplierId = request.PreferredSupplierId, RequestedByUserId = userId.Value,
         Code = requestCode, RequestDate = request.RequestDate, NeededByDate = request.NeededByDate,
         Description = request.Description.Trim(), Status = PurchaseRequestStatus.Submitted };
