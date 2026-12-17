@@ -352,15 +352,13 @@ public sealed class ManufacturingSystemPagesTests
     }
 
     [Theory]
-    [InlineData("manufacturing-orders", "Üretim emirleri")]
-    [InlineData("manufacturing-order-create", "Yeni üretim emri")]
-    [InlineData("manufacturing-recipes", "Tanımlı reçeteler")]
-    [InlineData("manufacturing-cost-variance", "Maliyet analizi")]
-    public void Standard_is_preview_and_uses_catalog_operations(string key, string title)
+    [InlineData("manufacturing-orders", "Üretim emirleri", 4)]
+    [InlineData("manufacturing-order-create", "Yeni üretim emri", 4)]
+    [InlineData("manufacturing-recipes", "Tanımlı reçeteler", 4)]
+    [InlineData("manufacturing-cost-variance", "Maliyet analizi", 4)]
+    public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
         var standard = SystemPageStandards.All[key];
-        // Üretim ekranları 2. sürümde Liste ve Kayıt kartı kalıplarına taşındı.
-        var version = key == "manufacturing-cost-variance" ? 3 : key == "manufacturing-orders" ? 3 : key == "manufacturing-order-create" ? 4 : key == "manufacturing-recipes" ? 3 : 1;
         Assert.Equal((version, "preview", title, "Üretim"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 or 4 && x.Label.Length is > 0 and <= 80, x.Key));
@@ -386,7 +384,9 @@ public sealed class ManufacturingSystemPagesTests
         Assert.Equal(("{{suzgec.q}}", "{{durumSecimi.value}}"), (Binding(key, "emirler", "q"), Binding(key, "emirler", "status")));
         var list = Props(key, "liste");
         Assert.Equal(("server", 25), ((string)list["paging"]!, (int)list["pageSize"]!));
-        Assert.Equal(7, Strings(list["columns"]).Length);
+        AssertOptionalListColumns(list,
+            ["code", "plannedDate", "productName", "billOfMaterialName", "warehouseName", "plannedQuantity", "status"],
+            ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]);
         Assert.Equal("list", (string)Definition(key)["template"]!["name"]!);
         Assert.Equal("detail", (string)Props(key, "detayKarti")["slot"]!);
         Assert.Equal(("openDialog", "rotaPenceresi"), ((string)Props(key, "rotaDugmesi")["actionType"]!, (string)Props(key, "rotaDugmesi")["dialogId"]!));
@@ -454,7 +454,9 @@ public sealed class ManufacturingSystemPagesTests
         Assert.Equal(("liste.seciliSatir.isActive == true", "liste.seciliSatir.isActive == false"),
             ((string)Props(key, "pasifeAlDugmesi")["visibleWhen"]!, (string)Props(key, "etkinlestirDugmesi")["visibleWhen"]!));
         Assert.Equal("list", (string)Definition(key)["template"]!["name"]!);
-        Assert.Equal(8, Strings(Props(key, "liste")["columns"]).Length);
+        AssertOptionalListColumns(Props(key, "liste"),
+            ["code", "name", "productName", "outputQuantity", "lineCount", "operationCount", "orderCount", "isActive"],
+            ["productTrackingMode"]);
         Assert.Equal("detail", (string)Props(key, "detayOzeti")["slot"]!);
         // No client paging value exists in the engine: the recipe list shows every row.
         Assert.False(Props(key, "liste").ContainsKey("paging"));
@@ -473,9 +475,11 @@ public sealed class ManufacturingSystemPagesTests
         Assert.Equal("{{rapor.meta.limitations}}", (string)Props(key, "kapsamNotu")["text"]!);
         Assert.Equal(("server", 50), ((string)Props(key, "liste")["paging"]!, (int)Props(key, "liste")["pageSize"]!));
         Assert.False(Props(key, "liste").ContainsKey("rowOpenAction"));
-        // Liste kalıbı: yedi sütun, tam döküm seçili emrin kart grubunda; rapor salt okunur.
+        // Yedi sütun varsayılan görünür; ek sütunlar isteğe bağlıdır ve rapor salt okunur.
         Assert.Equal("list", (string)Definition(key)["template"]!["name"]!);
-        Assert.Equal(7, ((JsonArray)Props(key, "liste")["columns"]!).Count);
+        AssertOptionalListColumns(Props(key, "liste"),
+            ["orderCode", "plannedDate", "status", "plannedQuantity", "actualMaterialBase", "conversionVarianceBase", "totalVarianceBase"],
+            ["operationCount", "currencyCode"]);
         Assert.Equal("detail", (string)Props(key, "detayKarti")["slot"]!);
         Assert.All(Definition(key)["queries"]!.AsArray().OfType<JsonObject>(), x => Assert.Equal("read", (string)x["kind"]!));
     }
@@ -651,6 +655,13 @@ public sealed class ManufacturingSystemPagesTests
     private static string? Binding(string key, string queryId, string parameter) =>
         (string?)Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == queryId)["parameters"]!.AsArray()
             .OfType<JsonObject>().SingleOrDefault(x => (string)x["name"]! == parameter)?["binding"];
+
+    private static void AssertOptionalListColumns(JsonObject list, string[] visible, string[] optional)
+    {
+        Assert.Equal(visible.Concat(optional), Strings(list["columns"]));
+        Assert.Equal(optional, Strings(list["optionalColumns"]));
+        Assert.Equal(optional, Strings(list["optionalColumnsRollout"]));
+    }
 
     private static string[] Strings(JsonNode? node) => node!.AsArray().Select(x => (string)x!).ToArray();
 }
