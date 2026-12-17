@@ -20,6 +20,7 @@ type Props = {
   onDelete: (group: CustomerGroupItem) => void;
   onSetStatus: (group: CustomerGroupItem, isActive: boolean) => void;
   actionDisabledReason: string | null;
+  editDisabledReason: string | null;
 };
 
 export function CustomerGroupDefinitionList(p: Props) {
@@ -65,9 +66,9 @@ export function CustomerGroupDefinitionList(p: Props) {
               <td>{activeBooleanCell(group.isActive)}</td>
               <td className="tenant-page-row-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
                 <RowActionsMenu row={group} actions={[
-                  { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => p.actionDisabledReason, run: (_row, opener) => p.onOpen(group, opener) },
+                  { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => p.editDisabledReason, run: (_row, opener) => p.onOpen(group, opener) },
                   { id: "status", label: group.isActive ? "Pasife al" : "Etkinleştir", icon: group.isActive ? CircleMinus : CircleCheck,
-                    visible: () => true, disabled: () => p.actionDisabledReason, run: () => p.onSetStatus(group, !group.isActive) },
+                    visible: () => true, disabled: () => p.editDisabledReason, run: () => p.onSetStatus(group, !group.isActive) },
                   { id: "delete", label: "Sil", icon: Trash2, visible: () => true, disabled: () => p.actionDisabledReason, run: () => p.onDelete(group) },
                 ]} />
               </td>

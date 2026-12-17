@@ -8,6 +8,7 @@ import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWor
 import { CUSTOMER_GROUPS_CHANGED_EVENT } from "./customer-groups/customerGroupsEvents";
 import type { CustomerGroupDraft } from "./customer-groups/components/CustomerGroupDefinitionForm";
 import { useCustomerGroupDefinitionScreen } from "./customer-groups/useCustomerGroupDefinitionScreen";
+import { useErpOperations } from "./custom-page/useErpOperations";
 import "./list-page/list-page-v2.css";
 import "./tenant-custom-page.css";
 import "./customer-groups/customer-groups.css";
@@ -25,6 +26,10 @@ export function CustomerGroupsPage({ token }: { token: string }) {
 }
 
 function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: string | null }) {
+  const { operations, error: permissionError } = useErpOperations(token, true);
+  const updateReason = operations?.get("cari.grup.guncelle")?.allowed === true ? undefined
+    : operations ? "Cari grubunu güncelleme yetkiniz yok."
+    : permissionError ? "Düzenleme yetkisi doğrulanamadı." : "Düzenleme yetkisi kontrol ediliyor…";
   const [groups, setGroups] = useState<CustomerGroupItem[]>([]),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
@@ -120,6 +125,7 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     loaded,
     settingsOwner: owner,
     busy,
+    updateReason,
     error: formError,
     setError: setFormError,
     save,
@@ -127,7 +133,7 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     remove,
     onRefresh: () => void load(),
   });
-  // The list bar handles new and delete; editing and saving stay in the dialog.
+  // List actions open the same editor; saving stays in the dialog.
   const commands: PageCommands = { ...definition.commands };
 
   return (

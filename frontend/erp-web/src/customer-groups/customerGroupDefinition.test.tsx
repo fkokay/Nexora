@@ -13,6 +13,7 @@ import { CUSTOMER_GROUPS_CHANGED_EVENT } from './customerGroupsEvents';
 type Group = { id: string; code: string; name: string; isActive: boolean };
 let groups: Group[] = [];
 let conflicts: Record<string, string> = {};
+let allowedUpdate = true;
 
 function respond(url: string, init?: RequestInit): Response {
   const path = url.split('?')[0];
@@ -22,6 +23,7 @@ function respond(url: string, init?: RequestInit): Response {
     new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
   const conflict = conflicts[`${method} ${path}`];
   if (conflict) return json({ error: conflict }, 409);
+  if (path === '/api/custom-pages/erp-operations') return json({ operations: [{ name: 'cari.grup.guncelle', allowed: allowedUpdate }] });
   if (path === '/api/customer-groups/' && method === 'POST') {
     const row = { id: 'g-new', code: String(body.code).toUpperCase(), name: body.name, isActive: true };
     groups = [...groups, row];
@@ -61,6 +63,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   conflicts = {};
+  allowedUpdate = true;
   groups = [
     { id: 'g1', code: 'BAY', name: 'Bayiler', isActive: true },
     { id: 'g2', code: 'KUR', name: 'Kurumsal müşteriler', isActive: true },
@@ -147,6 +150,35 @@ it('uses noninteractive status markers and keeps the labels and ascending/descen
 });
 
 describe('Cari Grupları definition screen', () => {
+  it('places Düzenle next to Yeni and opens exactly one selected row', async () => {
+    renderPage();
+    await screen.findByText('Bayiler');
+    expect(command('new')?.nextElementSibling?.querySelector('[data-command="open"]') ?? command('new')?.nextElementSibling)
+      .toBe(command('open'));
+    expect(enabled('open')).toBe(false);
+    await click(within(rowOf('ESK')).getByRole('checkbox'));
+    expect(enabled('open')).toBe(true);
+    await click(within(rowOf('BAY')).getByRole('checkbox'));
+    expect(enabled('open')).toBe(false);
+    await click(within(rowOf('BAY')).getByRole('checkbox'));
+    await click(command('open')!);
+    expect(field(/^Ad/).value).toBe('Eski grup');
+  });
+
+  it('does not allow toolbar, row status, or double click updates when the catalog denies update', async () => {
+    allowedUpdate = false;
+    renderPage();
+    await screen.findByText('Bayiler');
+    await click(rowOf('BAY'));
+    expect(enabled('open')).toBe(false);
+    await open('BAY');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await click(within(rowOf('BAY')).getByRole('button', { name: 'Satır işlemleri' }));
+    expect(screen.getByRole('menuitem', { name: 'Düzenle' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('menuitem', { name: 'Pasife al' }).hasAttribute('disabled')).toBe(true);
+    expect(calls('PATCH', /customer-groups/)).toHaveLength(0);
+  });
+
   it('changes status through the row menu without deleting or renaming the group, with an icon for each action', async () => {
     renderPage();
     await screen.findByText('Bayiler');
@@ -186,7 +218,7 @@ describe('Cari Grupları definition screen', () => {
     expect(calls('PATCH', /customer-groups/)).toHaveLength(0);
   });
 
-  it('lists the groups with a fixed action column and opens only on double click', async () => {
+  it('lists groups with a fixed action column and only opens the editor after an explicit command', async () => {
     renderPage();
     await settle();
     const headers = within(listRegion()).getAllByRole('columnheader').map((cell) => cell.textContent?.trim());
@@ -202,10 +234,12 @@ describe('Cari Grupları definition screen', () => {
     expect(command('new')).toBeTruthy();
     expect(enabled('delete')).toBe(false);
     expect(commandReason(command('delete'))).toBe('Önce bir kayıt seçin');
-    expect(command('open')).toBeNull();
+    expect(command('open')?.textContent).toContain('Düzenle');
+    expect(enabled('open')).toBe(false);
     expect(within(listRegion()).getByRole('columnheader', { name: 'İşlemler' }).getAttribute('aria-sort')).toBeNull();
     await click(rowOf('KUR'));
     expect(rowOf('KUR').getAttribute('aria-current')).toBe('true');
+    expect(enabled('open')).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(enabled('delete')).toBe(true);
     fireEvent.doubleClick(within(rowOf('KUR')).getByRole('checkbox'));
