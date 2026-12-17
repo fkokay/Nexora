@@ -53,3 +53,11 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
     column-gap: 8px;
   }
 }
+@media (max-width: 760px) {
+  #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filters {
+    max-height: min(315px, 48dvh);
+  }
+  #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .nx-page-heading__actions :is(.heading-actions, .list-workspace-search) {
+    width: 100%;
+  }
+}

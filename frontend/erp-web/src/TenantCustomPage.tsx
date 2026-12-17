@@ -2699,11 +2699,18 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       query.kind === "delete" ? { bindingScope: latest.current.scope } : undefined);
   };
 
+  const tradeExportPending = (current: PageRuntime, table: ComponentDefinition, state: QueryState) => {
+    if (page.source !== "standard" || page.code !== "@foreign-trade" || table.id !== "liste" || runtime.isPreview) return false;
+    const query = current.queryById.dosyalar;
+    if (!query || state.loading || !state.ranWith || state.error) return true;
+    return !Object.entries(resolveQueryParameters(query, current.scope)).every(([key, value]) => value === state.ranWith?.[key]);
+  };
+
   const exportTable = async (tableId: string, format: "xlsx" | "csv" = "xlsx") => {
     const current = latest.current;
     const table = current.tableById[tableId];
     const loaded = table && typeof table.props?.query === "string" ? current.states[current.queryNames[table.props.query]] : undefined;
-    if (!table || !loaded) return;
+    if (!table || !loaded || tradeExportPending(current, table, loaded)) return;
     // Aktarım listede görünen (süzgeç alanının sayfada uyguladığı) satırları kullanır.
     const state = current.visibleRows(table, loaded);
     const exportLabels = table[movementGridLayout] ? pairMap(table.props?.columnLabels) : {};
@@ -2774,7 +2781,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       const table = runtime.tableById[tableId];
       const state = table && typeof table.props?.query === "string" ? runtime.states[runtime.queryNames[table.props.query]] : undefined;
       const noRows = !!table && !!state && exportRequiresRows && runtime.visibleRows(table, state).rows.length === 0;
-      return state ? { loading: state.loading || neverRan(state), error: state.error || (noRows ? "Aktarılacak rapor satırı yok." : undefined), rowCount: state.rowCount } : undefined;
+      return state ? { loading: state.loading || neverRan(state) || (!!table && tradeExportPending(runtime, table, state)), error: state.error || (noRows ? "Aktarılacak rapor satırı yok." : undefined), rowCount: state.rowCount } : undefined;
     },
     buttonLabel,
     inlineButtonIds: !shell || foreignTradeToolbar ? undefined : new Set(flat.filter((component) => component.type === "button"

@@ -21,6 +21,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
   });
 
+  it("keeps the foreign trade cases full width without changing the reports rail", () => {
+    expect(workspacePageUsesWidgets("foreign-trade", {})).toBe(false);
+    expect(workspacePageUsesWidgets("foreign-trade-reports", {})).toBe(true);
+  });
+
   it("gives the depreciation report the full workspace without changing the fixed-asset list", () => {
     expect(workspacePageUsesWidgets("fixed-asset-depreciation-report", {})).toBe(false);
     expect(workspacePageUsesWidgets("fixed-asset-depreciation-report", { id }, { kind: "published-page" })).toBe(false);
