@@ -70,7 +70,7 @@ describe("sales request workspace pages", () => {
 
   it("prints the saved request from its normal workspace detail without writes", async () => {
     show("view");
-    fireEvent.click(await screen.findByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Yazdır$/ }));
     const preview = screen.getByTitle("Belge baskı önizlemesi");
     await waitFor(() => expect(preview.getAttribute("srcdoc") ?? screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("ST-01"));
     await waitFor(() => expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Rota Makine Sanayi"));

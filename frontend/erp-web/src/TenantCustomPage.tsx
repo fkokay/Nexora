@@ -3470,7 +3470,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
   const assignmentStandards = !previewId && !onCanvas && page.source === "standard" && page.code === "@fixed-asset-assignments"
-    && rights.view && erpOperations.operations?.get("duranVarlik.zimmet.liste")?.allowed === true;
+    && rights.view === true && erpOperations.operations?.get("duranVarlik.zimmet.liste")?.allowed === true;
   const assignmentFilterOptions = useAssignmentFilterOptions(token, assignmentStandards);
   const customerCardStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@customer-create";
   const customerOverviewId = customerCardStandard && readOnly ? pageParams.customerId || null : null;

@@ -655,7 +655,7 @@ export function SalesInvoiceModal({
   };
   return (
     <DocumentSurface
-      headerActions={invoice && <CommercePrintButton token={token} kind="sales-invoice" data={invoice} canManage={role === "TenantAdmin"} />}
+      headerActions={invoice && <CommercePrintButton token={token} kind="sales-invoice" data={invoice} />}
       variant="detail"
       className="sales-invoice-record"
       compactHeading

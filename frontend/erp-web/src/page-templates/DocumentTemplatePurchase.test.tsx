@@ -146,7 +146,7 @@ describe("Satınalma belge modeli", () => {
     }) as never);
     render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)}
       orderId={DRAFT} token="fixture" isPreview={false} title="Satınalma faturası" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Yazdır$/ }));
     await waitFor(() => expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Anadolu Rulman"));
     const output = screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc");
     expect(output).toContain("GF-77");

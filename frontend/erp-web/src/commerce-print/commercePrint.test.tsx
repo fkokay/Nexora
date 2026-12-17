@@ -53,7 +53,7 @@ describe("commercial print", () => {
     const template = { ...standardPrintTemplate("sales-invoice"), id: "company-1", name: "Firma özel tasarım", title: "Şirkete özel çıktı" };
     api.mockResolvedValue({ kind: "sales-invoice", defaultTemplateId: template.id, templates: [template] });
     render(<CommercePrintButton token="fixture" kind="sales-invoice" data={sample} canManage={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     const dialog = screen.getByRole("dialog", { hidden: true });
     await waitFor(() => expect((within(dialog).getByLabelText("Tasarım") as HTMLSelectElement).value).toBe("company-1"));
     expect(within(dialog).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Şirkete özel çıktı");
@@ -67,7 +67,7 @@ describe("commercial print", () => {
       return { kind: "sales-delivery", defaultTemplateId: null, templates: [] };
     });
     render(<CommercePrintByIdButton token="fixture" kind="sales-delivery" recordId="expected" />);
-    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     await screen.findByText("Belge baskı bilgileri okunamadı.");
     expect(api.mock.calls[0][0]).toBe("/api/sales/deliveries/expected/document");
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
@@ -86,11 +86,11 @@ describe("commercial print", () => {
       return { kind: "sales-request", defaultTemplateId: null, templates: [] };
     });
     const view = render(<CommercePrintByIdButton kind="sales-request" recordId="old" token="firm-old" />);
-    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     expect((screen.getByText("Belge yükleniyor…") as HTMLButtonElement).disabled).toBe(true);
     view.rerender(<CommercePrintByIdButton kind="sales-request" recordId="new" token="firm-new" />);
     expect(oldSignal?.aborted).toBe(true);
-    const next = screen.getByRole("button", { name: "Yazdır", exact: true }) as HTMLButtonElement;
+    const next = screen.getByRole("button", { name: /^Yazdır$/ }) as HTMLButtonElement;
     expect(next.disabled).toBe(false);
     fireEvent.click(next);
     await waitFor(() => expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("YENİ-KAYIT"));
@@ -105,7 +105,7 @@ describe("commercial print", () => {
       ? { kind: "sales-request", defaultTemplateId: null, templates: [{ ...standardPrintTemplate("sales-request"), id: "company", name: "Firma tasarımı", title: "Yeni başlık" }] }
       : {});
     render(<CommercePrintButton token="fixture" kind="sales-request" data={sample} />);
-    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     const dialog = screen.getByRole("dialog", { hidden: true });
     const selector = within(dialog).getByLabelText("Tasarım") as HTMLSelectElement;
     await waitFor(() => expect(selector.disabled).toBe(false));
@@ -126,7 +126,7 @@ describe("commercial print", () => {
       return { kind: "purchase-request", defaultTemplateId: null, templates: [] };
     });
     render(<CommercePrintButton token="fixture" kind="purchase-request" data={sample} canManage />);
-    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     const dialog = screen.getByRole("dialog", { hidden: true });
     await waitFor(() => expect(within(dialog).getByText("Firma tasarımı oluştur")).toBeTruthy());
     fireEvent.click(within(dialog).getByText("Firma tasarımı oluştur"));
