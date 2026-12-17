@@ -136,12 +136,43 @@ describe("manufacturing workbench pages",()=>{
     expect(setup.value).toBe("19");
     expect((inside.getByRole("button", { name: "Kaydet" }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it("shows completion totals and grouped scrap reasons",async()=>{
-    completionPayload={items:[{id:"o1",orderCode:"UE-11",completedAt:"2026-11-29T10:00:00Z",productCode:"M-1",productName:"Mamul",warehouseName:"Üretim",plannedQuantity:100,actualGoodQuantity:92,scrapQuantity:8,scrapRatePercent:8,scrapReason:"Hatalı kesim",unitCostBase:2.5}],page:1,pageSize:25,totalCount:1,orderCount:1,totalGoodQuantity:92,totalScrapQuantity:8,scrapRatePercent:8,scrapReasons:[{reason:"Hatalı kesim",orderCount:1,scrapQuantity:8}]};
-    render(<CompletionsPage token="token" onNavigate={()=>{}}/>);
-    expect((await screen.findAllByText("Hatalı kesim")).length).toBeGreaterThanOrEqual(2); expect((await screen.findAllByText("%8")).length).toBeGreaterThanOrEqual(1); expect((await screen.findAllByText("92")).length).toBeGreaterThanOrEqual(2); expect((await screen.findAllByText("8")).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("region",{name:"Fire nedenleri"})).toBeTruthy();
-    expect(screen.getByRole("table",{name:"Üretim bildirimi kayıtları"}).closest(".advanced-grid")).not.toBeNull();
+  it("uses one workspace grid at a time, with keyboard tabs and local-only fire reason search", async () => {
+    completionPayload = {
+      items: [{ id: "o1", orderCode: "UE-11", completedAt: "2026-11-29T10:00:00Z", productCode: "M-1", productName: "Mamul", warehouseName: "Üretim", plannedQuantity: 100, actualGoodQuantity: 92, scrapQuantity: 8, scrapRatePercent: 8, scrapReason: "Hatalı kesim", unitCostBase: 2.5 }],
+      page: 1, pageSize: 25, totalCount: 1, orderCount: 1, totalGoodQuantity: 92, totalScrapQuantity: 8, scrapRatePercent: 8,
+      scrapReasons: [{ reason: "Hatalı kesim", orderCount: 1, scrapQuantity: 7 }, { reason: "Ambalaj", orderCount: 1, scrapQuantity: 1 }],
+    };
+    const onNavigate = vi.fn();
+    const { container } = render(<CompletionsPage token="token" onNavigate={onNavigate} />);
+    const reportGrid = await screen.findByRole("table", { name: "Üretim bildirimi kayıtları" });
+    fireEvent.click(await within(reportGrid).findByRole("button", { name: "UE-11" }));
+    expect(onNavigate).toHaveBeenCalledWith("manufacturing-orders");
+    const summary = within(screen.getByLabelText("Üretim bildirimi özeti"));
+    expect(summary.getByText("92")).toBeTruthy();
+    expect(summary.getByText("%8")).toBeTruthy();
+    const firstTab = screen.getByRole("tab", { name: "Bildirimler", selected: true });
+    firstTab.focus();
+    fireEvent.keyDown(firstTab, { key: "ArrowRight" });
+    const reasonsTab = screen.getByRole("tab", { name: "Fire nedenleri", selected: true });
+    expect(document.activeElement).toBe(reasonsTab);
+    expect(screen.getByRole("tabpanel", { name: "Fire nedenleri" })).toBeTruthy();
+    const reasonGrid = await screen.findByRole("table", { name: "Fire nedenleri tablosu" });
+    expect(container.querySelectorAll(".advanced-grid")).toHaveLength(1);
+    expect(within(reasonGrid).getByText("Hatalı kesim")).toBeTruthy();
+    const priorCalls = calls.length;
+    fireEvent.change(screen.getByRole("searchbox", { name: "Fire nedeni ara" }), { target: { value: "amb" } });
+    expect(within(reasonGrid).getByText("Ambalaj")).toBeTruthy();
+    expect(within(reasonGrid).queryByText("Hatalı kesim")).toBeNull();
+    expect(calls).toHaveLength(priorCalls);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Yalnız fireli" }));
+    await waitFor(() => expect(calls.some(call => call.url.includes("onlyScrap=true") && !call.url.includes("amb"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    expect((screen.getByRole("searchbox", { name: "Fire nedeni ara" }) as HTMLInputElement).value).toBe("");
+    await within(reasonGrid).findByText("Hatalı kesim");
+    fireEvent.keyDown(reasonsTab, { key: "Home" });
+    await screen.findByRole("table", { name: "Üretim bildirimi kayıtları" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Bildirimler", selected: true }));
+    expect(calls.every(call => call.method === "GET")).toBe(true);
   });
   it("keeps one server pager and resets it when the completion filter changes",async()=>{
     completionPayload={items:[],page:1,pageSize:25,totalCount:41,orderCount:0,totalGoodQuantity:0,totalScrapQuantity:0,scrapRatePercent:0,scrapReasons:[]};
