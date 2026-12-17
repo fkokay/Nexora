@@ -32,13 +32,19 @@ export function restoreStandardPaymentTermRowActions<T extends PageComponent>(
     && c.props?.actionType === "query" && c.props?.queryId === ["pasifeAl", "etkinlestir", "sil"][index]
     && c.props?.confirmEnabled === true))) return components;
   return components.map(c => {
-    // Row-open is an explicit data-table action. Hide only its redundant toolbar command.
+    // Keep the existing row edit action and expose that same dialog next to Yeni.
     if (c.id === "komutlar" && c.type === "actionBar" && c.props?.openButton === edit.id) {
       const hidden = Array.isArray(c.props.hiddenCommands) ? c.props.hiddenCommands : [];
-      return hidden.includes("open") ? c : { ...c, props: { ...c.props, hiddenCommands: [...hidden, "open"] } };
+      return { ...c, props: { ...c.props, openLabel: "Düzenle", hiddenCommands: hidden.filter((command) => command !== "open") } };
     }
     if (hasExplicitActions) return c;
     if (c === table) return { ...c, props: { ...c.props, rowActions: ids } };
     return c === edit && c.props?.text === "Aç" ? { ...c, props: { ...c.props, text: "Düzenle" } } : c;
   });
+}
+
+/** An explicit check selection takes precedence over the focused row; stale rows cannot be edited. */
+export function paymentTermEditRow<T>(checked: readonly T[], focused: T | null | undefined, visible: readonly T[]): T | undefined {
+  const row = checked.length === 0 ? focused : checked.length === 1 ? checked[0] : undefined;
+  return row != null && visible.includes(row) ? row : undefined;
 }

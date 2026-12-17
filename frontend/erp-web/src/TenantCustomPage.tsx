@@ -120,7 +120,7 @@ import "./tenant-custom-page.css";
 import "./custom-page/form-fields.css";
 import "./system-pages/system-pages.css";
 import { InventoryCategoryTree, InventoryCategoryViews } from "./system-pages/InventoryCategoryTree";
-import { isPaymentTermsList, paymentTermRowActionsMenu, restoreStandardPaymentTermRowActions } from "./system-pages/paymentTermsPresentation";
+import { isPaymentTermsList, paymentTermEditRow, paymentTermRowActionsMenu, restoreStandardPaymentTermRowActions } from "./system-pages/paymentTermsPresentation";
 import "./custom-page/detail-panel.css";
 
 /** Yazmanın kaynağı: `recordDelete` İşlem Çubuğu "Sil" komutudur (sayfanın gösterdiği kaydın silmesi). */
@@ -2887,6 +2887,33 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
+  if (paymentTermToolbar && shell && !runtime.isPreview && page.source === "standard"
+    && page.code === "@customer-payment-terms" && barProps.openButton === "duzenleDugmesi" && !commands.open?.hidden) {
+    const editAction = (current: PageRuntime) => {
+      const table = current.workspaceListId ? current.tableById[current.workspaceListId] : undefined;
+      const button = current.buttonById.duzenleDugmesi;
+      if (!table?.name || !table[paymentTermRowActionsMenu] || button?.props?.dialogId !== "duzenlePenceresi"
+        || current.queryById.guncelle?.operation !== "tanim.vade.guncelle") return { reason: BUTTON_UNAVAILABLE };
+      if (!current.rights.view || !current.rights.update || !current.queryAllowed("guncelle") || current.readOnly
+        || resolvePath(current.scope, "kullanici.rol") !== "TenantAdmin") return { reason: NO_OPERATION_RIGHT };
+      const state = current.states[current.queryNames[textValue(table.props?.query)]];
+      const visible = state && !state.loading && !state.error ? current.visibleRows(table, state).rows : [];
+      const checked = current.workspaceBulkSelection?.rows ?? [];
+      const row = paymentTermEditRow(checked, current.selections[table.name], visible);
+      if (!row || typeof row.id !== "string" || !row.id.trim()) return { reason: "Düzenlemek için tek bir kayıt seçin." };
+      const rowRuntime = { ...current, scope: mergeOverlay(current.scope, { [table.name]: { seciliSatir: row } }) };
+      if (!componentVisible(button, rowRuntime) || componentDisabled(button, rowRuntime) || busy)
+        return { reason: disabledReasonOf(button, bindProps(button.props ?? {}, rowRuntime.scope), rowRuntime) || BUTTON_UNAVAILABLE };
+      return { table, button, row };
+    };
+    const target = editAction(runtime);
+    commands.open = { label: "Düzenle", disabledReason: target.reason, run: target.reason ? undefined : () => {
+      const current = latest.current;
+      const next = editAction(current);
+      if (next.table && next.button && next.row) current.runRowAction(next.table, next.button, next.row,
+        document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    } };
+  }
   const salesRequestToolbar = shell && !runtime.isPreview && !runtime.readOnly && page.source === "standard"
     && page.code === "@sales-customer-requests" && barProps.openButton === "acDugmesi";
   if (foreignTradeToolbar && !runtime.readOnly) {
