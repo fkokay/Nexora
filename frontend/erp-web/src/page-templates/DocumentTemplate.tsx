@@ -767,7 +767,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const informationPanel = <>
       {renderExtra && layout.above.length > 0 && renderExtra(layout.above)}
       <Mark id={layout.ids.fields} />
-      <section className={commerceDocument ? "belge-fields belge-fields--typed" : "belge-fields"} aria-label="Başlık alanları">{layout.fields.map(field)}</section>
+      <section className={commerceDocument ? "belge-fields belge-fields--typed" : "belge-fields"} data-quote-header={documentCode === "satis.teklif" || undefined} aria-label="Başlık alanları">{layout.fields.map(field)}</section>
       {definitions.length > 0 && <section className="belge-fields belge-custom-fields" aria-label="Özel alanlar">
         {definitions.map((d) => {
           const id = `belge-ozel-${d.code}-${fieldIdPrefix}`;
