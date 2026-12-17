@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "../../AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -1071,7 +1072,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                   </label>
                 }
               >
-                <table className="dd-lines nx-record-grid-frame">
+                <DocumentInputGrid className="dd-lines" aria-label="Fatura satırları" columnWidths={[54, 232, 177, 96, 133, 94, 84, 52]}>
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -1105,7 +1106,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                       </td>
                     </tr>
                   </tbody>
-                </table>
+                </DocumentInputGrid>
               </SalesFormLines>
             ) : (
             <>

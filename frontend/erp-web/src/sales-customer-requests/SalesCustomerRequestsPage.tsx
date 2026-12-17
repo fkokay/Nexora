@@ -1,3 +1,4 @@
+import { useCommerceDocumentWidgetsHidden } from "../shell/workspaceWidgets";
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "../request-create/requestCreateNavigation";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -64,6 +65,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   // The row the user chose (click, ↑/↓); never an implicit first row.
   const current = items.find((item) => item.id === selectedId);
   const listActive = !detail;
+  useCommerceDocumentWidgetsHidden(!listActive || !!editingRequest);
   const panel = useSalesListPanel<SalesRequestDetail>({
     active: listActive,
     token,

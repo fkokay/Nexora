@@ -1,3 +1,5 @@
+import { DocumentInputGrid } from "./AdvancedDataGrid";
+import { useCommerceDocumentWidgetsHidden } from "./shell/workspaceWidgets";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { useEffect, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
@@ -602,6 +604,7 @@ export function SalesDeliveriesScreen({
   if (!detail) more.push(csvExportCommand(gridExportRef));
   commands.more = more;
   const listActive = !creating && !detail && !invoiceId;
+  useCommerceDocumentWidgetsHidden(!listActive);
   const panel = useSalesListPanel<Parameters<typeof DeliveryListPanel>[0]["detail"]>({
     active: listActive,
     token,
@@ -827,7 +830,7 @@ export function SalesDeliveriesScreen({
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} extra={detail.warehouseName} />} />
               <div className="dd-lines-wrap tenant-page-embedded-grid">
-                <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={showPrices ? "sales-delivery-document-lines-priced" : "sales-delivery-document-lines"} key={detail.id} hideSearch hideFilters aria-label="İrsaliye satırları">
+                <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 257, 117, 109, ...(showPrices ? [83, 113, 91, 89, 131, 131] : [])]} minimumColumnWidths={[44, 176, 108, 96, ...(showPrices ? [76, 104, 82, 81, 114, 116] : [])]} gridId={showPrices ? "sales-delivery-document-lines-priced" : "sales-delivery-document-lines"} key={detail.id} hideSearch hideFilters aria-label="İrsaliye satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -1018,7 +1021,7 @@ export function SalesDeliveriesScreen({
                     <RecordFormGroup title="Fatura Satırları">
                     <InvoiceAmountsAlert missing={missingInvoiceAmounts(invoiceLines)} />
                     <div className="customer-table-wrap nx-record-grid-frame sales-delivery-lines-wrap sales-rf-lines">
-                      <table className="customer-table" aria-label="Fatura satırları">
+                      <DocumentInputGrid className="customer-table" aria-label="Fatura satırları" columnWidths={[242, 100, 118, 90, 86, 136]}>
                         <thead>
                           <tr>
                             <th>İrsaliye satırı</th>
@@ -1065,7 +1068,7 @@ export function SalesDeliveriesScreen({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </DocumentInputGrid>
                     </div>
                     <p className="muted">
                       Bu işlem yalnızca faturayı ve cari borç kaydını oluşturur;

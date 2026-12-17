@@ -426,6 +426,17 @@ html[data-theme="dark"] .list-row-menu-item:not(:disabled):focus-visible { outli
 .belge-template-page .page-shell-bar { padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
 .belge-template-page .belge-fields { padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); }
 
+/* Date/currency fields should not take the space that names and notes need. */
+.belge-template-page .belge-fields--typed { display: flex; flex-wrap: wrap; align-items: start; }
+.belge-fields--typed > .belge-field { flex: 1 1 180px; min-inline-size: min(150px, 100%); max-inline-size: 100%; }
+.belge-fields--typed > [data-field-size="short"] { flex: 0 1 100px; min-inline-size: min(100px, 100%); }
+.belge-fields--typed > [data-field-size="compact"] { flex: 0 1 156px; }
+.belge-fields--typed > [data-field-size="wide"] { flex: 1 1 240px; min-inline-size: min(216px, 100%); }
+@media (max-width: 590px) {
+  .belge-fields--typed > .belge-field { flex: 1 1 min(135px, 100%); min-inline-size: min(135px, 100%); }
+  .belge-fields--typed > [data-field-size="wide"] { flex-basis: 100%; }
+}
+
 /* Align the document heading fields without altering the calendar buttons or row pickers. */
 #root .belge-template-page .belge-fields { --nx-document-header-control-h: max(36px, var(--nx-tpl-control-h)); }
 #root .belge-template-page .belge-fields :is(.belge-field-control > input:not(.searchable-record-validity), .belge-field-control > select,
@@ -613,7 +624,8 @@ html[data-theme="dark"] .list-row-menu-item:not(:disabled):focus-visible { outli
   min-width: 0;
 }
 
-.belge-detail-panel .belge-read-number {
+.belge-template-page [data-grid="belge-satirlar"] :is(td, th).belge-read-number,
+.belge-template-page [data-grid="belge-satirlar"] td.belge-read-number input {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: end;

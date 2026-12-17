@@ -1,4 +1,5 @@
 import { CommerceDetailGridContext } from "./document-detail/CommerceDetailGridContext";
+import { documentLineWidth } from "./document-detail/documentLineWidths";
 import { CustomerRecordOverview } from "./customers/components/CustomerRecordOverview";
 import { CustomerBankEditor, useCustomerBankAccounts, type CustomerBankAccess } from "./customers/components/CustomerBankAccounts";
 import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "./list-page/ListSearchShortcut";
@@ -23,7 +24,7 @@ import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
-import { useCustomerOverviewWidgetsHidden, WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
+import { commerceDocumentDialogOpen, useCommerceDocumentWidgetsHidden, useCustomerOverviewWidgetsHidden, WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
@@ -245,11 +246,14 @@ const commerceDetailDialogs: Readonly<Record<string, string>> = {
   "@sales-purchase-delivery-notes": "irsaliyeDetayPenceresi",
   "@sales-requests": "talepDetayPenceresi",
   "@sales-purchase-quotes": "teklifPenceresi",
+  "@sales-returns": "belgePenceresi",
+  "@sales-purchase-returns": "belgePenceresi",
 };
 const commerceDetailLines = new Set(["satirTablosu", "kalemTablosu", "belgeSatirlari", "faturaSatirlari"]);
 type PageRuntime = {
   commerceDetailDialog?: string;
   compactCommerceDetail?: boolean;
+  commerceDocumentGrid?: boolean;
   inlineMeasureUnits?: InlineDefinitionGrid;
   standardMeasureUnits?: boolean;
   /** Presentation is limited to the built-in standard, never a firm override. */
@@ -2161,6 +2165,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           icon: <PanelRight size={15} aria-hidden="true" />,
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
+        const compactDocumentLines = runtime.compactCommerceDetail && commerceDetailLines.has(component.id);
+        const documentWidths = compactDocumentLines ? Object.fromEntries(state.columns.map(column => [column.code,
+          /^(?:lineNumber|orderLineNumber)$/.test(column.code) ? 48 : documentLineWidth(column.code, isRightAligned(undefined, column.dataType) ? "number" : "text")])) : undefined;
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
@@ -2170,7 +2177,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
             : null : undefined}
           gridSettingsOwner={workbench || embeddedStockTitle || embeddedGridRefresh ? sessionPreferenceOwner(token) : undefined}
-          initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : cashGridRefresh ? CASH_STATEMENT_WIDTHS : undefined}
+          initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : cashGridRefresh ? CASH_STATEMENT_WIDTHS : documentWidths}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
             // Preserve the original read-only expiry semantics after removing the selection-dependent panel.
@@ -2190,7 +2197,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
           rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
-          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.compactCommerceDetail && commerceDetailLines.has(component.id) ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -2285,6 +2292,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt,
         recordGridFrame: runtime.allowRecordGridFrame,
         compactCommerceDetail,
+        commerceDocumentGrid: !runtime.isPreview && commerceDocumentDialogOpen(pageCode.startsWith("@") ? pageCode.slice(1) : undefined, { [component.id]: true }),
       };
       const renderOwned = (id: string) => {
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
@@ -2331,6 +2339,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const disabled = componentDisabled(component, runtime);
       return <EditableGrid key={component.id} {...grid} title={title} description={runtime.unplaced ? description : ""} style={style} disabled={disabled}
         recordGridFrame={runtime.recordGridFrame}
+        documentGridWidths={runtime.commerceDocumentGrid && grid.mode !== "matrix" ? grid.columns.map(c => documentLineWidth(c.code, c.inputType)) : undefined}
         disabledReason={disabled ? disabledReasonOf(component, props, runtime) || BUTTON_UNAVAILABLE : ""}
         fixedRowLabel={textValue(props.fixedRowLabel).trim()} addLabel={textValue(props.addLabel).trim() || "Satır ekle"} />;
     }
@@ -3073,6 +3082,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const [tablePages, setTablePages] = useState<Record<string, { page: number; key: string }>>({});
   // Pencereler: açık durumu, kayıt sonucu ve meşguliyeti; açan öğe odağın döneceği yerdir.
   const [dialogs, setDialogs] = useState<Record<string, boolean>>({});
+  useCommerceDocumentWidgetsHidden(!previewId && commerceDocumentDialogOpen(systemScreenKey, dialogs));
   const [deliverySupplier, setDeliverySupplier] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
     if (!dialogs.yeniIrsaliyePenceresi) setDeliverySupplier(null);

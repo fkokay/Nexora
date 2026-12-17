@@ -1,4 +1,4 @@
-import AdvancedDataGrid from "./AdvancedDataGrid";
+import AdvancedDataGrid, { DocumentInputGrid } from "./AdvancedDataGrid";
 import React, { useEffect, useId, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
@@ -860,7 +860,7 @@ export function PurchaseInvoiceModal({
                 </RecordFormGroup>
                 <RecordFormGroup title="İade Satırları">
                   <div className="ledger-list">
-                    <table className="customer-table">
+                    <DocumentInputGrid className="customer-table" aria-label="Alış iadesi satırları" columnWidths={[260, 118, 118, 166]}>
                       <thead>
                         <tr>
                           <th>Stok</th>
@@ -945,7 +945,7 @@ export function PurchaseInvoiceModal({
                           );
                         })}
                       </tbody>
-                    </table>
+                    </DocumentInputGrid>
                   </div>
                 </RecordFormGroup>
               </RecordFormPage>

@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "../AdvancedDataGrid";
 import { Fragment, useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { formatCell } from "../custom-page/cellFormat";
@@ -79,8 +80,8 @@ export function SalesInvoiceDetailLines({ state, currency, stale }: { state?: Qu
   if (!rows.length) return <p className="invoice-detail-message">Fatura satırı yok.</p>;
   return <div className="invoice-detail-lines nx-record-grid-frame">
     {state.truncated && <p className="invoice-detail-message" role="status">Bazı fatura satırları gösterilemiyor.</p>}
-    <table aria-label="Fatura satırları">
-      <thead><tr><th scope="col">Kalem</th><th scope="col">Miktar</th><th scope="col">Birim fiyat</th><th scope="col">Toplam</th><th scope="col"><span className="invoice-detail-sr-only">Satır işlemleri</span></th></tr></thead>
+    <DocumentInputGrid aria-label="Fatura satırları" columnWidths={[119, 224, 98, 124, 130, 100]}>
+      <thead><tr><th scope="col">Stok Kodu</th><th scope="col">Stok Adı</th><th scope="col" className="nx-num">Miktar</th><th scope="col" className="nx-num">Birim fiyat</th><th scope="col" className="nx-num">Toplam</th><th scope="col"><span className="invoice-detail-sr-only">Satır işlemleri</span></th></tr></thead>
       <tbody>
         {rows.slice(start, start + size).map((row, i) => {
           const index = start + i;
@@ -88,16 +89,16 @@ export function SalesInvoiceDetailLines({ state, currency, stale }: { state?: Qu
           const detailsId = `${idPrefix}-invoice-detail-line-${index}`;
           return <Fragment key={index}>
             <tr>
-              <th scope="row">{value(row.stockName)}</th>
-              <td data-label="Miktar">{[formatCell(row.quantity, "number"), typeof row.unitCode === "string" ? row.unitCode : ""].filter(Boolean).join(" ")}</td>
-              <td data-label="Birim fiyat">{money(row.unitPrice, currency)}</td>
-              <td data-label="Toplam">{money(row.lineTotal, currency)}</td>
+              <td className="nx-code">{value(row.stockCode)}</td>
+              <td>{value(row.stockName)}</td>
+              <td className="nx-num">{[formatCell(row.quantity, "number"), typeof row.unitCode === "string" ? row.unitCode : ""].filter(Boolean).join(" ")}</td>
+              <td className="nx-num">{money(row.unitPrice, currency)}</td>
+              <td className="nx-num">{money(row.lineTotal, currency)}</td>
               <td><button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${value(row.stockName)} · Detaylar`} onClick={() => toggle(index)}>Detaylar <ChevronRight size={15} aria-hidden="true" /></button></td>
             </tr>
             <tr className="invoice-detail-line-extra" id={detailsId} hidden={!open}>
-              <td colSpan={5}><dl>
+              <td colSpan={6}><dl>
                 <div><dt>Satır no</dt><dd>{formatCell(row.orderLineNumber, "number")}</dd></div>
-                <div><dt>Stok kodu</dt><dd>{value(row.stockCode)}</dd></div>
                 <div><dt>İskonto</dt><dd>{money(row.discountAmount, currency)} <span>({percent(row.discountPercent)})</span></dd></div>
                 <div><dt>KDV</dt><dd>{money(row.taxAmount, currency)} <span>({percent(row.vatPercent)})</span></dd></div>
               </dl></td>
@@ -105,7 +106,7 @@ export function SalesInvoiceDetailLines({ state, currency, stale }: { state?: Qu
           </Fragment>;
         })}
       </tbody>
-    </table>
+    </DocumentInputGrid>
     {rows.length > size && <PagedTableFooter page={currentPage} pageSize={size} total={rows.length} meta={[]} onPage={setPage} />}
   </div>;
 }

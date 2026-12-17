@@ -79,9 +79,16 @@ describe('Satış iadeleri standart tanımı', { timeout: 60000 }, () => {
   it('lists the returns and opens the read-only document with its lines', async () => {
     h.setup(respond);
     await h.select('SI-0001');
+    expect(screen.getByRole('searchbox', { name: 'Listede ara' })).toBeTruthy();
     fireEvent.click(await rowAction('SI-0001', /^Aç/));
     const dialog = await screen.findByRole('dialog', { name: /Satış iadesi · SI-0001/ }, T);
     expect(await within(dialog).findByText('Pamuklu kumaş', { selector: 'td, td *' }, T)).toBeTruthy();
+    const table = within(dialog).getByRole('table', { name: 'Satırlar' });
+    expect(table.classList.contains('advanced-grid-table')).toBe(true);
+    expect(within(table).getByRole('columnheader', { name: 'Stok kodu' })).toBeTruthy();
+    expect(within(table).getByRole('columnheader', { name: 'Stok adı' })).toBeTruthy();
+    expect(within(dialog).queryByRole('searchbox')).toBeNull();
+    expect(dialog.querySelector('.advanced-grid-page-size, .list-workspace-page-size')).toBeNull();
     expect(h.writes()).toEqual([]);
   });
 

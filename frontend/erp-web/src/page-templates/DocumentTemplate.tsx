@@ -1,5 +1,6 @@
 import { api } from "../erpApi";
 import AdvancedDataGrid from "../AdvancedDataGrid";
+import { documentLineWidth } from "../document-detail/documentLineWidths";
 import { CommerceDetailGridContext } from "../document-detail/CommerceDetailGridContext";
 import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
 import { DetailTabs } from "../document-detail/DocumentDetailLayout";
@@ -10,7 +11,7 @@ import { DateInput } from "../custom-page/DateInput";
 import { ExternalLink } from "lucide-react";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ViewActiveContext } from "../commands/CommandProvider";
-import { useReadOnlyWorkspaceDocument } from "../shell/workspaceWidgets";
+import { useCommerceDocumentWidgetsHidden, useReadOnlyWorkspaceDocument } from "../shell/workspaceWidgets";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { confirmDialog, promptDialog } from "../confirmDialog";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
@@ -68,7 +69,7 @@ function rowsOf(document: BelgeDocument | null): GridState {
   const rows: GridDraft[] = (document?.doc.lines ?? []).map((line) => ({
     key: `satir-${line.lineNumber}`,
     cells: {
-      stockItemId: line.stockItemId, quantity: String(line.quantity), unitCode: line.enteredUnitCode ?? line.unitCode,
+      stockItemId: line.stockItemId, stockCode: line.stockCode ?? "", stockName: line.stockName ?? "", quantity: String(line.quantity ?? ""), unitCode: line.enteredUnitCode ?? line.unitCode,
       unitPrice: String(line.enteredUnitPrice ?? line.unitPrice ?? ""), currencyCode: line.enteredCurrencyCode ?? currency,
       discountPercent: String(line.discountPercent ?? ""), vatPercent: String(line.vatPercent ?? ""), isVatIncluded: !!line.isVatIncluded,
       description: line.description ?? "", expenseAccountId: line.expenseAccountId ?? "", vatRate: String(line.vatRate ?? line.vatPercent ?? 0),
@@ -84,7 +85,7 @@ function rowsOf(document: BelgeDocument | null): GridState {
       ...(line.expiryDate ? { expiryDate: line.expiryDate } : {}),
       ...(line.storageLocationId ? { storageLocationId: line.storageLocationId } : {}),
     },
-    labels: { stockItemId: `${line.stockCode} · ${line.stockName}`, description: line.description ?? "" },
+    labels: { stockItemId: [line.stockCode, line.stockName].filter(Boolean).join(" · "), description: line.description ?? "" },
   }));
   return { ...state, rows, nextKey: rows.length + 1 };
 }
@@ -284,7 +285,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const status = doc?.doc.status ?? "Draft";
   const documentCanEdit = binding.kind === "inventory-transfer" ? !doc : isEditable(status);
   const editable = documentCanEdit && !loading && !busy && !invoiceLocked && !supplierPending;
-  useReadOnlyWorkspaceDocument(!sample && !loadError && doc?.doc.id === orderId && !documentCanEdit ? orderId : null);
+  const commerceDocument = documentCode.startsWith("satis.") || documentCode.startsWith("satinalma.");
+  useCommerceDocumentWidgetsHidden(!isPreview && commerceDocument);
+  useReadOnlyWorkspaceDocument(!commerceDocument && !sample && !loadError && doc?.doc.id === orderId && !documentCanEdit ? orderId : null);
   const dispatch = useCallback((action: GridAction) => setGrid((state) => gridReducer(state, action, gridOptions)), [gridOptions]);
 
   const unpricedLines = binding.unpricedLines === true;
@@ -361,7 +364,18 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   };
 
   const columns = model ? visibleColumns(model, layout.columns, status) : [];
-  const gridColumns = columns.map((c) => gridColumn(c.code, layout.columnLabels[c.code] ?? c.label, c.type, c.calculated, c.required));
+  const stockIdentityColumns = [
+    { code: "stockCode", label: "Stok Kodu" },
+    { code: "stockName", label: "Stok Adı" },
+  ] as const;
+  const gridColumns: GridColumn[] = [
+    ...(binding.invoiceDraft ? stockIdentityColumns.map(({ code, label }): GridColumn => ({
+      ...gridColumn(code, label, "text", false, false),
+      rules: { required: false, unique: false, upperCase: false, readOnly: true },
+    })) : []),
+    ...columns.map((c) => gridColumn(c.code, layout.columnLabels[c.code] ?? c.label, c.type, c.calculated, c.required)),
+  ];
+  const lineWidths = gridColumns.map(({ code, inputType }) => documentLineWidth(code, inputType));
   const pickerFor = (column: GridColumn, draft: GridDraft): GridPicker => {
     const operation = model?.lineColumns.find((c) => c.code === column.code)?.optionsOperation ?? "";
     const id = `${draft.key}:${column.code}`;
@@ -541,10 +555,11 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   // Başlık tek yerde: kabuğun H1'i (belge kodu ya da "Yeni sipariş") ve yanındaki durum rozeti; "(belge)" eki gösterilmez.
   const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;
-  const statusBadge = <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
+  const hidePostedPurchaseStatus = binding.invoiceDraft && status === "Posted";
+  const statusBadge = hidePostedPurchaseStatus ? null : <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
   const head = <div className="belge-head">
     {/* Transferde taslak adımı yoktur: kaydedilmemiş belgede zincir yalnız "Kaydedildi" derdi. */}
-    {(binding.kind !== "inventory-transfer" || doc) && <ol className="belge-chain" aria-label="Durum">
+    {(binding.kind !== "inventory-transfer" || doc) && !hidePostedPurchaseStatus && <ol className="belge-chain" aria-label="Durum">
       {chain.map((s, i) => <li key={s.code} className={i < at ? "is-done" : i === at ? "is-current" : ""} aria-current={i === at ? "step" : undefined}>{s.label}</li>)}
     </ol>}
     {doc?.approval && <p className="belge-approval" role="status" data-testid="belge-onay">
@@ -602,18 +617,22 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       : String(header.values[`${code}Label`] ?? linkId);
     const openLink = () => { if (definition.linkPage && linkId) onOpenDocument?.(definition.linkPage, linkId); };
     if (definition.linkPage && linkId && doc && !canEdit) control = <button type="button" className="belge-field-link" onClick={openLink}>{linkLabel}</button>;
-    return <div className="belge-field tenant-page-input" key={code}><label htmlFor={id}>{label}{definition.required && canEdit ? " *" : ""}</label>
+    const fieldSize = /^(currencyCode|vatRate)$/.test(code) ? "short"
+      : definition.type === "date" || /^(code|invoiceNumber|receiptCode)$/.test(code) ? "compact"
+      : code === "notes" || definition.type === "lookup" ? "wide" : "normal";
+    return <div className="belge-field tenant-page-input" data-field-size={fieldSize} key={code}><label htmlFor={id}>{label}{definition.required && canEdit ? " *" : ""}</label>
       <div className="belge-field-control">{control}{definition.linkPage && canEdit && linkId && <button type="button" className="belge-field-open" aria-label={`${label} kaydını aç`} title="Kaydı aç" onClick={openLink}><ExternalLink size={14} /></button>}</div></div>;
   };
 
-  const detailDocumentCode = !isPreview && !sample && orderId && doc?.doc.id === orderId && Object.hasOwn(DETAIL_DOCUMENT_LABELS, documentCode)
-    ? documentCode as DetailDocumentCode : null;
+  const hasRelatedTabs = Object.hasOwn(DETAIL_DOCUMENT_LABELS, documentCode);
+  const commerceSaved = commerceDocument && !isPreview && !sample && !!orderId && doc?.doc.id === orderId;
+  const detailDocumentCode = commerceSaved && hasRelatedTabs ? documentCode as DetailDocumentCode : null;
   const detailLabel = detailDocumentCode ? DETAIL_DOCUMENT_LABELS[detailDocumentCode] : null;
   const showRelated = detailDocumentCode !== null && detailTab === "related";
   const informationPanel = <>
       {renderExtra && layout.above.length > 0 && renderExtra(layout.above)}
       <Mark id={layout.ids.fields} />
-      <section className="belge-fields" aria-label="Başlık alanları">{layout.fields.map(field)}</section>
+      <section className={commerceDocument ? "belge-fields belge-fields--typed" : "belge-fields"} aria-label="Başlık alanları">{layout.fields.map(field)}</section>
       {definitions.length > 0 && <section className="belge-fields belge-custom-fields" aria-label="Özel alanlar">
         {definitions.map((d) => {
           const id = `belge-ozel-${d.code}-${fieldIdPrefix}`;
@@ -630,14 +649,15 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <Mark id={layout.ids.lines} />
       {/* Hesap hatası satırların üstünde gösterilir: ızgaraya verilirse tablo kaybolur ve hatalı değer düzeltilemez. */}
       {calculation.error && <div className="belge-message is-error" role="alert">{calculation.error}</div>}
-      {detailDocumentCode && !documentCanEdit ? (
+      {commerceSaved && !documentCanEdit ? (
         <section className="tenant-page-grid nx-record-grid-frame" data-grid="belge-satirlar">
           <DocumentLinesHeader title="Satırlar" addLabel="Satır ekle" disabled onAdd={() => {}} />
           <p className="tenant-page-disabled-reason">{stateLabel(status)} belgenin satırları değişmez.</p>
           <div className="tenant-page-embedded-grid">
-            <AdvancedDataGrid gridId={detailDocumentCode + "-saved-lines"} aria-label="Belge satırları" hideSearch hideFilters embedded workspaceSettings
+            <AdvancedDataGrid gridId={documentCode + (binding.invoiceDraft ? "-saved-lines-v2" : "-saved-lines")} aria-label="Belge satırları" hideSearch hideFilters embedded workspaceSettings
+              initialColumnWidths={lineWidths} minimumColumnWidths={lineWidths}
               clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false}>
-              <thead><tr>{gridColumns.map((column) => <th key={column.code} className={column.inputType === "calc" || column.inputType === "number" ? "belge-read-number" : undefined}>{column.label}</th>)}</tr></thead>
+              <thead><tr>{gridColumns.map((column) => <th key={column.code} title={column.label} className={column.inputType === "calc" || column.inputType === "number" ? "belge-read-number" : undefined}>{column.label}</th>)}</tr></thead>
               <tbody>{grid.rows.map((row) => <tr key={row.key}>{gridColumns.map((column) => {
                 const raw = row.cells[column.code];
                 const calc = column.inputType === "calc";
@@ -648,6 +668,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
                   : raw;
                 const sort = calc ? lineAmounts[row.key]?.[column.code] : numeric && typeof raw === "string" && raw !== "" ? Number(raw) : undefined;
                 return <td key={column.code} className={numeric ? "belge-read-number" : undefined}
+                  title={typeof display === "string" && !numeric ? display : undefined}
                   data-grid-sort-value={typeof sort === "number" && Number.isFinite(sort) ? sort : undefined}>{String(display || "—")}</td>;
               })}</tr>)}
               {!grid.rows.length && <tr><td colSpan={gridColumns.length} className="tenant-report-state">Henüz satır yok.</td></tr>}</tbody>
@@ -655,7 +676,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
           </div>
         </section>
       ) : (
-      <EditableGrid recordGridFrame={detailDocumentCode !== null} id="belge-satirlar" title="Satırlar" addPlacement="header"
+      <EditableGrid recordGridFrame={commerceSaved} documentGridWidths={commerceDocument ? lineWidths : undefined} documentReadOnlyText={binding.invoiceDraft}
+        id="belge-satirlar" title="Satırlar" addPlacement="header"
         description={explainSalesCurrency
           ? `${orderEstimate ? "Ön hesap" : documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
           : undefined}
@@ -704,7 +726,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       </div>
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
   </>;
-  return <CommerceDetailGridContext.Provider value={!!detailDocumentCode}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={detailDocumentCode ? true : undefined}>
+  return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined}>
     <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={statusBadge} crumbs={[]} actions={actions}>
       {head}
       {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">

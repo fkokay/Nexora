@@ -62,6 +62,11 @@ describe("sales invoice settlement dialogs", () => {
     fireEvent.click(give);
     const returned = screen.getByRole("dialog", { name: "İade oluştur" });
     expect(within(returned).getByLabelText("İade tarihi")).toBeTruthy();
+    const returnTable = within(returned).getByRole("table", { name: "Satış iadesi satırları" });
+    expect(returnTable.classList.contains("advanced-grid-table")).toBe(true);
+    const quantity = within(returnTable).getByRole<HTMLInputElement>("spinbutton", { name: "STK-1 iade miktarı" });
+    fireEvent.change(quantity, { target: { value: "0.5" } });
+    expect(quantity.value).toBe("0.5");
     expect(screen.queryByRole("dialog", { name: "Tahsilat ekle" })).toBeNull();
     fireEvent.keyDown(within(returned).getByLabelText("İade tarihi"), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: /^(Tahsilat ekle|İade oluştur)$/ })).toBeNull();

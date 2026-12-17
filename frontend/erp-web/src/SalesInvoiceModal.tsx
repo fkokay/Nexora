@@ -5,7 +5,7 @@ import { api, localDateString } from "./erpApi";
 import { setPageParams } from "./pageNavigation";
 import { X } from "lucide-react";
 import { FinanceStudioGrid } from "./FinanceStudioGrid";
-import AdvancedDataGrid from "./AdvancedDataGrid";
+import AdvancedDataGrid, { DocumentInputGrid } from "./AdvancedDataGrid";
 import { PageDialog } from "./custom-page/PageDialog";
 import { useSalesInvoiceDetailWidgetsHidden } from "./shell/workspaceWidgets";
 import "./tenant-custom-page.css";
@@ -1291,7 +1291,7 @@ export function SalesInvoiceModal({
                   </label>
                 </div>
                 <div className="ledger-list">
-                  <table className="customer-table">
+                  <DocumentInputGrid className="customer-table" aria-label="Satış iadesi satırları" columnWidths={[270, 115, 115, 128]}>
                     <thead>
                       <tr>
                         <th>Stok</th>
@@ -1389,7 +1389,7 @@ export function SalesInvoiceModal({
                         );
                       })}
                     </tbody>
-                  </table>
+                  </DocumentInputGrid>
                 </div>
                 <div className="modal-foot">
                   <span>

@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "./AdvancedDataGrid";
 import { PageCommandsSlot, confirmStartNew } from "./commands/PageCommandsSlot";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -685,7 +686,7 @@ export function StandaloneFulfillmentPanel({
             totals={lineTotals.unpricedCount === 0 ? [{ key: "grand", label: "Genel toplam", value: formatMoneyWithCurrency(lineTotals.total, documentCurrency), emphasis: "grand" }] : undefined}
             totalsLabel="İrsaliye toplamları"
           >
-            <table className="dd-lines">
+            <DocumentInputGrid className="dd-lines" aria-label="İrsaliye satırları" columnWidths={[54, 237, 96, 86, 76, 112, 83, 83, 122, 122, ...(locations.length > 0 ? [164] : []), ...(lines.some(needsTracking) ? [142] : []), ...(lines.some(needsExpiry) ? [147] : [])]}>
               <thead>
                 <tr>
                   <th className="dd-ix">#</th>
@@ -743,7 +744,7 @@ export function StandaloneFulfillmentPanel({
                   </td>
                 </tr>
               </tbody>
-            </table>
+            </DocumentInputGrid>
             <div className="dp-form-foot">
               <span className="dp-actions">
                 <AllFreeButton prices={lines.map((line) => line.price)} onToggle={toggleLinesFree} />
@@ -975,7 +976,7 @@ export function StandaloneFulfillmentPanel({
             <RecordFormGroup title="Fatura Satırları">
             <InvoiceAmountsAlert missing={missingInvoiceAmounts(invoiceDraft.lines)} />
             <div className="customer-table-wrap sales-delivery-lines-wrap sales-rf-lines">
-              <table className="customer-table">
+              <DocumentInputGrid className="customer-table" aria-label="Fatura satırları" columnWidths={[264, 104, 127, 86, 86, 135]}>
                 <thead>
                   <tr>
                     <th>Stok</th>
@@ -1019,7 +1020,7 @@ export function StandaloneFulfillmentPanel({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DocumentInputGrid>
             </div>
             {missingInvoiceAmounts(invoiceDraft.lines) === 0 && <DetailLinesFooter
               label="Fatura toplamları"

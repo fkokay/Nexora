@@ -1,3 +1,4 @@
+import { useCommerceDocumentWidgetsHidden } from "./shell/workspaceWidgets";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link2Off, X } from "lucide-react";
@@ -509,6 +510,7 @@ export default function PurchaseDeliveryNotesPage({
   const current = shownNotes.find((note) => note.id === currentId);
   const target = selectedNote ?? current ?? (ticked.length === 1 ? shownNotes.find((note) => note.id === ticked[0]) : undefined);
   const listActive = !creating && !selectedNote;
+  useCommerceDocumentWidgetsHidden(!listActive);
   const formDirty = Boolean(documentNumber.trim() || Object.values(quantities).some((value) => Number(value) > 0));
   function startCreate(orderToOpen?: string) {
     closeDeliveryNoteDetail();
