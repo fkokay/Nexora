@@ -570,11 +570,13 @@ public sealed class ErpOperationCatalogTests
     }
 
     [Fact]
-    public void Balance_page_accepts_include_inactive_and_status()
+    public void Balance_page_accepts_category_tracking_and_inactive_filters_and_projects_status()
     {
         Assert.True(ErpOperationCatalog.TryGet("stok.bakiye.sayfa", out var op));
-        Assert.Equal(["warehouseId", "q", "belowMinimumOnly", "includeInactive", "page", "pageSize"], op.Parameters.Select(x => x.Name));
+        Assert.Equal(["warehouseId", "q", "belowMinimumOnly", "includeInactive", "category", "trackingMode", "page", "pageSize"], op.Parameters.Select(x => x.Name));
         Assert.Equal(new ErpOperationParameter("includeInactive", "query", "bool", false), op.Parameters.Single(x => x.Name == "includeInactive"));
+        foreach (var filter in new[] { "category", "trackingMode" })
+            Assert.Equal(new ErpOperationParameter(filter, "query", "text", false), op.Parameters.Single(x => x.Name == filter));
         Assert.Equal(new ErpOperationColumn("status", "Durum", "text"), op.Result.Columns[^1]);
     }
 
@@ -740,6 +742,7 @@ public sealed class ErpOperationCatalogTests
         var additions = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["stok.kart.olustur"] = ["customFields", "variants"],
+            ["stok.bakiye.sayfa"] = ["category", "trackingMode"],
             ["stok.kategori.ekle"] = ["parentCategoryId"],
             ["stok.hareket.ekle"] = ["projectId", "tracking"],
             ["stok.kart.ozelAlanKaydet"] = ["values"],
@@ -764,8 +767,12 @@ public sealed class ErpOperationCatalogTests
             && !ManufacturingSystemPagesTests.IsNewOperation(x.Name)
             && !PurchasingErpOperationCatalogTests.IsSystemPageOperation(x.Name)))
         {
-            var expected = (FazAParameterNames.TryGetValue(op.Name, out var names) ? names.Split(',', StringSplitOptions.RemoveEmptyEntries) : [])
-                .Concat(additions.TryGetValue(op.Name, out var added) ? added : []);
+            var baseline = FazAParameterNames.TryGetValue(op.Name, out var names) ? names.Split(',', StringSplitOptions.RemoveEmptyEntries) : [];
+            var added = additions.TryGetValue(op.Name, out var documented) ? documented : [];
+            // The stock filters extend the business parameters while the paging pair stays at the end.
+            var expected = op.Name == "stok.bakiye.sayfa"
+                ? baseline.SkipLast(2).Concat(added).Concat(baseline.TakeLast(2))
+                : baseline.Concat(added);
             Assert.Equal(expected, op.Parameters.Select(x => x.Name));
         }
     }

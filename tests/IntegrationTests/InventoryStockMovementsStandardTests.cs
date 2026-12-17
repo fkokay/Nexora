@@ -22,10 +22,10 @@ public sealed class InventoryStockMovementsStandardTests
     private static readonly string[] ViewFields = ["entryDate", "direction", "quantity", "warehouse", "storageLocation", "tracking", "description", "unitCostBase"];
 
     [Fact]
-    public void Header_is_preview_version_4_list_template_on_the_standard_menu()
+    public void Header_is_preview_version_5_list_template_on_the_standard_menu()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((4, "preview"), (standard.Version, standard.Stage));
+        Assert.Equal((5, "preview"), (standard.Version, standard.Stage));
         Assert.Equal("Stok Hareketleri", standard.Title);
         Assert.Equal("Stoku seçin; o stokun depo hareket geçmişi hemen listelenir.", standard.Description);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -166,7 +166,11 @@ public sealed class InventoryStockMovementsStandardTests
         // Legacy order; the hidden-by-default unit cost is left out, the reversal flag is an extra column after the direction.
         var visible = fields.Where(x => x.DefaultVisible).Select(x => view.Fields[x.Key]).ToList();
         visible.Insert(2, "isReversal");
-        Assert.Equal(visible, Strings(Props("liste")["columns"]));
+        var added = new[] { "warehouseName", "storageLocationName" };
+        Assert.Equal(visible.Concat(added), Strings(Props("liste")["columns"]));
+        Assert.Equal(added, Strings(Props("liste")["optionalColumnsRollout"]));
+        Assert.All(added, field => Assert.Contains(field, Strings(Props("liste")["optionalColumns"])));
+        Assert.All(added, field => Assert.Contains(op.Result.Columns, x => x.Code == field));
         Assert.False(fields.Single(x => x.Key == "unitCostBase").DefaultVisible);
         var labels = Strings(Props("liste")["columnLabels"]).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
         foreach (var field in fields) Assert.Equal(field.Label, labels[view.Fields[field.Key]]);
@@ -183,7 +187,12 @@ public sealed class InventoryStockMovementsStandardTests
         Assert.Empty(result.Notes);
         var props = JsonNode.Parse(result.DefinitionJson)!["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "liste")["props"]!;
         Assert.DoesNotContain("trackingText", Strings(props["columns"]));
-        Assert.Equal(7, Strings(props["columns"]).Length);
+        var added = new[] { "warehouseName", "storageLocationName" };
+        var importedColumns = Strings(props["columns"]);
+        Assert.Equal(7, importedColumns.Except(added).Count());
+        Assert.Equal(added, importedColumns.TakeLast(added.Length));
+        Assert.Equal(added, Strings(props["optionalColumnsRollout"]));
+        Assert.All(added, field => Assert.Contains(field, Strings(props["optionalColumns"])));
         Assert.True(TenantCustomPageSchema.Validate(result.DefinitionJson, out var error), error);
     }
 

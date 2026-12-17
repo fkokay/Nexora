@@ -467,16 +467,15 @@ public sealed class FinanceSystemPagesTests
     // ---- Standards ----
 
     [Theory]
-    [InlineData("finance-accounts", "Kasalar", "Finans")]
-    [InlineData("finance-banks", "Bankalar", "Finans")]
-    [InlineData("finance-account-create", "Yeni Kasa", "Finans")]
-    [InlineData("finance-trial-balance", "Mizan", "Finans")]
-    [InlineData("finance-journal-ledger", "Yevmiye Defterleri", "Genel Muhasebe")]
-    [InlineData("finance-journal-voucher-document", "Yevmiye fişi (belge)", "Genel Muhasebe")]
-    public void Standard_is_preview_version_1_and_uses_finance_operations(string key, string title, string module)
+    [InlineData("finance-accounts", "Kasalar", "Finans", 4)]
+    [InlineData("finance-banks", "Bankalar", "Finans", 4)]
+    [InlineData("finance-account-create", "Yeni Kasa", "Finans", 4)]
+    [InlineData("finance-trial-balance", "Mizan", "Finans", 3)]
+    [InlineData("finance-journal-ledger", "Yevmiye Defterleri", "Genel Muhasebe", 4)]
+    [InlineData("finance-journal-voucher-document", "Yevmiye fişi (belge)", "Genel Muhasebe", 2)]
+    public void Standard_is_preview_at_its_version_and_uses_finance_operations(string key, string title, string module, int expectedVersion)
     {
         var standard = SystemPageStandards.All[key];
-        var expectedVersion = key is "finance-accounts" or "finance-banks" ? 3 : key == "finance-journal-voucher-document" ? 2 : key == "finance-account-create" ? 4 : key == "finance-trial-balance" ? 3 : key == "finance-journal-ledger" ? 3 : 1;
         Assert.Equal((expectedVersion, "preview", title, module), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
@@ -489,7 +488,7 @@ public sealed class FinanceSystemPagesTests
     {
         const string key = "finance-ledger-chart";
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((2, "preview", "Hesap Planı", "Genel Muhasebe"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((3, "preview", "Hesap Planı", "Genel Muhasebe"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.Equal("list", (string)Definition(key)["template"]!["name"]!);
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!, x => (string)x["operation"]!);

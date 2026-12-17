@@ -60,7 +60,7 @@ public sealed class InventoryTrackingStandardEndpointTests
             var page = await client.GetFromJsonAsync<JsonElement>($"/api/system-pages/{ScreenKey}/published");
             Assert.Equal("@" + ScreenKey, page.GetProperty("code").GetString());
             Assert.Equal("Lot / Seri İzleme", page.GetProperty("name").GetString());
-            Assert.Equal(3, page.GetProperty("standardVersion").GetInt32());
+            Assert.Equal(4, page.GetProperty("standardVersion").GetInt32());
             var definitionJson = page.GetProperty("definitionJson").GetString()!;
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(SystemPageStandards.All[ScreenKey].DefinitionJson), JsonNode.Parse(definitionJson)));
             Assert.DoesNotContain("\"sql\"", definitionJson);
@@ -92,9 +92,11 @@ public sealed class InventoryTrackingStandardEndpointTests
         var draft = await response.Content.ReadFromJsonAsync<JsonElement>();
         var definitionJson = draft.GetProperty("definitionJson").GetString()!;
         var props = JsonNode.Parse(definitionJson)!["components"]!.AsArray().Single(x => (string)x!["id"]! == "liste")!["props"]!;
-        // Hidden fields drop their mapped columns; the unmapped code columns stay.
-        Assert.Equal(new[] { "trackingCode", "trackingMode", "stockItemCode", "warehouseCode", "warehouseName", "quantityOnHand", "expiryDate" },
+        // Hidden fields drop their mapped columns; unmapped codes and the optional unit stay.
+        Assert.Equal(new[] { "trackingCode", "trackingMode", "stockItemCode", "warehouseCode", "warehouseName", "quantityOnHand", "expiryDate", "unitCode" },
             props["columns"]!.AsArray().Select(x => (string)x!));
+        Assert.Contains("unitCode", props["optionalColumns"]!.AsArray().Select(x => (string)x!));
+        Assert.Equal(new[] { "unitCode" }, props["optionalColumnsRollout"]!.AsArray().Select(x => (string)x!));
         Assert.Contains("\"detayKarti\"", definitionJson);
         Assert.True(TenantCustomPageSchema.Validate(definitionJson, out var error), error);
     }

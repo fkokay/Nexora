@@ -11,11 +11,11 @@ public sealed class InventoryTrackingStandardTests
     private const string Key = "inventory-tracking";
 
     [Fact]
-    public void Header_is_preview_version_3()
+    public void Header_is_preview_version_4()
     {
         var standard = SystemPageStandards.All[Key];
         // v2: Liste kalıbına taşındı (5b-2 dalga 1); öğeler v1'de kalır.
-        Assert.Equal(3, standard.Version);
+        Assert.Equal(4, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Lot / Seri İzleme", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -84,7 +84,10 @@ public sealed class InventoryTrackingStandardTests
         var mapped = fields.Select(x => view.Fields[x.Key]).ToArray();
         // Mapped columns keep the legacy order; the code columns sit next to their names and are not mapped.
         Assert.Equal(mapped, columns.Where(x => mapped.Contains(x)));
-        Assert.Equal(new[] { "stockItemCode", "warehouseCode" }, columns.Except(mapped));
+        Assert.Equal(new[] { "stockItemCode", "warehouseCode", "unitCode" }, columns.Except(mapped));
+        Assert.Equal("unitCode", columns.Last());
+        Assert.Contains("unitCode", Strings(Props("liste")["optionalColumns"]));
+        Assert.Equal(["unitCode"], Strings(Props("liste")["optionalColumnsRollout"]));
         Assert.True(ErpOperationCatalog.TryGet("stok.izleme.bakiyeler", out var op));
         Assert.All(columns, x => Assert.Contains(x, op.Result.Columns.Select(c => c.Code)));
     }

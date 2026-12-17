@@ -18,10 +18,10 @@ public sealed class InventoryTransfersStandardTests
     private const string VoidText = "{{liste.seciliSatir.code}} · Kaynak ve hedef depodaki tüm transfer hareketleri birlikte ters kayıtla iptal edilecek. Hedef stok kullanılmışsa işlem reddedilir.";
 
     [Fact]
-    public void Header_is_preview_version_1_on_the_standard_menu()
+    public void Header_is_preview_version_5_on_the_standard_menu()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((4, "preview"), (standard.Version, standard.Stage));
+        Assert.Equal((5, "preview"), (standard.Version, standard.Stage));
         Assert.Equal("Depolar arası transferler", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Contains(Key, StandardMenuEndpoints.PageKeys);
@@ -85,7 +85,9 @@ public sealed class InventoryTransfersStandardTests
         // "actions" (row buttons) has no column: it comes from rowActions.
         Assert.Equal(ViewFields.Append("actions"), fields.Select(x => x.Key));
         var visible = fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]);
-        Assert.Equal(visible, Strings(Props("liste")["columns"]));
+        Assert.Equal(visible.Append("createdAt"), Strings(Props("liste")["columns"]));
+        Assert.Equal(["createdAt"], Strings(Props("liste")["optionalColumns"]));
+        Assert.Equal(["createdAt"], Strings(Props("liste")["optionalColumnsRollout"]));
         var labels = Strings(Props("liste")["columnLabels"]).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
         foreach (var field in fields.Where(x => x.Key != "actions")) Assert.Equal(field.Label, labels[view.Fields[field.Key]]);
     }
