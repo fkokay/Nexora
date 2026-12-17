@@ -173,7 +173,7 @@ html[data-theme="dark"] #root .manufacturing-page.work-centers-v3 {
 #root .manufacturing-page.work-centers-v3 .advanced-grid td { color: var(--wc-ink); }
 #root .manufacturing-page.work-centers-v3 .advanced-grid :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--wc-line); }
 #root .manufacturing-page.work-centers-v3 .advanced-grid :is(th, td).nx-num { text-align: end; font-variant-numeric: tabular-nums; }
-#root .manufacturing-page.work-centers-v3 .work-centers-row-actions { text-align: center; }
+#root .manufacturing-page.work-centers-v3 .advanced-grid-table td.work-centers-row-actions { padding-inline: 0 !important; text-align: center; text-overflow: clip; }
 #root .manufacturing-page.work-centers-v3 .work-centers-row-actions .list-row-menu-trigger { color: var(--wc-ink); border-color: transparent; }
 #root .manufacturing-page.work-centers-v3 .work-centers-layout > .nx-list-footer {
   grid-column: 1 / -1;
