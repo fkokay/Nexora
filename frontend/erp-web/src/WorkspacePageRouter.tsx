@@ -349,7 +349,7 @@ function LegacyPageRouter({
     return (
       <ReportsPage token={token} role={tenant.role} onNavigate={onNavigate} />
     );
-  if (page === "ready-reports") return <ReadyReportsPage token={token} onNavigate={onNavigate} />;
+  if (page === "ready-reports") return <ReadyReportsPage token={token} tenantId={tenant.id} locale={locale} onNavigate={onNavigate} />;
   if (page === "workflows")
     return <WorkflowPage token={token} role={tenant.role} />;
   if (page === "custom-forms")
@@ -376,7 +376,7 @@ function LegacyPageRouter({
   if (page === "customer-ledger")
     return <CustomerLedgerPage token={token} />;
   if (page === "customer-balance-report" || page === "customer-aging-report")
-    return <CustomerReportsPage token={token} report={page === "customer-aging-report" ? "aging" : "balances"} />;
+    return <CustomerReportsPage token={token} tenantId={tenant.id} report={page === "customer-aging-report" ? "aging" : "balances"} />;
   // Cari kart standardı kapalıysa eski cari formu aynı kayıt kimliğiyle açılır.
   if (page === "customer-card")
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="customer-card" noun="Cari kartı" openKey="customer-create" openParam="customerId" createKey="customer-create" />;

@@ -28,6 +28,41 @@ public sealed class CustomerReportEndpointsIntegrationTests
         Assert.Contains("customer-aging-report", StandardMenuEndpoints.PageKeys);
     }
 
+    [Theory]
+    [InlineData("balances")]
+    [InlineData("aging")]
+    public async Task Exact_customer_filter_excludes_same_named_and_other_tenant_accounts(string report)
+    {
+        await using var app = await StartAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var sameName = Guid.NewGuid();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var customer = await db.CustomerAccounts.Include(x => x.Tenant).SingleAsync(x => x.Id == CustomerA);
+            var twin = new CustomerAccount { Id = sameName, TenantId = TenantA, Tenant = customer.Tenant,
+                Code = "A-002", Name = customer.Name, Type = CounterpartyType.Customer, CurrencyCode = "TRY" };
+            db.CustomerAccounts.Add(twin);
+            db.CustomerLedgerEntries.Add(new CustomerLedgerEntry { TenantId = TenantA, Customer = twin,
+                EntryDate = new DateOnly(2026, 10, 1), Direction = CustomerLedgerDirection.Debit, Amount = 999m, CurrencyCode = "TRY" });
+            db.SalesInvoices.Add(Invoice(twin, "F-TWIN", new DateOnly(2026, 12, 1), 555m));
+            await db.SaveChangesAsync();
+        }
+        var endpoint = $"/api/customers/reports/{report}?asOfDate=2026-12-03&hideZero=false";
+        using var all = JsonDocument.Parse(await client.GetStringAsync(endpoint));
+        Assert.Equal(2, all.RootElement.GetProperty("total").GetInt32());
+        using var filtered = JsonDocument.Parse(await client.GetStringAsync(endpoint + $"&customerId={CustomerA:D}"));
+        Assert.Equal(1, filtered.RootElement.GetProperty("total").GetInt32());
+        Assert.Equal(CustomerA, Assert.Single(filtered.RootElement.GetProperty("rows").EnumerateArray()).GetProperty("customerId").GetGuid());
+        if (report == "balances")
+            Assert.Equal(100m, filtered.RootElement.GetProperty("totals").GetProperty("net").GetProperty("TRY").GetDecimal());
+        else
+            Assert.All(filtered.RootElement.GetProperty("invoices").EnumerateArray(), x => Assert.Equal(CustomerA, x.GetProperty("customerId").GetGuid()));
+        using var foreign = JsonDocument.Parse(await client.GetStringAsync(endpoint + $"&customerId={CustomerB:D}"));
+        Assert.Equal(0, foreign.RootElement.GetProperty("total").GetInt32());
+    }
+
     [Fact]
     public async Task Balance_and_aging_reports_are_tenant_scoped_and_use_invoice_maturity_buckets()
     {

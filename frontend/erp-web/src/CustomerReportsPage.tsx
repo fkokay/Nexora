@@ -11,6 +11,7 @@ import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { WorkspaceFilterSelect } from "./custom-page/WorkspaceFilterSelect";
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { PageDialog } from "./custom-page/PageDialog";
+import { recordIdOf, setPageParams, usePageParams } from "./pageNavigation";
 import "./custom-page/data-table-grid.css";
 import "./customer-reports/customer-reports-list-v2.css";
 
@@ -58,17 +59,23 @@ const typeChoices = [{ value: "all", label: "Tümü" }, { value: "customer", lab
 const hideZeroChoices = [{ value: "true", label: "Evet" }, { value: "false", label: "Hayır" }];
 const blank: Result<BalanceRow | AgingRow> = { rows: [], total: 0, page: 1, pageSize: 50, totals: {} };
 
-export function CustomerReportsPage({ token, report }: { token: string; report: "balances" | "aging" }) {
+export function CustomerReportsPage({ token, tenantId, report }: { token: string; tenantId?: string; report: "balances" | "aging" }) {
+  const aging = report === "aging";
+  const reportPage = aging ? "customer-aging-report" : "customer-balance-report";
+  const route = usePageParams(reportPage);
+  const customerId = route.customerTenant && route.customerTenant !== tenantId ? null : recordIdOf(route.customerId);
+  const customerScope = customerId ?? "";
   const [asOf, setAsOf] = useState(today), [currencyFilter, setCurrencyFilter] = useState({ session: token, value: "" }), [type, setType] = useState("all"),
-    [direction, setDirection] = useState("receivables"), [hideZero, setHideZero] = useState(true), [search, setSearch] = useState(""),
-    [queryState, setQueryState] = useState({ page: 1, pageSize: 50 }), [reload, setReload] = useState(0),
+    [directionFilter, setDirectionFilter] = useState<{ customerScope: string; value: string } | null>(null), [hideZero, setHideZero] = useState(true), [search, setSearch] = useState(""),
+    [queryState, setQueryState] = useState({ page: 1, pageSize: 50, customerScope }), [reload, setReload] = useState(0),
     [response, setResponse] = useState<{ key: string; session: string; data: Result<BalanceRow | AgingRow> | null; error?: string } | null>(null),
     [exporting, setExporting] = useState(false), [exportError, setExportError] = useState(""), [filtersOpen, setFiltersOpen] = useState(true),
     [selected, setSelected] = useState<(AgingRow & { opener: HTMLElement; requestKey: string; session: string }) | null>(null),
     [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
   const [currencies, setCurrencies] = useState<{ session: string; options: CurrencyOption[]; failed?: boolean } | null>(null);
   const filtersId = useId();
-  const aging = report === "aging";
+  const direction = directionFilter?.customerScope === customerScope ? directionFilter.value : customerId && route.direction === "payables" ? "payables" : "receivables";
+  const setDirection = (value: string) => setDirectionFilter({ customerScope, value });
   const settingsOwner = sessionPreferenceOwner(token);
   const [balanceLayoutOwner, setBalanceLayoutOwner] = useState<string | null>(null);
   useEffect(() => {
@@ -79,13 +86,15 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const currency = currencyFilter.session === token ? currencyFilter.value : "";
   const setCurrency = (value: string) => setCurrencyFilter({ session: token, value });
   const currencyOptions = currencies?.session === token ? currencies : null;
-  const resetPage = () => setQueryState((current) => ({ ...current, page: 1 }));
+  const resetPage = () => setQueryState((current) => ({ ...current, page: 1, customerScope }));
+  const page = queryState.customerScope === customerScope ? queryState.page : 1;
   const filterParams = new URLSearchParams({ asOfDate: asOf });
+  if (customerId) filterParams.set("customerId", customerId);
   if (currency.trim()) filterParams.set("currencyCode", currency.trim());
   if (aging) { filterParams.set("direction", direction); if (search.trim()) filterParams.set("q", search.trim()); }
   else { filterParams.set("type", type); filterParams.set("hideZero", String(hideZero)); }
   const listParams = new URLSearchParams(filterParams);
-  listParams.set("page", String(queryState.page)); listParams.set("pageSize", String(queryState.pageSize));
+  listParams.set("page", String(page)); listParams.set("pageSize", String(queryState.pageSize));
   const endpoint = "/api/customers/reports/" + report + "?" + listParams;
   const requestKey = endpoint + "#" + reload;
   const current = asOf && response?.key === requestKey && response.session === token ? response : null;
@@ -141,7 +150,8 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const activeDetail = selected?.requestKey === requestKey && selected.session === token && !loading && !error ? selected : null;
   const visibleInvoices = activeDetail ? (data.invoices ?? []).filter((invoice) =>
     invoice.customerId === activeDetail.customerId && invoice.currencyCode === activeDetail.currencyCode) : [];
-  const reset = () => { setAsOf(today); setType("all"); setCurrency(""); setDirection("receivables"); setHideZero(true); setSearch(""); resetPage(); };
+  const clearScopedCustomer = () => { setPageParams(reportPage, {}); setDirectionFilter(null); resetPage(); };
+  const reset = () => { setAsOf(today); setType("all"); setCurrency(""); setDirectionFilter(null); setHideZero(true); setSearch(""); clearScopedCustomer(); };
   const sortColumns = aging ? [...agingColumns, ""] : balanceColumns;
   const totals = Object.entries(data.totals);
   const agingSummary = aging && <ReportGridSummary label="Döviz bazında toplamlar" groups={totals.map(([currencyCode, values]) => ({
@@ -161,9 +171,11 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
     <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !asOf || exporting ? "Excel hazır değil" : undefined } }} />
     <NativeListWorkspace title={titles.title} description={titles.desc}
       search={aging ? <NativeListSearch label="Cari ara" placeholder="Kod veya unvan" value={search} onChange={select(setSearch)} /> : undefined}
-      notices={<>{(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}</>}
-      filters={{ count: countActiveFilters(asOf !== today, Boolean(currency), aging ? direction !== "receivables" : type !== "all", !aging && !hideZero), id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
-        reset: { label: "Sıfırla", enabled: asOf !== today || Boolean(currency || search) || type !== "all" || direction !== "receivables" || !hideZero, run: reset },
+      notices={<>{(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}
+        {customerId && <div className="customer-report-scope"><span>Cari: {route.customerLabel || customerId}</span>
+          <button type="button" className="secondary" onClick={clearScopedCustomer}>Cari filtresini kaldır</button></div>}</>}
+      filters={{ count: countActiveFilters(asOf !== today, Boolean(currency), !!customerId, aging ? direction !== "receivables" : type !== "all", !aging && !hideZero), id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
+        reset: { label: "Sıfırla", enabled: asOf !== today || Boolean(currency || search || customerId) || type !== "all" || direction !== "receivables" || !hideZero, run: reset },
         content: <div className="customer-report-docked-filters">
           <label>Tarih itibarıyla<DateInput aria-label="Tarih itibarıyla" required value={asOf} onChange={(iso) => select(setAsOf)(iso)} /></label>
           <WorkspaceFilterSelect id={filtersId + "-scope"} label={aging ? "Yön" : "Cari türü"} value={aging ? direction : type}
@@ -179,13 +191,13 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
             </>}
         </div> }} footer={<>
         <PagedTableFooter workspace page={data.page} pageSize={queryState.pageSize} total={data.total} meta={[]} loading={loading}
-          unavailable={!asOf || !!error || loading} onPage={(page) => setQueryState((previous) => ({ ...previous, page }))}
-          onPageSize={(pageSize) => setQueryState({ page: 1, pageSize })}
+          unavailable={!asOf || !!error || loading} onPage={(page) => setQueryState((previous) => ({ ...previous, page, customerScope }))}
+          onPageSize={(pageSize) => setQueryState({ page: 1, pageSize, customerScope })}
           refresh={{ id: "refresh", label: "Yenile", kind: "normal", run: refresh, disabled: !asOf }} settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />
       </>}>
       <div className="customer-report-workspace-grid tenant-page-data-grid" aria-busy={loading} inert={loading || undefined}>
         {(aging || settingsOwner === balanceLayoutOwner) && <AdvancedDataGrid key={aging ? "aging" : balanceGridId} gridId={aging ? "customer-report-aging" : balanceGridId} settingsOwner={settingsOwner} workspaceSettings settingsContainer={settingsHost}
-          serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, ...(aging ? {} : { sortableColumns: [] }), onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize }) }}
+          serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, ...(aging ? {} : { sortableColumns: [] }), onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize, customerScope }) }}
           rowsSummary={aging ? agingSummary : balanceSummary}
           initialColumnWidths={aging ? [300, 140, 100, 100, 100, 100, 130, 50] : balanceColumnWidths} hideSearch hideFilters hideExport hideExportCommand hideFooter enableRowSelection={false}>
           <table className="customer-table tenant-page-grid-table">

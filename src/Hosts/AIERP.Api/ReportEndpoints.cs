@@ -399,14 +399,14 @@ public static class ReportEndpoints
             if (!TryTenantContext(user, out var tenantId, out var userId, out var role)) return Results.Forbid();
             var candidates = new[]
             {
-                new { id = "customer-balances", group = "Cari", path = "/api/customers/balances", page = "customer-balance-report", label = "Cari bakiye listesi", englishLabel = "Customer balance list" },
-                new { id = "customer-aging", group = "Cari", path = "/api/customers/aging", page = "customer-aging-report", label = "Vade yaşlandırma", englishLabel = "Receivables and payables aging" },
+                new { id = "customer-balances", group = "Cari", path = "/api/customers/reports/balances", page = "customer-balance-report", label = "Cari bakiye listesi", englishLabel = "Customer balance list" },
+                new { id = "customer-aging", group = "Cari", path = "/api/customers/reports/aging", page = "customer-aging-report", label = "Vade yaşlandırma", englishLabel = "Receivables and payables aging" },
                 new { id = "stock-balance", group = "Stok ve Depo", path = "/api/stock/reports/balances", page = "inventory-stock-balance-report", label = "Depo bazlı stok bakiyesi", englishLabel = "Warehouse stock balances" },
                 new { id = "stock-movement", group = "Stok ve Depo", path = "/api/stock/reports/movements", page = "inventory-stock-movement-report", label = "Stok hareket özeti", englishLabel = "Stock movement summary" },
                 new { id = "warehouse-location", group = "Stok ve Depo", path = "/api/warehouses/reports/locations", page = "warehouse-location-report", label = "Raf ve konum bazında stok", englishLabel = "Stock by shelf and location" },
                 new { id = "warehouse-transfer", group = "Stok ve Depo", path = "/api/warehouses/reports/transfers", page = "warehouse-transfer-report", label = "Depolar arası transfer raporu", englishLabel = "Inter-warehouse transfer report" },
                 new { id = "manufacturing-orders", group = "Üretim", path = "/api/manufacturing/orders", page = "manufacturing-orders", label = "Üretim emirleri", englishLabel = "Manufacturing orders" },
-                new { id = "foreign-trade-cases", group = "Dış Ticaret", path = "/api/foreign-trade/cases", page = "foreign-trade-reports", label = "Dış ticaret dosya durumları", englishLabel = "Foreign trade case status" },
+                new { id = "foreign-trade-cases", group = "Dış Ticaret", path = "/api/foreign-trade/reports/cases", page = "foreign-trade-reports", label = "Dış ticaret dosya durumları", englishLabel = "Foreign trade case status" },
                 new { id = "finance-maturities", group = "Finans", path = "/api/finance/maturities", page = "finance-maturities", label = "Vade takibi", englishLabel = "Maturity tracking" },
             };
             var visible = new List<object>();

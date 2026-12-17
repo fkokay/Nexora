@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronRight,
+  FileChartColumn,
   Search,
   Users,
   X,
@@ -152,6 +153,8 @@ export function WorkspaceSearchDialog({
       <span className="global-search-result-icon">
         {result.kind === "customer" ? (
           <Users size={16} />
+        ) : result.kind === "report" ? (
+          <FileChartColumn size={16} aria-hidden="true" />
         ) : (
           <ArrowRight size={16} />
         )}
@@ -215,8 +218,8 @@ export function WorkspaceSearchDialog({
             }}
             placeholder={
               english
-                ? "Search modules, actions or customers…"
-                : "Modül, işlem veya cari ara…"
+                ? "Search modules, actions, reports or customers…"
+                : "Modül, işlem, rapor veya cari ara…"
             }
             aria-label={
               english
