@@ -99,7 +99,7 @@ export default function SalesRequestRecordPage({ mode, token, tenantId, locale, 
     return <RequestCreatePage key={tenantId + ":" + detail.id} kind="sales" token={token} tenantId={tenantId} locale={locale}
       onDirty={(dirty) => { setSalesRequestEditDirty(dirty); onDirty(dirty); }} editing={detail} onEditClose={finishEdit} />;
   }
-  return <SalesRequestDetailSurface key={detail.id} detail={detail} error={error} notice={notice}
+  return <SalesRequestDetailSurface key={detail.id} detail={detail} token={token} error={error} notice={notice}
     onDismissError={() => setError("")} onDismissNotice={() => setNotice("")} onClose={back} onOpenQuote={openSalesQuote}
     actions={<>
       {canUpdate && <button type="button" className="secondary" disabled={!editable || busy}

@@ -1,3 +1,4 @@
+import { CommercePrintButton } from "../../commerce-print/CommercePrintButton";
 import { useState, type ReactNode } from "react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { X } from "lucide-react";
@@ -18,6 +19,7 @@ import { formatRequestAmount, formatRequestDate, formatRequestQuantity, type Sal
 
 type Props = {
   detail: SalesRequestDetail;
+  token?: string;
   error: string;
   notice: string;
   onDismissError: () => void;
@@ -33,7 +35,7 @@ type Props = {
  * ihtiyaç tarihi), bilgiler ve açıklama, satır bazında teklif kapsamı, bağlı teklifler ve bağlam panelinde belge zinciri.
  * Düzenle / Sil İşlem Çubuğu'nda; Teklif hazırla ve Talebi iptal et İşlemler menüsündedir.
  */
-export function SalesRequestDetailSurface({ detail, error, notice, onDismissError, onDismissNotice, onClose, onOpenQuote, actions }: Props) {
+export function SalesRequestDetailSurface({ detail, token, error, notice, onDismissError, onDismissNotice, onClose, onOpenQuote, actions }: Props) {
   const [tab, setTab] = useState<"information" | "related">("information");
   const cancelled = detail.status === "Cancelled";
   const quoteIdByCode = new Map(detail.quotes.map((quote) => [quote.code, quote.id]));
@@ -54,6 +56,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       code={detail.code}
       subtitle={detail.customerName || "Müşteri belirtilmedi"}
       status={salesRequestStatus(detail.status)}
+      headerActions={token && <CommercePrintButton token={token} kind="sales-request" data={detail} />}
       meta={<span>{formatRequestDate(detail.requestDate)}</span>}
       statusFlow={<SalesRequestFlow status={detail.status} />}
       onClose={onClose}

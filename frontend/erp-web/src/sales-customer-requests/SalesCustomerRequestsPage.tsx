@@ -380,6 +380,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
         <SalesRequestDetailSurface
           key={detail.id}
           detail={detail}
+          token={token}
           error={detailError}
           notice={detailNotice}
           onDismissError={() => setDetailError("")}

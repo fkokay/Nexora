@@ -22,6 +22,13 @@ import { emptyGridState, gridReducer, type GridAction, type GridColumn, type Gri
 import { DocumentRecordPicker } from "./DocumentRecordPicker";
 import { DocumentStockUnitPicker } from "./DocumentStockUnitPicker";
 import { PageShell, type ShellAction } from "./PageShell";
+import { CommercePrintButton } from "../commerce-print/CommercePrintButton";
+import type { PrintKind } from "../commerce-print/commercePrint";
+
+const printKindByModel: Partial<Record<string, PrintKind>> = {
+  "satis.siparis": "sales-order", "satis.irsaliye": "sales-delivery", "satis.fatura": "sales-invoice",
+  "satinalma.siparis": "purchase-order", "satinalma.fatura": "purchase-invoice",
+};
 import { approveSalesOrder, decideSalesOrder, warningsText } from "../sales/orderApproval";
 import {
   bindingOf, DOCUMENT_BINDINGS, fillLine, loadCustomFieldDefinitions, loadDocument, loadDocumentModel, loadSampleDocument, lookupLabel, purchaseInvoiceAmounts, runCreation, runTransition,
@@ -645,6 +652,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const at = chain.findIndex((s) => s.code === status);
 
   // Başlık tek yerde: kabuğun H1'i (belge kodu ya da "Yeni sipariş") ve yanındaki durum rozeti; "(belge)" eki gösterilmez.
+  const printKind = printKindByModel[documentCode];
+  const savedPrint = printKind && token && doc && orderId && doc.doc.id === orderId && !loading && !isPreview ?
+    <CommercePrintButton token={token} kind={printKind} data={{ ...doc.doc, totals: doc.amounts }} /> : null;
   const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;
   const hidePostedPurchaseStatus = binding.invoiceDraft && status === "Posted";
   const statusBadge = hidePostedPurchaseStatus ? null : <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
@@ -857,7 +867,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
   </>;
   return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined}>
-    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={statusBadge} crumbs={[]} actions={actions}>
+    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}</>} crumbs={[]} actions={actions}>
       {head}
       {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
       {INVOICE_RECOVERY_HELP}

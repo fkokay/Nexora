@@ -1,3 +1,4 @@
+import { CommercePrintButton } from "../../commerce-print/CommercePrintButton";
 import { useState } from "react";
 import { openWorkspacePage } from "../../pageNavigation";
 import "../../purchasing/purchase-document-tabs.css";
@@ -27,11 +28,13 @@ import { FreeTag, PricingStateTag, PricingTotalsCards, priceHeadCells, priceRead
  * etiket mal kabul bağlantısından türetilir. Satırlar kiracının `purchase-delivery-note-lines` düzeniyle çizilir.
  */
 export function DeliveryNoteDocument({
+  token,
   note,
   loading,
   fields,
   onClose,
 }: {
+  token?: string;
   note: Note;
   loading: boolean;
   fields: ScreenField[];
@@ -51,6 +54,7 @@ export function DeliveryNoteDocument({
       code={note.documentNumber}
       subtitle={note.supplierName}
       status={deliveryNoteLinkStatus(note)}
+      headerActions={!loading && token && <CommercePrintButton token={token} kind="purchase-delivery" data={note} />}
       meta={<span>{formatDate(note.documentDate)}</span>}
       onClose={onClose}
       aside={

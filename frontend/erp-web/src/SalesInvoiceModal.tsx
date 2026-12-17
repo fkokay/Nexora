@@ -1,3 +1,4 @@
+import { CommercePrintButton } from "./commerce-print/CommercePrintButton";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import React, { useEffect, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
@@ -654,6 +655,7 @@ export function SalesInvoiceModal({
   };
   return (
     <DocumentSurface
+      headerActions={invoice && <CommercePrintButton token={token} kind="sales-invoice" data={invoice} canManage={role === "TenantAdmin"} />}
       variant="detail"
       className="sales-invoice-record"
       compactHeading

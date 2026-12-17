@@ -1,3 +1,4 @@
+import { CommercePrintButton } from "./commerce-print/CommercePrintButton";
 import { DocumentInputGrid } from "./AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
@@ -7899,6 +7900,7 @@ function PurchasingPanel({
             code={detail.code}
             subtitle={detail.supplierName}
             status={purchaseOrderStatus(detail.status)}
+            headerActions={<CommercePrintButton token={token} kind="purchase-order" data={detail} />}
             meta={<span>{formatDate(detail.orderDate)}</span>}
             statusFlow={<PurchaseOrderFlow status={detail.status} />}
             onClose={() => setDetail(null)}
@@ -8437,6 +8439,7 @@ function PurchasingPanel({
             code={requestDetail.code}
             subtitle={requestDetail.requestedByName}
             status={purchaseRequestStatus(requestDetail.status)}
+            headerActions={<CommercePrintButton token={token} kind="purchase-request" data={requestDetail} />}
             meta={<span>{formatDate(requestDetail.requestDate)}</span>}
             statusFlow={<PurchaseRequestFlow status={requestDetail.status} />}
             onClose={() => setRequestDetail(null)}
@@ -10004,6 +10007,7 @@ function SalesOrderModal({
       code={order.code}
       subtitle={<button type="button" className="dd-related-link" onClick={() => { setPageParams("customer-create", { customerId: order.customerId }); onNavigate("customer-create" as AppTypes.SalesPageKey); }}>{order.customerName}</button>}
       status={salesOrderStatus(order.status)}
+      headerActions={<CommercePrintButton token={token} kind="sales-order" data={order} />}
       meta={<span>{formatDate(order.orderDate)}{orderApproval ? ` · Onay bekliyor · karar: ${orderApproval.approvers.join(" veya ") || "—"}` : ""}</span>}
       statusFlow={<SalesOrderFlow status={order.status} />}
       onClose={onClose}

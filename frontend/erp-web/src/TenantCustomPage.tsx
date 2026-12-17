@@ -36,6 +36,8 @@ import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
 import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, FolderOpen, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
+import { CommercePrintByIdButton } from "./commerce-print/CommercePrintButton";
+import type { PrintKind } from "./commerce-print/commercePrint";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
 import { MetricCard } from "./custom-page/MetricCard";
@@ -266,6 +268,10 @@ const commerceDetailDialogs: Readonly<Record<string, string>> = {
   "@sales-purchase-quotes": "teklifPenceresi",
   "@sales-returns": "belgePenceresi",
   "@sales-purchase-returns": "belgePenceresi",
+};
+const commercePrintKinds: Readonly<Record<string, PrintKind>> = {
+  "@sales-customer-requests": "sales-request", "@sales-orders": "sales-order", "@sales-deliveries": "sales-delivery", "@sales-invoices": "sales-invoice",
+  "@sales-requests": "purchase-request", "@sales-purchasing": "purchase-order", "@sales-purchase-delivery-notes": "purchase-delivery", "@sales-purchase-invoices": "purchase-invoice",
 };
 const commerceDetailLines = new Set(["satirTablosu", "kalemTablosu", "belgeSatirlari", "faturaSatirlari"]);
 type PageRuntime = {
@@ -2322,6 +2328,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         && runtime.topLevelById.hesapBasligi?.type === "recordHeader"
         && runtime.topLevelById.hareketler?.type === "dataTable";
       const compactCommerceDetail = !canSave && runtime.commerceDetailDialog === component.id;
+      const printKind = !runtime.isPreview && !canSave && runtime.dialogs[component.id] && commerceDetailDialogs[pageCode] === component.id ? commercePrintKinds[pageCode] : undefined;
+      const printId = printKind ? textValue(printKind === "sales-delivery"
+        ? runtime.selections.liste?.salesDeliveryId ?? runtime.selections.liste?.id : runtime.selections.liste?.id).trim() : "";
+      const printAction = printKind && printId && token
+        ? <CommercePrintByIdButton key={printKind + ":" + printId} token={token} kind={printKind} recordId={printId} /> : null;
       const inner: PageRuntime = {
         compactCashStatement,
         ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt,
@@ -2359,7 +2370,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           <span className="cari-address-dialog-icon"><MapPin size={19} aria-hidden="true" /></span>
           <span><strong>Yeni adres</strong>{addressCardCode && <small>Cari Kod <b>{addressCardCode}</b></small>}</span>
         </span> : compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
-        headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : undefined}
+        headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : printAction}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
         ids={compactReceipt ? ["belgeBasligi", "belgeSatirlari"] : parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
