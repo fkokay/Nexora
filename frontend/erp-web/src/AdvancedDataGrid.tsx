@@ -113,6 +113,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   /** Page-owned leading action; renders in the grid toolbar before grid tools. */
   toolbarLeading?: ReactNode;
   settingsContainer?: HTMLElement | null;
+  /** Optional existing view tools to dock in the workspace settings menu instead of a second toolbar. */
+  workspaceAppearanceActions?: ReactNode;
   clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[] };
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
@@ -633,6 +635,7 @@ export default function AdvancedDataGrid({
   retainWorkspaceToolbar = false,
   embedded = false,
   settingsContainer,
+  workspaceAppearanceActions,
   clientWorkspaceFooter,
   fixedPageSize: providedPageSize,
   inlineDraftRow,
@@ -2441,6 +2444,7 @@ export default function AdvancedDataGrid({
           <div className="list-workspace-appearance-main" hidden={footerColumns}>
             {appearanceOptions}
             {densitySetting}
+            {workspaceAppearanceActions}
             <fieldset className="list-workspace-visible-columns">
               <legend>Görünen sütunlar</legend>
               <div>{configurableColumns.map(visibilityToggle)}</div>

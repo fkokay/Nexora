@@ -27,12 +27,24 @@ describe("manufacturing quality inspections",()=>{
    });
    renderPage();
    expect(await screen.findByRole("button",{name:"KK-1"})).toBeTruthy();
+   const table = screen.getByRole("table", { name: "Kalite kontrol kayıtları" });
+   const workspace = table.closest(".native-list-page");
+   expect(workspace?.querySelectorAll(".advanced-grid")).toHaveLength(1);
+   expect(workspace?.querySelectorAll(".list-workspace-pager")).toHaveLength(1);
    expect(screen.getAllByRole("button",{name:"Sonraki"})).toHaveLength(1);
    fireEvent.click(screen.getByRole("button",{name:"Sonraki"}));
    expect(await screen.findByRole("button",{name:"KK-2"})).toBeTruthy();
    fireEvent.change(screen.getByRole("searchbox",{name:"Arama"}),{target:{value:"KK"}});
    await waitFor(()=>expect(calls.some(x=>x.url.includes("page=1")&&x.url.includes("q=KK"))).toBe(true));
    expect(await screen.findByRole("button",{name:"KK-1"})).toBeTruthy();
+   const filters = screen.getByRole("complementary", { name: "Filtreler" });
+   fireEvent.change(within(filters).getByRole("combobox", { name: "Aşama" }), { target: { value: "3" } });
+   fireEvent.change(within(filters).getByRole("combobox", { name: "Durum" }), { target: { value: "2" } });
+   await waitFor(() => expect(calls.at(-1)?.url).toContain("q=KK&stage=3&status=2"));
+   fireEvent.click(within(filters).getByRole("button", { name: "Sıfırla" }));
+   await waitFor(() => expect(calls.at(-1)?.url).toBe("/api/manufacturing/quality-inspections?page=1&pageSize=200&status=1"));
+   expect((screen.getByRole("searchbox", { name: "Arama" }) as HTMLInputElement).value).toBe("");
+   expect(calls.every(call => call.method === "GET")).toBe(true);
  });
 
  it.each([{isSerial:true,trackingCode:"SER-B",quantity:1},{isSerial:false,trackingCode:"LOT-2",quantity:0.75}])(

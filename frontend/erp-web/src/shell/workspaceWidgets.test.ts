@@ -61,6 +61,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("customer-card", { customerId: id, mode: "view" }, overview)).toBe(true);
   });
 
+  it("gives the approved quality register the full workspace without changing other manufacturing lists", () => {
+    expect(workspacePageUsesWidgets("manufacturing-quality", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-operations", {})).toBe(true);
+  });
+
   it("does not mount widgets on the redesigned work center list", () => {
     expect(workspacePageUsesWidgets("manufacturing-work-centers", {})).toBe(false);
     expect(workspacePageUsesWidgets("manufacturing-recipes", {})).toBe(true);
