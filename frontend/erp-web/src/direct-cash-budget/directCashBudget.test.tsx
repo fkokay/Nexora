@@ -125,6 +125,29 @@ const createVisible = () => bar().querySelector<HTMLElement>('[data-command="new
 // ---
 
 describe('Doğrudan nakit bütçesi (characterization)', () => {
+  it('creates an isolated new draft layout, previews directional totals and discards without business writes', async () => {
+    renderScreen(<DirectCashBudgetPage token="t" role="TenantAdmin" />);
+    await settle(900);
+    await startNew();
+    const form = screen.getByRole('form', { name: 'Yeni nakit bütçesi taslağı' });
+    expect(screen.getAllByRole('heading', { level: 1 }).map(node => node.textContent)).toEqual(['Doğrudan nakit bütçesi']);
+    expect(screen.getAllByRole('button', { name: 'Kaydet', exact: true })).toHaveLength(1);
+    expect(within(form).getAllByRole('button', { name: 'Vazgeç', exact: true })).toHaveLength(1);
+    fillNewDraft();
+    await act(async () => { fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true }); });
+    const rows = within(form).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    fireEvent.change(within(rows[1]).getByLabelText('Tür', { exact: true }), { target: { value: 'Outflow' } });
+    fireEvent.change(within(rows[1]).getByLabelText('Tutar', { exact: true }), { target: { value: '1750.25' } });
+    expect(within(form).getByText('Tahsilat 5.000,00 TRY · Ödeme 1.750,25 TRY')).toBeTruthy();
+    expect(within(form).getByText('Net nakit: 3.249,75 TRY')).toBeTruthy();
+    expect(within(form).getByText(/Sürüm 1.*farklı bir firma yöneticisi/)).toBeTruthy();
+    fireEvent.click(within(form).getByRole('button', { name: 'Vazgeç', exact: true }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Taslağı bırak' }));
+    await settle(100);
+    expect(screen.queryByRole('form', { name: 'Yeni nakit bütçesi taslağı' })).toBeNull();
+    expect(fetchCalls.filter(record => record.method !== 'GET')).toEqual([]);
+  });
   it('docks the plan status filter and resets without touching the separate forecast', async () => {
     renderScreen(<DirectCashBudgetPage token="t" role="TenantAdmin" />);
     await screen.findByRole('button', { name: 'Aç: Nakit planı 2026' });

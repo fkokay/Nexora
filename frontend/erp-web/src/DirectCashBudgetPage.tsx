@@ -13,6 +13,7 @@ import "./document-detail/document-detail.css";
 import DirectCashBudgetForecast from "./direct-cash-budget/components/DirectCashBudgetForecast";
 import DirectCashBudgetPlanList from "./direct-cash-budget/components/DirectCashBudgetPlanList";
 import DirectCashBudgetEditor from "./direct-cash-budget/components/DirectCashBudgetEditor";
+import DirectCashBudgetDraftForm from "./direct-cash-budget/components/DirectCashBudgetDraftForm";
 import DirectCashBudgetDetail from "./direct-cash-budget/components/DirectCashBudgetDetail";
 import "./direct-cash-budget.css";
 
@@ -302,6 +303,8 @@ export default function DirectCashBudgetPage({
 
   const surfaceOpen = Boolean(selected && !editing);
   const editorOpen = editing && admin;
+  const isNewDraft = editorOpen && !selected;
+  const CashBudgetForm = isNewDraft ? DirectCashBudgetDraftForm : DirectCashBudgetEditor;
   const pageDescription = "Tahmini tahsilat ve ödemeleri aylara göre planlayın. Onaylı planlar nakit tahmininde görünür; gerçek kasa, banka ve muhasebe kayıtları oluşturulmaz.";
   const refresh = () => {
     if (!loading && !busy) void load();
@@ -309,7 +312,7 @@ export default function DirectCashBudgetPage({
 
   return (
     <div className="finance-page direct-cash-budget-page list-v2 fin-cash-budget-page">
-      {editorOpen && <ListPageHeader listTitle={false}
+      {editorOpen && !isNewDraft && <ListPageHeader listTitle={false}
         title="Doğrudan nakit bütçesi"
         description={pageDescription}
         count={loading && plans.length === 0 ? null : plans.length}
@@ -354,7 +357,7 @@ export default function DirectCashBudgetPage({
         </>
       )}
       {editorOpen && (
-        <DirectCashBudgetEditor
+        <CashBudgetForm
           selected={selected}
           name={name}
           year={year}
