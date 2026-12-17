@@ -144,7 +144,7 @@ export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>):
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
 export type WorkCenterRail = "manufacturing" | "modules";
-export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | "human-resources" | "modules";
+export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | "human-resources" | "manufacturing" | "modules";
 export type WorkspaceMenuRail = WorkCenterRail | SharedDefinitionRail;
 
 export function isWorkCenterPage(page: string): boolean {
@@ -163,6 +163,7 @@ const sharedDefinitionSources = new Map<string, Exclude<SharedDefinitionRail, "m
   ["inventory-vat-rates", "inventory"],
   ["fixed-asset-categories", "fixed-assets"],
   ["hr-workplace-calendar", "human-resources"],
+  ["manufacturing-setup-families", "manufacturing"],
 ]);
 
 export function sharedDefinitionRailForPage(page: string, rail?: string): SharedDefinitionRail | undefined {
