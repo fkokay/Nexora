@@ -2,19 +2,19 @@
 
 /* This definition screen uses a docked filter rail; the other Üretim lists keep their layout. */
 #root .manufacturing-page.work-centers-v3 {
-  --wc-paper: #f8f9fa;
-  --wc-ink: #0a192f;
-  --wc-accent: #f6c23e;
+  --wc-paper: var(--nx-filter-panel);
+  --wc-ink: var(--nx-brand-ink);
+  --wc-accent: var(--nx-brand-accent);
   --wc-line: color-mix(in srgb, var(--wc-ink) 14%, var(--wc-paper));
-  --wc-table: var(--erp-surface, #fff);
+  --wc-table: var(--nx-surface);
   --wc-min-body: clamp(295px, calc(100dvh - 184px), 1050px);
   gap: 0;
   min-width: 0;
 }
 html[data-theme="dark"] #root .manufacturing-page.work-centers-v3 {
-  --wc-paper: var(--erp-surface);
-  --wc-ink: var(--erp-text);
-  --wc-line: var(--erp-border);
+  --wc-paper: var(--nx-surface);
+  --wc-ink: var(--nx-text);
+  --wc-line: var(--nx-line);
 }
 #root .manufacturing-page.work-centers-v3 > .manufacturing-grid:empty { display: none; }
 #root .manufacturing-page.work-centers-v3 .work-centers-heading {
@@ -44,7 +44,7 @@ html[data-theme="dark"] #root .manufacturing-page.work-centers-v3 {
 #root .manufacturing-page.work-centers-v3 .nx-action-bar__button:is([data-command="new"], [data-command="open"]) > svg { display: none; }
 #root .manufacturing-page.work-centers-v3 .nx-action-bar__button[data-primary="true"] {
   background: var(--wc-accent);
-  color: #0a192f;
+  color: var(--nx-brand-ink);
 }
 #root .manufacturing-page.work-centers-v3 .work-centers-grid-tools {
   position: absolute;
