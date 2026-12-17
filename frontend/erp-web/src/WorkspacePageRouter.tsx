@@ -8,7 +8,7 @@ import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { canBeSystemPage, canBeSystemPageAlias, HR_EMPLOYEE_VIEW_TAB } from "./system-pages/systemPageKeys";
 import { manufacturingSalesDraftId } from "./manufacturing/manufacturingSalesDraft";
 import { projectIdFromPage } from "./operational-projects/projectWorkspace";
-import { requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
+import { recordIdOf, requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
 import { useEffect } from "react";
 import { LegacyScreenBar } from "./system-pages/LegacyScreenBar";
 import { systemPreviewFor } from "./workspace-storage";
@@ -161,6 +161,7 @@ const AuditLogPage = lazy(() =>
 type ApiRequest = typeof import("./erpApi").api;
 type Props = {
   page: string;
+  employeeEditorOpen?: boolean;
   token: string;
   tenant: AppTypes.Tenant;
   locale: Locale;
@@ -196,6 +197,7 @@ type RouterProps = Props & {
 const nonBuiltInPrefixes = ["custom-page:", "custom-page-preview:", "module:"];
 const isBuiltInPageKey = (key: string) => !nonBuiltInPrefixes.some((prefix) => key.startsWith(prefix));
 
+const EmployeeProfileView = lazy(() => import("./human-resources/EmployeeProfileView"));
 const SupplierPaymentViewPage = lazy(() => import("./customers/components/SupplierPaymentViewPage"));
 
 export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
@@ -228,9 +230,13 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
     if (aliasMap?.status === "loading") return <WorkspacePageLoading locale={props.locale} />;
     const alias = aliasMap?.aliases[key];
     if (alias?.screenKey !== "hr-employee-create" || alias.param !== "employeeId" || !aliasMap?.screens[alias.screenKey]
-      || aliasMap.legacy.has(alias.screenKey) || !aliasParams.employeeId || aliasParams.mode !== "view")
+      || aliasMap.legacy.has(alias.screenKey) || !recordIdOf(aliasParams.employeeId) || aliasParams.mode !== "view")
       return <div className="panel" role="status">Personel kartını görüntülemek için Personel listesinden bir kayıt açın.</div>;
-    return <TenantCustomPage token={props.token} systemScreenKey={alias.screenKey} tabKey={key} />;
+    // Keep tenant overrides on their own existing read-only surface.
+    if (aliasMap.screens[alias.screenKey].mode !== "standard") return <TenantCustomPage token={props.token} systemScreenKey={alias.screenKey} tabKey={key} />;
+    return <EmployeeProfileView key={props.tenant.id + ":" + aliasParams.employeeId} employeeId={aliasParams.employeeId}
+      token={props.token} locale={props.locale} editorOpen={props.employeeEditorOpen === true}
+      leavePageEnabled={aliasMap.screens["hr-leave-requests"]?.mode === "standard" && !aliasMap.legacy.has("hr-leave-requests")} />;
   }
   if (aliasMap) {
     if (aliasMap.status === "loading")

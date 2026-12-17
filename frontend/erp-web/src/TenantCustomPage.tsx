@@ -1,6 +1,7 @@
 import { adaptReceiptList, canonicalReceiptCopy, receiptDocumentRoute, receiptListFilter, receiptListOperation, receiptSupplierOperation, ReceiptDateFilter, ReceiptSupplierFilter } from "./system-pages/purchaseReceiptFilters";
 import { adaptQuoteWaitingFilter, quoteWaitingChoices, quoteWaitingControl, quoteWaitingOperation, quoteWaitingParameter, QuoteWaitingSelect, supportsQuoteWaitingFilter } from "./system-pages/salesQuoteWaitingFilter";
 import { ForeignTradeCounterpartyFilter } from "./foreign-trade/components/ForeignTradeCounterpartyFilter";
+import { EMPLOYEE_LEAVE_DRAFT, EMPLOYEE_LEAVE_PAGE, readProfileEmployee, type ProfileEmployee } from "./human-resources/employeeProfile";
 import { CommerceDetailGridContext } from "./document-detail/CommerceDetailGridContext";
 import { documentLineWidth } from "./document-detail/documentLineWidths";
 import { CustomerRecordOverview } from "./customers/components/CustomerRecordOverview";
@@ -123,7 +124,7 @@ import { iterationOf, NOTHING_TO_SAVE, runSaveSequence, stepLabel, type Sequence
 import { isNavigationType, runNavigation } from "./custom-page/navigationActions";
 import { STOCK_CARD_ORIGIN_PARAM, persistedStockCardKind, stockCardKindFor, stockCardListFor, stockCardOrigin } from "./inventory/stockCardKind";
 import { StockUnitConversionTools, type ConversionRow } from "./inventory/StockUnitConversionTools";
-import { dropPageParam, OPEN_PAGE_EVENT, openerOf, openWorkspacePage, pageParamsOf, publishRecordsDeleted, requestClosePage, setPageParams, usePageParams, type PageParams, type WorkspaceOpenRequest } from "./pageNavigation";
+import { dropPageParam, OPEN_PAGE_EVENT, openerOf, openWorkspacePage, pageParamsOf, publishRecordsDeleted, recordIdOf, requestClosePage, setPageParams, usePageParams, type PageParams, type WorkspaceOpenRequest } from "./pageNavigation";
 import { afterRecordDelete, afterRecordSave, RECORD_DELETED_NOTICE, RECORD_SAVED_NOTICE, type AfterSave } from "./page-templates/recordAfterSave";
 import { deletedRecordIds } from "./custom-page/deletedRecords";
 import { CanvasAnchorContext, CanvasDialogContext } from "./designer-canvas/anchorContext";
@@ -4769,6 +4770,39 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const query = queryById[queryId];
     return !query?.operation || erpOperations.operations?.get(query.operation)?.allowed !== false;
   };
+  // Reuse the native leave dialog. Navigation only preselects an authorized active employee; only its Talep et action submits.
+  const leaveProfileEmployeeId = pageParams[EMPLOYEE_LEAVE_DRAFT];
+  const leaveProfileAllowed = !previewId && !onCanvas && !readOnly && tabKey === EMPLOYEE_LEAVE_PAGE
+    && page.source === "standard" && page.code === "@hr-leave-requests" && rights.view === true && rights.insert === true
+    && dialogById.talepPenceresi?.props?.saveQuery === "talepEt" && flatById.talepPersoneli?.props?.inputType === "lookup"
+    && queryById.talepEt?.operation === "ik.izin.talepEt"
+    && erpOperations.operations?.get("ik.izin.talepEt")?.allowed === true;
+  const leaveProfileHandoff = useRef<(employee?: ProfileEmployee) => void>(() => {});
+  leaveProfileHandoff.current = employee => {
+    if (Object.values(dialogs).some(Boolean) || isDirty()) {
+      setActionStatus({ tone: "warning", text: "Açık izin işlemi korundu. Yeni bir talep için önce açık pencereyi kapatın." });
+      return;
+    }
+    if (!employee || employee.status !== "Active") {
+      setActionStatus({ tone: "warning", text: "İzin talebi için aktif personel doğrulanamadı." });
+      return;
+    }
+    openDialog("talepPenceresi", null);
+    setInput("talepPersoneli", employee.id);
+    setLookupState(previous => ({ ...previous, talepPersoneli: { search: "", value: employee.id, row: employee,
+      label: [employee.personnelCode, employee.fullName].filter(Boolean).join(" · ") } }));
+  };
+  useEffect(() => {
+    if (!leaveProfileAllowed || !tabKey || !recordIdOf(leaveProfileEmployeeId)) return;
+    const ctrl = new AbortController();
+    const finish = (employee?: ProfileEmployee) => {
+      if (ctrl.signal.aborted || pageParamsOf(tabKey)[EMPLOYEE_LEAVE_DRAFT] !== leaveProfileEmployeeId) return;
+      dropPageParam(tabKey, EMPLOYEE_LEAVE_DRAFT);
+      leaveProfileHandoff.current(employee);
+    };
+    void readProfileEmployee(leaveProfileEmployeeId, token, ctrl.signal).then(finish, () => finish());
+    return () => ctrl.abort();
+  }, [leaveProfileAllowed, leaveProfileEmployeeId, tabKey, token]);
   // The purchasing dialog owns its original validation and writes. This shortcut only loads
   // the selected supplier and opens that existing dialog; it never creates a quote.
   const quoteHandoff = useRef<(row?: Record<string, unknown>) => void>(() => {});
@@ -6506,6 +6540,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} manufacturingSalesDraft={manufacturingSalesDraft} />
+    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN || systemScreenKey === EMPLOYEE_LEAVE_PAGE) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM && name !== EMPLOYEE_LEAVE_DRAFT)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} manufacturingSalesDraft={manufacturingSalesDraft} />
   </main>;
 }

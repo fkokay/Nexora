@@ -1,3 +1,4 @@
+import { EMPLOYEE_LEAVE_DRAFT } from '../human-resources/employeeProfile';
 import { openListRowMenu, listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +32,7 @@ const employees = [{ id: E1, personnelCode: 'P-0001', fullName: 'Ayşe Yılmaz',
   workEmail: null, hireDate: '2024-03-01', terminationDate: null, status: 'Active', userId: null, rowVersion: 'e1' }];
 const respond = (path: string, method: string) => {
   if (method === 'GET' && path === '/api/hr/leave-requests') return { items: rows(), page: 1, pageSize: 50, totalCount: 3 };
+  if (method === 'GET' && path === '/api/hr/employees/' + E1) return employees[0];
   if (method === 'GET' && path === '/api/hr/employees') return { items: employees, page: 1, pageSize: 50, totalCount: 1 };
   if (method === 'POST' && path === '/api/hr/leave-requests') return { id: 'new', status: 'Requested' };
   if (method === 'POST' && /^\/api\/hr\/leave-requests\/[^/]+\/(review|cancel)$/.test(path)) return { id: L1, status: 'Approved' };
@@ -55,6 +57,16 @@ beforeEach(() => h.before());
 afterEach(() => h.after());
 
 describe('İzin talepleri standart tanımı', { timeout: 30000 }, () => {
+  it('prefills the native dialogue through the employee profile and writes only on Talep et', async () => {
+    h.setup(respond, { params: { [EMPLOYEE_LEAVE_DRAFT]: E1 } });
+    await screen.findByRole('dialog', { name: 'İzin talebi' }, T);
+    expect(input('talepPersoneli').value).toContain('Ayşe Yılmaz');
+    expect(creates()).toEqual([]);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Talep et' }));
+    await waitFor(() => expect(creates()).toHaveLength(1), T);
+    expect(h.bodyOf(creates()[0]).employeeId).toBe(E1);
+  });
+
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
   it('opens with the Bekliyor status filter in the list request; leave types and statuses have Turkish labels', async () => {

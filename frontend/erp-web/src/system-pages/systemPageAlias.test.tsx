@@ -126,8 +126,9 @@ describe('employee view alias', () => {
     act(() => setPageParams(employeeView, { employeeId: E1, mode: 'view' }));
     rerender(<Tabs viewing />);
     const view = within(screen.getByRole('region', { name: 'Görüntüleme sekmesi' }));
-    const viewField = await view.findByDisplayValue('Ayşe Yılmaz') as HTMLInputElement;
-    expect(viewField.disabled || viewField.readOnly).toBe(true);
+    expect(await view.findByRole('heading', { name: 'Ayşe Yılmaz' })).toBeTruthy();
+    expect(view.getByText(/Salt okunur/)).toBeTruthy();
+    expect(view.queryByRole('textbox')).toBeNull();
     expect(edit.getByDisplayValue('Yerel düzenleme')).toBe(editField);
     expect(view.queryByRole('button', { name: 'Eski ekranda aç' })).toBeNull();
     expect(api.mock.calls.filter(([url]) => url === `/api/hr/employees/${E1}`)).toHaveLength(2);

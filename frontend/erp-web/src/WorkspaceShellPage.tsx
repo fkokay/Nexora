@@ -645,6 +645,7 @@ export function WorkspaceShellPage(props: Props) {
             >
               <WorkspacePageRouter
                 page={page}
+                employeeEditorOpen={moduleTabs.some(tab => tab.id === "hr-employee-create")}
                 token={token}
                 tenant={tenant}
                 locale={locale}

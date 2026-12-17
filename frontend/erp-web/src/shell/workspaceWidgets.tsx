@@ -56,6 +56,7 @@ export function commerceDocumentDialogOpen(page: string | undefined, dialogs: Re
 
 export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
   | { kind: "customer-overview"; id: string }
+  | { kind: "employee-overview"; id: string }
   | { kind: "purchase-invoice-detail"; id: string }
   | { kind: "sales-invoice-detail"; id: string }
   | { kind: "published-page" }
@@ -70,6 +71,8 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
   if (page === "fixed-asset-depreciation-report") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
     && signal?.kind === "customer-overview" && params.customerId === signal.id) return false;
+  if (page === "hr-employee-view" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
+    && signal?.kind === "employee-overview" && params.employeeId === signal.id) return false;
   if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   if (nativeEditors.has(page) || requestCreateKind(page) || projectIdFromPage(page)) return false;
   const readOnlyDocument = !!params.id && signal?.kind === "read-only-document" && params.id === signal.id;
@@ -96,6 +99,13 @@ export function useCustomerOverviewWidgetsHidden(customerId: string | null) {
   const viewKey = useContext(ViewKeyContext);
   useLayoutEffect(() => customerId && register ? register(viewKey, { kind: "customer-overview", id: customerId }) : undefined,
     [customerId, register, viewKey]);
+}
+
+export function useEmployeeOverviewWidgetsHidden(employeeId: string) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => employeeId && register ? register(viewKey, { kind: "employee-overview", id: employeeId }) : undefined,
+    [employeeId, register, viewKey]);
 }
 
 export function useSalesInvoiceDetailWidgetsHidden(invoiceId: string) {
