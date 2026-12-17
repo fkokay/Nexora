@@ -194,7 +194,7 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(await within(picker).findByText(/Ege Ambalaj/, {}, T));
     await waitFor(() => expect(query(h.lastGet('/api/purchasing/receipts').url).get('supplierId')).toBe(SUPPLIER_ID), T);
     const sidebar = within(screen.getByRole('complementary', { name: 'Filtre paneli' }));
-    const warehouse = sidebar.getByRole('button', { name: 'Depo', exact: true });
+    const warehouse = sidebar.getByRole('button', { name: /^Depo$/ });
     fireEvent.click(warehouse);
     fireEvent.click(await screen.findByRole('option', { name: /WH-1.*Ana depo/ }, T));
     fireEvent.click(sidebar.getByRole('combobox', { name: 'Durum' }));
