@@ -1,30 +1,25 @@
 /* The approved address workspace has one perimeter; the rail and table are unframed inside it. */
 #root .customer-location-definitions-page.cld-v2 {
-  --cld-bg: #f6f7f9;
-  --cld-line: color-mix(in srgb, var(--nx-text) 18%, var(--cld-bg));
-  --cld-control-line: color-mix(in srgb, var(--nx-text) 32%, var(--cld-bg));
-  --cld-accent: var(--nx-brand-accent);
   --cld-control: clamp(40px, 3vw, 50px);
   --cld-row: clamp(39px, 3.4vw, 57px);
   display: block;
   min-inline-size: 0;
 }
-html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld-bg: var(--nx-canvas); }
 #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 14px; }
 #root .cld-v2 .cld-workspace {
   display: flex;
   flex-direction: column;
   min-width: 0;
   height: max(600px, calc(100dvh - 116px));
-  border: 1px solid var(--cld-line);
-  background: var(--cld-bg);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-surface);
 }
 #root .app-shell .cld-v2 .cld-heading {
   flex: none;
   min-height: clamp(59px, 4.8vw, 76px);
   margin: 0;
   padding: 9px clamp(16px, 1.85vw, 30px);
-  border-bottom: 1px solid var(--cld-line);
+  border-bottom: 1px solid var(--nx-line);
   background: transparent !important;
 }
 #root .app-shell .cld-v2 .cld-workspace .cld-heading h1 { font-size: clamp(22px, 2.1vw, 32px) !important; font-weight: 740 !important; }
@@ -60,7 +55,7 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
   padding-inline: clamp(12px, 1.45vw, 24px);
   background: transparent !important;
 }
-#root .cld-v2 .cld-provinces { border-inline-end: 1px solid var(--cld-line); }
+#root .cld-v2 .cld-provinces { border-inline-end: 1px solid var(--nx-line); }
 #root .app-shell .cld-v2 .cld-panel .cld-panel-head {
   display: flex;
   flex: none;
@@ -105,14 +100,17 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
 #root .app-shell .cld-v2 .cld-head-actions > .primary {
   min-inline-size: clamp(92px, 10.55vw, 176px);
   padding-inline: clamp(11px, 1.8vw, 27px);
-  border-color: var(--cld-accent) !important;
+  border-color: var(--nx-primary) !important;
   border-radius: 4px;
-  background: var(--cld-accent) !important;
-  color: var(--nx-brand-ink) !important;
+  background: var(--nx-primary) !important;
+  color: var(--nx-on-primary) !important;
   font-weight: 690;
 }
 #root .app-shell .cld-v2 .cld-head-action:hover { background: var(--nx-line-soft) !important; }
-#root .app-shell .cld-v2 .cld-head-actions > .primary:hover { filter: brightness(.94); }
+#root .app-shell .cld-v2 .cld-head-actions > .primary:hover {
+  border-color: var(--nx-primary-hover) !important;
+  background: var(--nx-primary-hover) !important;
+}
 #root .app-shell .cld-v2 .list-row-menu-trigger {
   display: inline-grid;
   place-items: center;
@@ -129,7 +127,7 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
 #root .app-shell .cld-v2 .list-row-menu-trigger:hover { background: var(--nx-line-soft) !important; }
 #root .app-shell .cld-v2 .list-row-menu-trigger:focus-visible,
 #root .app-shell .cld-v2 .cld-province:focus-visible,
-#root .app-shell .cld-v2 .cld-reset:focus-visible { outline: 2px solid var(--nx-field-focus-line); outline-offset: -2px; }
+#root .app-shell .cld-v2 .cld-reset:focus-visible { outline: 2px solid var(--nx-primary-strong); outline-offset: -2px; }
 
 #root .cld-v2 .cld-filters {
   display: grid;
@@ -152,14 +150,14 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
   min-width: 0;
   height: var(--cld-control);
   margin: 0;
-  border: 1px solid var(--cld-control-line);
+  border: 1px solid var(--nx-line);
   border-radius: 4px;
   background: transparent;
   color: var(--nx-text);
 }
 #root .app-shell .cld-v2 .cld-search { padding: 0 11px; }
 #root .cld-v2 .cld-search > svg { flex: none; }
-#root .cld-v2 .cld-filters > label:focus-within { outline: 2px solid var(--nx-field-focus-line); outline-offset: -1px; }
+#root .cld-v2 .cld-filters > label:focus-within { outline: 2px solid var(--nx-primary-strong); outline-offset: -1px; }
 #root .app-shell .cld-v2 .cld-filters :is(input[type="search"], select) {
   flex: 1 1 auto;
   width: 100%;
@@ -186,13 +184,13 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
   width: var(--cld-control);
   height: var(--cld-control);
   padding: 0;
-  border: 1px solid var(--cld-control-line);
+  border: 1px solid var(--nx-line);
   border-radius: 4px;
   background: transparent;
   color: var(--nx-text);
 }
 #root .cld-v2 .cld-province-list { margin: 0; padding: 6px 0 0; min-height: 0; overflow-y: auto; list-style: none; }
-#root .cld-v2 .cld-province-list > li + li { border-block-start: 1px solid var(--cld-line); }
+#root .cld-v2 .cld-province-list > li + li { border-block-start: 1px solid var(--nx-line); }
 #root .app-shell .cld-v2 button.cld-province {
   display: flex;
   align-items: center;
@@ -211,9 +209,9 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
 }
 #root .app-shell .cld-v2 button.cld-province:hover { background: var(--nx-line-soft); }
 #root .app-shell .cld-v2 button.cld-province.is-selected {
-  padding-inline-start: 10px;
-  background: color-mix(in srgb, var(--cld-accent) 12%, var(--cld-bg)) !important;
-  box-shadow: inset 4px 0 0 var(--cld-accent) !important;
+  padding-inline-start: 7px;
+  border-inline-start: 3px solid var(--nx-primary);
+  background: var(--nx-primary-soft) !important;
   color: var(--nx-text);
   font-weight: 700;
 }
@@ -246,11 +244,12 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
   padding-inline: 9px;
   color: var(--nx-text);
   border: 0 !important;
-  border-block-end: 1px solid var(--cld-line) !important;
-  background: var(--cld-bg) !important;
+  border-block-end: 1px solid var(--nx-line) !important;
+  background: var(--nx-surface) !important;
   font: 500 clamp(14px, 1.16vw, 18px)/1.2 var(--nx-font) !important;
   text-transform: none;
 }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th { background: var(--nx-table-head) !important; }
 #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th,
 #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th .advanced-grid-sort { font: 730 clamp(14px, 1.16vw, 18px)/1.2 var(--nx-font) !important; }
 #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > tbody > tr[data-grid-row]:hover > td { background: var(--nx-line-soft) !important; }
@@ -272,7 +271,7 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
   #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 8px; }
   #root .cld-v2 .cld-workspace { height: auto; min-height: 0; }
   #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); }
-  #root .cld-v2 .cld-provinces { border-inline-end: 0; border-block-end: 1px solid var(--cld-line); }
+  #root .cld-v2 .cld-provinces { border-inline-end: 0; border-block-end: 1px solid var(--nx-line); }
   #root .cld-v2 .cld-province-list { max-height: 168px; }
   #root .cld-v2 .cld-provinces .cld-filters { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
   #root .cld-v2 .cld-provinces .cld-filters[data-filter-active] { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) auto; }
