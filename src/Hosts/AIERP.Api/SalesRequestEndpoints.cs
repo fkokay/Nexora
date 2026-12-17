@@ -45,11 +45,11 @@ public static class SalesRequestEndpoints
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var term = q.Trim();
-                query = query.Where(x => x.Code.Contains(term) || x.Customer.Name.Contains(term) || x.Customer.Code.Contains(term));
+                query = query.Where(x => x.Code.Contains(term) || (x.Customer != null && (x.Customer.Name.Contains(term) || x.Customer.Code.Contains(term))));
             }
             var total = await query.CountAsync(ct);
             var rows = await query.OrderByDescending(x => x.RequestDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-                .Select(x => new SalesRequestSummary(x.Id, x.Code, x.CustomerId, x.Customer.Name, x.RequestDate, x.NeededByDate, x.Description,
+                .Select(x => new SalesRequestSummary(x.Id, x.Code, x.CustomerId, x.Customer == null ? "" : x.Customer.Name, x.RequestDate, x.NeededByDate, x.Description,
                     x.Status, x.Lines.Count, x.Quotes.Count, x.CreatedAt))
                 .ToListAsync(ct);
             return Results.Ok(new SalesRequestPage(rows, page, pageSize, total));
@@ -66,18 +66,19 @@ public static class SalesRequestEndpoints
         requests.MapPost("/", async (SalesRequestWriteRequest input, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-            var errors = Validate(input, codeRequired: false);
+            var policy = await RequestEntryPolicyEndpoints.GetPolicyAsync(db, tenantId, ct);
+            var errors = Validate(input, policy, codeRequired: false);
             if (errors.Count > 0) return Results.ValidationProblem(errors);
             var code = input.Code?.Trim().ToUpperInvariant();
             if (!string.IsNullOrEmpty(code) && await db.SalesRequests.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
                 return Results.Conflict(new { error = "Bu talep numarası bu firmada zaten kullanılıyor." });
-            var customer = await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == input.CustomerId && x.IsActive, ct);
-            if (customer is null || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both))
+            var customer = input.CustomerId is null ? null : await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == input.CustomerId && x.IsActive, ct);
+            if (input.CustomerId is not null && (customer is null || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both)))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["customerId"] = ["Aktif müşteri türünde bir cari seçilmelidir."] });
 
             var request = new SalesRequest
             {
-                TenantId = tenantId, CustomerId = customer.Id, Code = code ?? "", RequestDate = input.RequestDate, NeededByDate = input.NeededByDate,
+                TenantId = tenantId, CustomerId = customer?.Id, Code = code ?? "", RequestDate = input.RequestDate, NeededByDate = input.NeededByDate,
                 Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(), CreatedByUserId = GetUserId(principal)
             };
             var lineErrors = await BuildLinesAsync(db, tenantId, input.Lines!, request.Lines, ct);
@@ -101,7 +102,7 @@ public static class SalesRequestEndpoints
                 return Results.Conflict(new { error = "Bu talep numarası bu firmada zaten kullanılıyor." });
             }
             if (transaction is not null) await transaction.CommitAsync(ct);
-            return Results.Created($"/api/sales/requests/{request.Id}", new SalesRequestSummary(request.Id, request.Code, customer.Id, customer.Name,
+            return Results.Created($"/api/sales/requests/{request.Id}", new SalesRequestSummary(request.Id, request.Code, customer?.Id, customer?.Name ?? "",
                 request.RequestDate, request.NeededByDate, request.Description, request.Status, request.Lines.Count, 0, request.CreatedAt));
         });
 
@@ -127,7 +128,8 @@ public static class SalesRequestEndpoints
         requests.MapPut("/{id:guid}", async (Guid id, SalesRequestWriteRequest input, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-            var errors = Validate(input);
+            var policy = await RequestEntryPolicyEndpoints.GetPolicyAsync(db, tenantId, ct);
+            var errors = Validate(input, policy);
             if (errors.Count > 0) return Results.ValidationProblem(errors);
             var request = await db.SalesRequests.Include(x => x.Lines).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (request is null) return Results.NotFound();
@@ -136,8 +138,8 @@ public static class SalesRequestEndpoints
             var code = input.Code!.Trim().ToUpperInvariant();
             if (await db.SalesRequests.AnyAsync(x => x.TenantId == tenantId && x.Code == code && x.Id != id, ct))
                 return Results.Conflict(new { error = "Bu talep numarası bu firmada zaten kullanılıyor." });
-            var customer = await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == input.CustomerId && x.IsActive, ct);
-            if (customer is null || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both))
+            var customer = input.CustomerId is null ? null : await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == input.CustomerId && x.IsActive, ct);
+            if (input.CustomerId is not null && (customer is null || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both)))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["customerId"] = ["Aktif müşteri türünde bir cari seçilmelidir."] });
             var newLines = new List<SalesRequestLine>();
             var lineErrors = await BuildLinesAsync(db, tenantId, input.Lines!, newLines, ct);
@@ -150,9 +152,10 @@ public static class SalesRequestEndpoints
                 if (!existing.Remove(line.LineNumber, out var target)) { line.SalesRequestId = request.Id; db.SalesRequestLines.Add(line); continue; }
                 target.StockItemId = line.StockItemId; target.StockCode = line.StockCode; target.StockName = line.StockName; target.UnitCode = line.UnitCode;
                 target.Quantity = line.Quantity; target.EnteredQuantity = line.EnteredQuantity; target.EnteredUnitCode = line.EnteredUnitCode;
+                target.EstimatedUnitPrice = line.EstimatedUnitPrice;
             }
             db.SalesRequestLines.RemoveRange(existing.Values);
-            request.Code = code; request.CustomerId = customer.Id; request.RequestDate = input.RequestDate; request.NeededByDate = input.NeededByDate;
+            request.Code = code; request.CustomerId = customer?.Id; request.RequestDate = input.RequestDate; request.NeededByDate = input.NeededByDate;
             request.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-request.updated", Resource = code });
             try { await db.SaveChangesAsync(ct); }
@@ -225,18 +228,19 @@ public static class SalesRequestEndpoints
             target.Add(new SalesRequestLine
             {
                 TenantId = tenantId, LineNumber = i + 1, StockItemId = item.Id, StockCode = item.Code, StockName = item.Name, UnitCode = item.UnitCode,
-                Quantity = baseQuantity, EnteredQuantity = converted ? line.Quantity : null, EnteredUnitCode = converted ? unitCode : null
+                Quantity = baseQuantity, EnteredQuantity = converted ? line.Quantity : null, EnteredUnitCode = converted ? unitCode : null,
+                EstimatedUnitPrice = line.EstimatedUnitPrice
             });
         }
         return null;
     }
 
-    private static Dictionary<string, string[]> Validate(SalesRequestWriteRequest input, bool codeRequired = true)
+    private static Dictionary<string, string[]> Validate(SalesRequestWriteRequest input, RequestEntryPolicySettings policy, bool codeRequired = true)
     {
         var errors = new Dictionary<string, string[]>();
         var code = input.Code?.Trim();
         if ((codeRequired && string.IsNullOrEmpty(code)) || code is { Length: > 40 }) errors["code"] = ["Talep numarası zorunludur ve en fazla 40 karakter olabilir."];
-        if (input.CustomerId == Guid.Empty) errors["customerId"] = ["Müşteri seçilmelidir."];
+        if (input.CustomerId == Guid.Empty || (policy.SalesCustomerRequired && input.CustomerId is null)) errors["customerId"] = ["Müşteri seçilmelidir."];
         if (input.RequestDate == default) errors["requestDate"] = ["Talep tarihi zorunludur."];
         if (input.NeededByDate is { } neededBy && neededBy < input.RequestDate) errors["neededByDate"] = ["İhtiyaç tarihi talep tarihinden önce olamaz."];
         if (input.Description is { Length: > 1000 }) errors["description"] = ["Açıklama en fazla 1000 karakter olabilir."];
@@ -245,6 +249,8 @@ public static class SalesRequestEndpoints
         else for (var i = 0; i < input.Lines.Count; i++)
         {
             var line = input.Lines[i];
+            if (RequestEntryPolicyEndpoints.EstimatedPriceError(line.EstimatedUnitPrice, policy.SalesEstimatedUnitPriceRequired) is { } priceError)
+                errors[$"lines[{i}].estimatedUnitPrice"] = [priceError];
             if (line.StockItemId == Guid.Empty) errors[$"lines[{i}].stockItemId"] = ["Stok kartı seçilmelidir."];
             if (line.Quantity <= 0m || line.Quantity > MaxQuantity || line.Quantity != decimal.Round(line.Quantity, 4))
                 errors[$"lines[{i}].quantity"] = ["Miktar sıfırdan büyük olmalı ve en fazla 4 ondalık basamak içermelidir."];
@@ -253,13 +259,13 @@ public static class SalesRequestEndpoints
         return errors;
     }
 
-    private static SalesRequestView ToView(SalesRequest request) => new(request.Id, request.Code, request.CustomerId, request.Customer.Name,
-        request.Customer.CurrencyCode, request.RequestDate, request.NeededByDate, request.Description, request.Status, request.CancelReason, request.CreatedAt,
+    private static SalesRequestView ToView(SalesRequest request) => new(request.Id, request.Code, request.CustomerId, request.Customer?.Name ?? "",
+        request.Customer?.CurrencyCode ?? "", request.RequestDate, request.NeededByDate, request.Description, request.Status, request.CancelReason, request.CreatedAt,
         request.Lines.OrderBy(x => x.LineNumber).Select(x => new SalesRequestLineView(x.LineNumber, x.StockItemId, x.StockCode, x.StockName, x.UnitCode,
             x.Quantity, x.EnteredQuantity, x.EnteredUnitCode,
-            request.Quotes.OrderBy(q => q.CreatedAt).Where(q => q.Lines.Any(l => l.SourceSalesRequestLineNumber == x.LineNumber)).Select(q => q.Code).ToList())).ToList(),
+            request.Quotes.OrderBy(q => q.CreatedAt).Where(q => q.Lines.Any(l => l.SourceSalesRequestLineNumber == x.LineNumber)).Select(q => q.Code).ToList(), x.EstimatedUnitPrice)).ToList(),
         request.Quotes.OrderBy(x => x.CreatedAt).Select(x => new SalesRequestQuoteLink(x.Id, x.Code, x.Status, x.GrandTotal, x.CurrencyCode, x.QuoteDate)).ToList(),
-        request.Customer.Code, request.Customer.Phone ?? request.Customer.ContactPhone, request.Customer.Email ?? request.Customer.ContactEmail);
+        request.Customer?.Code, request.Customer?.Phone ?? request.Customer?.ContactPhone, request.Customer?.Email ?? request.Customer?.ContactEmail);
 
     private static bool TryGetTenantId(ClaimsPrincipal principal, out Guid tenantId) =>
         Guid.TryParse(principal.FindFirstValue("tenant_id"), out tenantId);

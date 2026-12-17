@@ -32,6 +32,24 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
             || !Guid.TryParse(context.User.FindFirstValue("sub"), out var userId)) return;
         var role = context.User.FindFirstValue("role");
         if (string.IsNullOrWhiteSpace(role)) return;
+        if (string.Equals(http.Request.Path.Value?.TrimEnd('/'), RequestEntryPolicyEndpoints.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            // Request editors can read the current flags; changes are deliberately not delegable.
+            if (HttpMethods.IsGet(http.Request.Method))
+            {
+                var platformDb = http.RequestServices.GetRequiredService<PlatformDbContext>();
+                if (await platformDb.TenantMemberships.AsNoTracking().AnyAsync(x => x.TenantId == tenantId
+                    && x.UserId == userId && x.Role == role && x.Tenant.IsActive && x.User.IsActive, http.RequestAborted))
+                    context.Succeed(requirement);
+            }
+            else if (HttpMethods.IsPut(http.Request.Method) && role == "TenantAdmin"
+                && await authorizer.IsAllowedAsync(tenantId, userId, role,
+                    new ResolvedPlatformPermission(
+                        new PlatformPermissionDefinition("erp.request-entry-policy.manage", "erp.request-entry-policy", "manage", "Request entry policy"),
+                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)), http.RequestAborted))
+                context.Succeed(requirement);
+            return;
+        }
         if (http.Request.Path.StartsWithSegments("/api/tenant-license"))
         {
             // Company license routes are intentionally restricted to the current tenant admin.

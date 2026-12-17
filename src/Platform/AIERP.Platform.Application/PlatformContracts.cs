@@ -670,9 +670,9 @@ public sealed record SalesReturnSummary(Guid Id, string Code, Guid SalesInvoiceI
 public sealed record PurchaseOrderWriteRequest(string? Code, Guid SupplierId, DateOnly OrderDate, string CurrencyCode,
     string? Notes, IReadOnlyList<SalesQuoteLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null,
     DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null, Guid? ProjectId = null);
-public sealed record PurchaseRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null);
+public sealed record PurchaseRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null, decimal? EstimatedUnitPrice = null);
 public sealed record PurchaseRequestWriteRequest(string Code, DateOnly RequestDate, DateOnly? NeededByDate,
-    string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? ProjectId = null);
+    string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? ProjectId = null, Guid? PreferredSupplierId = null);
 public sealed record PurchaseRequestCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseRequestCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label, CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record PurchaseRequestCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
@@ -826,11 +826,11 @@ public sealed record PurchaseRequestOrderWriteRequest(string Code, Guid Supplier
     IReadOnlyList<PurchaseRequestOrderLineRequest> Lines, Guid? SupplierQuoteId = null, IReadOnlyDictionary<string, string?>? CustomFields = null,
     DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null, Guid? ProjectId = null);
 public sealed record PurchaseRequestLineView(int LineNumber, Guid StockItemId, string StockCode, string StockName,
-    string UnitCode, decimal Quantity);
+    string UnitCode, decimal Quantity, decimal? EstimatedUnitPrice = null, string? EstimatedPriceUnitCode = null);
 public sealed record PurchaseRequestSummary(Guid Id, string Code, DateOnly RequestDate, DateOnly? NeededByDate,
     string Description, Guid RequestedByUserId, string RequestedByName, PurchaseRequestStatus Status,
     Guid? ReviewedByUserId, string? ReviewedByName, string? ReviewNote, DateTimeOffset CreatedAt,
-    DateTimeOffset? ReviewedAt, int LineCount, Guid? PurchaseOrderId, string? PurchaseOrderCode)
+    DateTimeOffset? ReviewedAt, int LineCount, Guid? PurchaseOrderId, string? PurchaseOrderCode, Guid? PreferredSupplierId = null, string? PreferredSupplierName = null)
 {
     // Display members outside the constructor (see InventoryTransactionView): only the satinalma.talep.* operations declare them.
 
@@ -847,7 +847,7 @@ public sealed record PurchaseRequestView(Guid Id, string Code, DateOnly RequestD
     string Description, Guid RequestedByUserId, string RequestedByName, PurchaseRequestStatus Status,
     Guid? ReviewedByUserId, string? ReviewedByName, string? ReviewNote, DateTimeOffset CreatedAt,
     DateTimeOffset? ReviewedAt, IReadOnlyList<PurchaseRequestLineView> Lines, Guid? PurchaseOrderId, string? PurchaseOrderCode,
-    IReadOnlyList<PurchaseRequestCustomFieldValueView>? CustomFields = null)
+    IReadOnlyList<PurchaseRequestCustomFieldValueView>? CustomFields = null, Guid? PreferredSupplierId = null, string? PreferredSupplierName = null)
 {
     public Guid? ProjectId { get; init; }
     public string? ProjectCode { get; init; }
@@ -1938,12 +1938,12 @@ public sealed record PurchaseReceiptDetail(Guid Id, string Code, Guid PurchaseOr
     Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 
 // Satış talebi: tekliften önceki adım.
-public sealed record SalesRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null);
-public sealed record SalesRequestWriteRequest(string? Code, Guid CustomerId, DateOnly RequestDate, DateOnly? NeededByDate, string? Description,
+public sealed record SalesRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null, decimal? EstimatedUnitPrice = null);
+public sealed record SalesRequestWriteRequest(string? Code, Guid? CustomerId, DateOnly RequestDate, DateOnly? NeededByDate, string? Description,
     IReadOnlyList<SalesRequestLineWriteRequest>? Lines);
 public sealed record SalesRequestCancelRequest(string? Reason);
 public sealed record SalesRequestLineView(int LineNumber, Guid StockItemId, string StockCode, string StockName, string UnitCode, decimal Quantity,
-    decimal? EnteredQuantity = null, string? EnteredUnitCode = null, IReadOnlyList<string>? QuoteCodes = null)
+    decimal? EnteredQuantity = null, string? EnteredUnitCode = null, IReadOnlyList<string>? QuoteCodes = null, decimal? EstimatedUnitPrice = null)
 {
     public string StockText => StockCode + " · " + StockName;
     /// <summary>Quantity and unit as the user typed them; the edit form sends this pair back unchanged.</summary>
@@ -1953,10 +1953,10 @@ public sealed record SalesRequestLineView(int LineNumber, Guid StockItemId, stri
     public string QuoteText => QuoteCodes is { Count: > 0 } codes ? string.Join(", ", codes) : "Açık";
 }
 public sealed record SalesRequestQuoteLink(Guid Id, string Code, SalesQuoteStatus Status, decimal GrandTotal, string CurrencyCode, DateOnly QuoteDate);
-public sealed record SalesRequestSummary(Guid Id, string Code, Guid CustomerId, string CustomerName, DateOnly RequestDate, DateOnly? NeededByDate,
+public sealed record SalesRequestSummary(Guid Id, string Code, Guid? CustomerId, string CustomerName, DateOnly RequestDate, DateOnly? NeededByDate,
     string? Description, SalesRequestStatus Status, int LineCount, int QuoteCount, DateTimeOffset CreatedAt);
 public sealed record SalesRequestPage(IReadOnlyList<SalesRequestSummary> Items, int Page, int PageSize, int TotalCount);
-public sealed record SalesRequestView(Guid Id, string Code, Guid CustomerId, string CustomerName, string CurrencyCode, DateOnly RequestDate,
+public sealed record SalesRequestView(Guid Id, string Code, Guid? CustomerId, string CustomerName, string CurrencyCode, DateOnly RequestDate,
     DateOnly? NeededByDate, string? Description, SalesRequestStatus Status, string? CancelReason, DateTimeOffset CreatedAt,
     IReadOnlyList<SalesRequestLineView> Lines, IReadOnlyList<SalesRequestQuoteLink> Quotes,
     string? CustomerCode = null, string? CustomerPhone = null, string? CustomerEmail = null)

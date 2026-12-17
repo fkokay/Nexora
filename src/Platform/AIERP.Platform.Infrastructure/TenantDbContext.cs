@@ -473,6 +473,12 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
         modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedWasActive);
         modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedErpState);
         modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedStudioState);
+        modelBuilder.Entity<TenantRequestEntryPolicy>(e =>
+        {
+            e.ToTable("TenantRequestEntryPolicies");
+            e.HasKey(x => x.TenantId);
+            e.HasOne<Tenant>().WithOne().HasForeignKey<TenantRequestEntryPolicy>(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<TenantOperationalSettings>(e =>
         {
             e.HasKey(x => x.TenantId);

@@ -313,6 +313,7 @@ app.MapPurchasingLineSourceEndpoints();
 app.MapDocumentListEndpoints();
 app.MapPurchaseSupplierQuoteEndpoints();
 app.MapSalesRequestEndpoints();
+app.MapRequestEntryPolicyEndpoints();
 app.MapForeignTradeEndpoints();
 app.MapForeignTradeAssistantEndpoints();
 app.MapCrmAssistantEndpoints();
@@ -3637,6 +3638,8 @@ salesQuotes.MapPost("/", async (SalesQuoteWriteRequest request, ClaimsPrincipal 
         sourceSalesRequest = await db.SalesRequests.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == sourceSalesRequestId);
         if (sourceSalesRequest is null || sourceSalesRequest.Status == SalesRequestStatus.Cancelled)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["salesRequestId"] = ["İptal edilmemiş bir satış talebi seçilmelidir."] });
+        if (sourceSalesRequest.CustomerId is null)
+            return Results.Conflict(new { error = "Teklif oluşturmadan önce satış talebine müşteri seçilmelidir." });
         if (customer is null || sourceSalesRequest.CustomerId != customer.Id)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["salesRequestId"] = ["Teklif müşterisi, talebin müşterisiyle aynı olmalıdır."] });
     }
@@ -5846,7 +5849,8 @@ purchaseRequests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext d
             x.ReviewedByUserId, x.ReviewNote, x.CreatedAt, x.ReviewedAt, LineCount = x.Lines.Count, QuoteCount = x.SupplierQuotes.Count,
             PurchaseOrderId = x.PurchaseOrder == null ? null : (Guid?)x.PurchaseOrder.Id,
             PurchaseOrderCode = x.PurchaseOrder == null ? null : x.PurchaseOrder.Code,
-            x.ProjectId, ProjectCode = x.Project == null ? null : x.Project.Code, ProjectName = x.Project == null ? null : x.Project.Name
+            x.ProjectId, ProjectCode = x.Project == null ? null : x.Project.Code, ProjectName = x.Project == null ? null : x.Project.Name,
+            x.PreferredSupplierId, PreferredSupplierName = x.PreferredSupplier == null ? null : x.PreferredSupplier.Name
         }).ToListAsync();
     var requesterIds = requestRows.Select(x => x.RequestedByUserId)
         .Concat(requestRows.Where(x => x.ReviewedByUserId.HasValue).Select(x => x.ReviewedByUserId!.Value)).Distinct().ToArray();
@@ -5855,7 +5859,7 @@ purchaseRequests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext d
     var rows = requestRows.Select(x => new PurchaseRequestSummary(x.Id, x.Code, x.RequestDate, x.NeededByDate, x.Description,
         x.RequestedByUserId, requesterNames.GetValueOrDefault(x.RequestedByUserId) ?? "Bilinmeyen kullanıcı", x.Status,
         x.ReviewedByUserId, x.ReviewedByUserId is Guid reviewerId ? requesterNames.GetValueOrDefault(reviewerId) : null,
-        x.ReviewNote, x.CreatedAt, x.ReviewedAt, x.LineCount, x.PurchaseOrderId, x.PurchaseOrderCode)
+        x.ReviewNote, x.CreatedAt, x.ReviewedAt, x.LineCount, x.PurchaseOrderId, x.PurchaseOrderCode, x.PreferredSupplierId, x.PreferredSupplierName)
         { QuoteCount = x.QuoteCount, ProjectId = x.ProjectId, ProjectCode = x.ProjectCode, ProjectName = x.ProjectName }).ToList();
     return Results.Ok(new PurchaseRequestPage(rows, page, pageSize, total));
 });
@@ -5866,6 +5870,21 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
     if (errors is not null) return Results.ValidationProblem(errors);
     var userId = GetUserId(principal);
     if (userId is null) return Results.Forbid();
+    var policy = await RequestEntryPolicyEndpoints.GetPolicyAsync(db, tenantId, ct);
+    var policyErrors = new Dictionary<string, string[]>();
+    if (request.PreferredSupplierId == Guid.Empty || (policy.PurchaseSupplierRequired && request.PreferredSupplierId is null))
+        policyErrors["preferredSupplierId"] = ["Tedarikçi seçilmelidir."];
+    for (var i = 0; i < request.Lines.Count; i++)
+        if (RequestEntryPolicyEndpoints.EstimatedPriceError(request.Lines[i].EstimatedUnitPrice, policy.PurchaseEstimatedUnitPriceRequired) is { } priceError)
+            policyErrors[$"lines[{i}].estimatedUnitPrice"] = [priceError];
+    if (policyErrors.Count > 0) return Results.ValidationProblem(policyErrors);
+    var preferredSupplierName = request.PreferredSupplierId is { } supplierId
+        ? await db.CustomerAccounts.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.Id == supplierId && x.IsActive && (x.Type == CounterpartyType.Supplier || x.Type == CounterpartyType.Both))
+            .Select(x => x.Name).SingleOrDefaultAsync(ct)
+        : null;
+    if (request.PreferredSupplierId is not null && preferredSupplierName is null)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["preferredSupplierId"] = ["Aktif tedarikçi türünde bir cari seçilmelidir."] });
     await using var transaction = await db.Database.BeginTransactionAsync();
     var customDefinitions = await db.PurchaseRequestCustomFieldDefinitions.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseRequestCustomFieldDefinitions] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [IsActive] = 1").ToListAsync();
     if (!TryNormalizePurchaseRequestFields(request.CustomFields, customDefinitions, out var customValues, out var customErrors))
@@ -5891,7 +5910,7 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
     var requestCode = string.IsNullOrWhiteSpace(request.Code) ? await TenantDocumentNumbering.NextAsync(db, tenantId, "PurchaseRequest", null, request.RequestDate, ct) : request.Code.Trim().ToUpperInvariant();
     if (request.ProjectId is { } requestProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == requestProjectId))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
-    var purchaseRequest = new PurchaseRequest { TenantId = tenantId, ProjectId = request.ProjectId, RequestedByUserId = userId.Value,
+    var purchaseRequest = new PurchaseRequest { TenantId = tenantId, ProjectId = request.ProjectId, PreferredSupplierId = request.PreferredSupplierId, RequestedByUserId = userId.Value,
         Code = requestCode, RequestDate = request.RequestDate, NeededByDate = request.NeededByDate,
         Description = request.Description.Trim(), Status = PurchaseRequestStatus.Submitted };
     for (var i = 0; i < request.Lines.Count; i++)
@@ -5899,7 +5918,9 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
         var input = request.Lines[i]; var item = items[input.StockItemId];
         purchaseRequest.Lines.Add(new PurchaseRequestLine { TenantId = tenantId, PurchaseRequest = purchaseRequest,
             LineNumber = i + 1, StockItemId = item.Id, StockCode = item.Code, StockName = item.Name,
-            UnitCode = item.UnitCode, Quantity = normalizedQuantities[i] });
+            UnitCode = item.UnitCode, Quantity = normalizedQuantities[i], EstimatedUnitPrice = input.EstimatedUnitPrice,
+            EstimatedPriceUnitCode = input.EstimatedUnitPrice.HasValue
+                ? (string.IsNullOrWhiteSpace(input.UnitCode) ? item.UnitCode : input.UnitCode.Trim().ToUpperInvariant()) : null });
     }
     db.PurchaseRequests.Add(purchaseRequest);
     foreach (var (definitionId, value) in customValues)
@@ -5919,21 +5940,21 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
     var project = purchaseRequest.ProjectId is { } createdProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == createdProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
     var summary = new PurchaseRequestSummary(purchaseRequest.Id, purchaseRequest.Code, purchaseRequest.RequestDate,
         purchaseRequest.NeededByDate, purchaseRequest.Description, userId.Value, requesterName, purchaseRequest.Status,
-        null, null, null, purchaseRequest.CreatedAt, null, purchaseRequest.Lines.Count, null, null)
+        null, null, null, purchaseRequest.CreatedAt, null, purchaseRequest.Lines.Count, null, null, purchaseRequest.PreferredSupplierId, preferredSupplierName)
         { ProjectId = purchaseRequest.ProjectId, ProjectCode = project?.Code, ProjectName = project?.Name };
     return Results.Created($"/api/purchasing/requests/{purchaseRequest.Id}", summary);
 });
 purchaseRequests.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var request = await db.PurchaseRequests.AsNoTracking().Include(x => x.Project).Include(x => x.PurchaseOrder).Include(x => x.Lines)
+    var request = await db.PurchaseRequests.AsNoTracking().Include(x => x.Project).Include(x => x.PreferredSupplier).Include(x => x.PurchaseOrder).Include(x => x.Lines)
         .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
     if (request is null) return Results.NotFound();
     var requesterIds = new[] { request.RequestedByUserId, request.ReviewedByUserId }.Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToArray();
     var requesterNames = await platformDb.Users.AsNoTracking().Where(x => requesterIds.Contains(x.Id))
         .ToDictionaryAsync(x => x.Id, x => x.DisplayName);
     var lines = request.Lines.OrderBy(x => x.LineNumber)
-        .Select(x => new PurchaseRequestLineView(x.LineNumber, x.StockItemId, x.StockCode, x.StockName, x.UnitCode, x.Quantity)).ToList();
+        .Select(x => new PurchaseRequestLineView(x.LineNumber, x.StockItemId, x.StockCode, x.StockName, x.UnitCode, x.Quantity, x.EstimatedUnitPrice, x.EstimatedPriceUnitCode)).ToList();
     var definitions = await db.PurchaseRequestCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var savedValues = await db.PurchaseRequestCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseRequestId == id).ToDictionaryAsync(x => x.DefinitionId, x => x.Value);
     var customFields = definitions.Select(x => new PurchaseRequestCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version,
@@ -5941,7 +5962,7 @@ purchaseRequests.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
     return Results.Ok(new PurchaseRequestView(request.Id, request.Code, request.RequestDate, request.NeededByDate,
         request.Description, request.RequestedByUserId, requesterNames.GetValueOrDefault(request.RequestedByUserId) ?? "Bilinmeyen kullanıcı", request.Status,
         request.ReviewedByUserId, request.ReviewedByUserId is Guid reviewerId ? requesterNames.GetValueOrDefault(reviewerId) : null, request.ReviewNote, request.CreatedAt,
-        request.ReviewedAt, lines, request.PurchaseOrder?.Id, request.PurchaseOrder?.Code, customFields)
+        request.ReviewedAt, lines, request.PurchaseOrder?.Id, request.PurchaseOrder?.Code, customFields, request.PreferredSupplierId, request.PreferredSupplier?.Name)
         { ProjectId = request.ProjectId, ProjectCode = request.Project?.Code, ProjectName = request.Project?.Name });
 });
 var purchaseSupplierQuotes = app.MapGroup("/api/purchasing/supplier-quotes").RequireAuthorization();

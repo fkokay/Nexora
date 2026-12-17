@@ -95,6 +95,67 @@ public sealed class SalesRequestEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Company_policy_preserves_defaults_and_changes_sale_validation_only_in_the_selected_tenant()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        using var other = app.GetTestClient();
+        other.DefaultRequestHeaders.Add("X-Test-Tenant", OtherTenantId.ToString());
+        const string route = "/api/sales/requests/";
+        const string policyRoute = "/api/settings/request-entry-policy";
+        var policy = new { salesCustomerRequired = false, salesEstimatedUnitPriceRequired = true,
+            purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true };
+        object Body(decimal? estimatedUnitPrice, Guid? customerId = null) => new
+        {
+            code = "POLICY-1", customerId, requestDate = "2026-11-10",
+            lines = new[] { new { stockItemId = StockId, quantity = 2m, unitCode = "PAL", estimatedUnitPrice } }
+        };
+
+        using (var defaultPolicy = await GetJsonAsync(client, policyRoute))
+        {
+            Assert.True(defaultPolicy.RootElement.GetProperty("salesCustomerRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("salesEstimatedUnitPriceRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("purchaseSupplierRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("purchaseEstimatedUnitPriceRequired").GetBoolean());
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(policyRoute, new { salesCustomerRequired = false })).StatusCode);
+
+        using (var nonAdmin = Client(app))
+        {
+            nonAdmin.DefaultRequestHeaders.Add("X-Test-Role", "TenantDeveloper");
+            Assert.Equal(HttpStatusCode.Forbidden, (await nonAdmin.PutAsJsonAsync(policyRoute, policy)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(policyRoute, policy)).StatusCode);
+        using (var otherDefaults = await GetJsonAsync(other, policyRoute))
+            Assert.True(otherDefaults.RootElement.GetProperty("salesCustomerRequired").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(-1))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(1.00001m))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(1, SupplierId))).StatusCode);
+        var response = await client.PostAsJsonAsync(route, Body(0));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var id = created.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, created.RootElement.GetProperty("customerId").ValueKind);
+        using var detail = await GetJsonAsync(client, route + id);
+        Assert.Equal("", detail.RootElement.GetProperty("currencyCode").GetString());
+        Assert.Equal(0m, Assert.Single(detail.RootElement.GetProperty("lines").EnumerateArray()).GetProperty("estimatedUnitPrice").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(route + id, Body(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(route + id, Body(150.1234m, CustomerId))).StatusCode);
+        using var updated = await GetJsonAsync(client, route + id);
+        Assert.Equal(CustomerId, updated.RootElement.GetProperty("customerId").GetGuid());
+        Assert.Equal(150.1234m, Assert.Single(updated.RootElement.GetProperty("lines").EnumerateArray()).GetProperty("estimatedUnitPrice").GetDecimal());
+        using var otherList = await GetJsonAsync(other, route + "?q=POLICY-1");
+        Assert.Empty(otherList.RootElement.GetProperty("items").EnumerateArray());
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Single(await db.AuditEvents.Where(x => x.Action == "request-entry-policy.updated").ToListAsync());
+    }
+
+    [Fact]
     public async Task Create_allocates_blank_numbers_at_save_and_skips_manually_taken_codes()
     {
         await using var app = await StartAsync();
@@ -336,6 +397,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapSalesRequestEndpoints();
+        app.MapRequestEntryPolicyEndpoints();
         await app.StartAsync();
 
         await using var scope = app.Services.CreateAsyncScope();

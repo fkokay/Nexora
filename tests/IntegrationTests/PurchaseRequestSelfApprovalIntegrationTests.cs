@@ -68,6 +68,55 @@ public sealed class PurchaseRequestSelfApprovalIntegrationTests
         Assert.False(await verifyDb.AuditEvents.AnyAsync(x => x.TenantId == tenantId && x.Action.StartsWith("purchase-request.")));
     }
 
+    [Fact]
+    public async Task Purchase_submission_enforces_current_company_supplier_and_estimate_policy()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var stockId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        await using var factory = new PurchaseRequestApiFactory();
+        await SeedTenantCatalogAsync(factory, tenantId);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantId.ToString());
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        const string policyRoute = "/api/settings/request-entry-policy";
+        const string purchaseRoute = "/api/purchasing/requests/";
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(policyRoute,
+            new { salesCustomerRequired = true, salesEstimatedUnitPriceRequired = false,
+                purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true })).StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.CustomerAccounts.Add(new CustomerAccount { TenantId = tenantId, Id = customerId, Code = "M-1007",
+                Name = "Defne Perakende", IsActive = true, Type = CounterpartyType.Customer });
+            await db.SaveChangesAsync();
+        }
+
+        object Body(Guid? supplier, decimal? estimatedPrice) => new
+        {
+            code = "PR-POLICY-1", requestDate = "2026-12-17", description = "Palet donanımı",
+            preferredSupplierId = supplier, lines = new[] { new { stockItemId = stockId, quantity = 2, estimatedUnitPrice = estimatedPrice } }
+        };
+        using var missing = await client.PostAsJsonAsync(purchaseRoute, Body(null, null));
+        await AssertStatusCodeAsync(HttpStatusCode.BadRequest, missing);
+        using var missingDocument = JsonDocument.Parse(await missing.Content.ReadAsStringAsync());
+        var errors = missingDocument.RootElement.GetProperty("errors");
+        Assert.True(errors.TryGetProperty("preferredSupplierId", out _));
+        Assert.True(errors.TryGetProperty("lines[0].estimatedUnitPrice", out _));
+
+        using var invalidSupplier = await client.PostAsJsonAsync(purchaseRoute, Body(customerId, 0m));
+        await AssertStatusCodeAsync(HttpStatusCode.BadRequest, invalidSupplier);
+        using var invalidDocument = JsonDocument.Parse(await invalidSupplier.Content.ReadAsStringAsync());
+        var invalidErrors = invalidDocument.RootElement.GetProperty("errors");
+        Assert.True(invalidErrors.TryGetProperty("preferredSupplierId", out _));
+        Assert.False(invalidErrors.TryGetProperty("lines[0].estimatedUnitPrice", out _));
+
+        await using var verify = factory.Services.CreateAsyncScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Empty(await verifyDb.PurchaseRequests.ToListAsync());
+    }
+
     private static async Task AssertStatusCodeAsync(HttpStatusCode expected, HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();

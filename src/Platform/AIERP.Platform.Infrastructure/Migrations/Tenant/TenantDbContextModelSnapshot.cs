@@ -14786,6 +14786,9 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<DateOnly?>("NeededByDate")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("PreferredSupplierId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("ProjectId")
                         .HasColumnType("uniqueidentifier");
 
@@ -14817,6 +14820,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "PreferredSupplierId");
 
                     b.HasIndex("TenantId", "ProjectId");
 
@@ -15049,6 +15054,14 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<int>("LineNumber")
                         .HasColumnType("int");
 
+                    b.Property<string>("EstimatedPriceUnitCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<decimal?>("EstimatedUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -15077,6 +15090,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.ToTable("PurchaseRequestLines", t =>
                         {
+                            t.HasCheckConstraint("CK_PurchaseRequestLines_EstimatedUnitPrice", "[EstimatedUnitPrice] >= 0");
+
                             t.HasCheckConstraint("CK_PurchaseRequestLines_QuantityPositive", "[Quantity] > 0");
                         });
                 });
@@ -17234,7 +17249,7 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("CustomerId")
+                    b.Property<Guid?>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Description")
@@ -17289,6 +17304,10 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
 
+                    b.Property<decimal?>("EstimatedUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -17317,6 +17336,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.ToTable("SalesRequestLines", t =>
                         {
+                            t.HasCheckConstraint("CK_SalesRequestLines_EstimatedUnitPrice", "[EstimatedUnitPrice] >= 0");
+
                             t.HasCheckConstraint("CK_SalesRequestLines_QuantityPositive", "[Quantity] > 0");
                         });
                 });
@@ -19884,6 +19905,28 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.HasKey("TenantId");
 
                     b.ToTable("TenantOperationalSettings");
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.TenantRequestEntryPolicy", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("PurchaseEstimatedUnitPriceRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PurchaseSupplierRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SalesCustomerRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SalesEstimatedUnitPriceRequired")
+                        .HasColumnType("bit");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("TenantRequestEntryPolicies");
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.TenantSavedReport", b =>
@@ -22899,6 +22942,12 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
             modelBuilder.Entity("AIERP.Platform.Domain.PurchaseRequest", b =>
                 {
+                    b.HasOne("AIERP.Platform.Domain.CustomerAccount", "PreferredSupplier")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PreferredSupplierId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AIERP.Platform.Domain.Tenant", "Tenant")
                         .WithMany("PurchaseRequests")
                         .HasForeignKey("TenantId")
@@ -22910,6 +22959,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasForeignKey("TenantId", "ProjectId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PreferredSupplier");
 
                     b.Navigation("Project");
 
@@ -23698,8 +23749,7 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .WithMany()
                         .HasForeignKey("TenantId", "CustomerId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Customer");
                 });
@@ -24400,6 +24450,15 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.HasOne("AIERP.Platform.Domain.Tenant", null)
                         .WithOne()
                         .HasForeignKey("AIERP.Platform.Domain.TenantOperationalSettings", "TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.TenantRequestEntryPolicy", b =>
+                {
+                    b.HasOne("AIERP.Platform.Domain.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("AIERP.Platform.Domain.TenantRequestEntryPolicy", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
