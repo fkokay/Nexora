@@ -171,7 +171,8 @@ describe("full-page entry workflows", () => {
     await waitFor(() => expect(closed).toContain(requestCreatePages.sales));
     expect(posts()[0][0]).toBe("/api/sales/requests/");
     expect(body()).toMatchObject({ code: "ST-QA-01", customerId: "c1", neededByDate: "2099-01-02", lines: [{ stockItemId: "s1", quantity: 2 }] });
-    expect(navigation.at(-1)).toMatchObject({ page: "sales-customer-requests", refresh: true, keepParams: true });
+    expect(navigation.at(-2)).toMatchObject({ page: "sales-customer-requests", refresh: true, keepParams: true });
+    expect(navigation.at(-1)).toMatchObject({ page: "sales-customer-request-view", params: { id: "saved" } });
   });
 
   it("submits a blank sales request code for server numbering", async () => {

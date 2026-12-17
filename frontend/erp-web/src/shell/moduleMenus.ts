@@ -23,6 +23,8 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "inventory-stock-card": "inventory-stock",
   "sales-quote-create": "sales-quotes",
   "sales-customer-request-create": "sales-customer-requests",
+  "sales-customer-request-view": "sales-customer-requests",
+  "sales-customer-request-edit": "sales-customer-requests",
   "purchase-request-create": "sales-requests",
   "commercial-contract-create": "commercial-contracts",
   "sales-order-create": "sales-orders",
@@ -103,7 +105,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "sales",
     title: ["Satış", "Sales"],
-    pages: [...salesNavigationPages, "sales-customer-request-create", "sales-quote-create", "sales-order-create", "sales-order-document", "sales-quote-document", "sales-invoice-document", "sales-delivery-document", "sales-delivery-create", "sales-campaign-performance"],
+    pages: [...salesNavigationPages, "sales-customer-request-create", "sales-customer-request-view", "sales-customer-request-edit", "sales-quote-create", "sales-order-create", "sales-order-document", "sales-quote-document", "sales-invoice-document", "sales-delivery-document", "sales-delivery-create", "sales-campaign-performance"],
   },
   {
     railId: "purchasing",

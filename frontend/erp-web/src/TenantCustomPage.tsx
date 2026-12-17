@@ -7,7 +7,7 @@ import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
-import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
+import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
@@ -3856,9 +3856,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     idList(dialogById[dialogId]?.props?.contains, 20).forEach(visit);
     return found;
   };
-  const openDialog = (id: string, opener: HTMLElement | null) => {
+  const openDialog = (id: string, opener: HTMLElement | null, targetRow?: Record<string, unknown>) => {
     const dialog = dialogById[id];
     if (!dialog) return;
+    if (!previewId && !onCanvas && page.source === "standard" && page.code === "@sales-customer-requests"
+      && (id === "detayPenceresi" || id === "duzenlePenceresi")) {
+      const target = targetRow ?? selectionsRef.current.liste;
+      if (typeof target?.id === "string") openSalesRequestRecord(target.id, id === "duzenlePenceresi" ? "edit" : "view", tabKey);
+      return;
+    }
     // resetOnOpen (varsayılan açık): sahip olunan girişlerin yazılan değeri, doğrulama iletisi ve arama durumu temizlenir.
     if (dialog.props?.resetOnOpen !== false) {
       const owned = dialogInputIds(id);
@@ -4424,7 +4430,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const onStatus = (status: ActionStatus | null) => setTableStatus((previous) => ({ ...previous, [table.id]: status }));
     // Satır işlemi de satır değiştirir: kayıt tablosunda kirli sayfa önce sorar; Vazgeç işlemi de çalıştırmaz.
     userSelect(tableName, row, () => {
-      if (action.type === "openDialog") { openDialog(props.dialogId as string, opener); return; }
+      if (action.type === "openDialog") { openDialog(props.dialogId as string, opener, row); return; }
       if (action.type === "setInput") { onStatus(null); applyAssignments(props, overlay); return; }
       if (action.type === "navigate") {
         onStatus(null);

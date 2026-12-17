@@ -69,6 +69,8 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },
   'customer-groups': { tr: 'Cari Grupları', en: 'Customer groups' },
   'customer-free-receipt': { tr: 'Serbest Tahsilat', en: 'Standalone receipt' },
+  'sales-customer-request-view': { tr: 'Satış talebi', en: 'Sales request' },
+  'sales-customer-request-edit': { tr: 'Satış talebi düzenleme', en: 'Edit sales request' },
   'sales-invoice-view': { tr: 'Satış Faturası', en: 'Sales invoice' },
   'purchase-invoice-view': { tr: 'Satınalma Faturası', en: 'Purchase invoice' },
   'customer-account-closing': { tr: 'Hesap Kapatma', en: 'Account matching' },

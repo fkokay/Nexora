@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { X } from "lucide-react";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
@@ -23,6 +23,7 @@ type Props = {
   onDismissError: () => void;
   onDismissNotice: () => void;
   onClose: () => void;
+  actions?: ReactNode;
   /** Teklif numarası (teklifler tablosu, satır teklif sütunu, belge zinciri) bu teklifi açar. */
   onOpenQuote: (quoteId: string) => void;
 };
@@ -32,7 +33,7 @@ type Props = {
  * ihtiyaç tarihi), bilgiler ve açıklama, satır bazında teklif kapsamı, bağlı teklifler ve bağlam panelinde belge zinciri.
  * Düzenle / Sil İşlem Çubuğu'nda; Teklif hazırla ve Talebi iptal et İşlemler menüsündedir.
  */
-export function SalesRequestDetailSurface({ detail, error, notice, onDismissError, onDismissNotice, onClose, onOpenQuote }: Props) {
+export function SalesRequestDetailSurface({ detail, error, notice, onDismissError, onDismissNotice, onClose, onOpenQuote, actions }: Props) {
   const [tab, setTab] = useState<"information" | "related">("information");
   const cancelled = detail.status === "Cancelled";
   const quoteIdByCode = new Map(detail.quotes.map((quote) => [quote.code, quote.id]));
@@ -88,6 +89,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
           <button type="button" aria-label="Kapat" onClick={onDismissNotice}><X size={15} /></button>
         </div>
       )}
+      {actions && <div role="group" aria-label="Talep işlemleri" className="heading-actions" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{actions}</div>}
       <DetailTabs label="Talep detay bölümleri" value={tab} onChange={setTab} tabs={[
         { key: "information", label: "Talep Bilgileri" },
         { key: "related", label: "İlgili Belgeler", count: detail.quotes.length },

@@ -2,6 +2,7 @@ import { closeListRowMenu, listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesCustomerRequestsOperations.fixture.json';
+import { openWorkspacePage } from '../pageNavigation';
 import { T, createHarness, page } from './purchasingStandardHarness';
 
 // "Satış Talepleri" standart tanımı (sales-customer-requests.json, v1): liste ve detay paneli, yeni ve düzenleme penceresi,
@@ -34,7 +35,7 @@ const h = createHarness('sales-customer-requests', catalog);
 const rowAction = async (code: string, name: RegExp) => listRowAction(await h.row(code), name);
 const off = (button: HTMLElement) => button.getAttribute('aria-disabled') ?? String((button as HTMLButtonElement).disabled);
 beforeEach(() => h.before());
-afterEach(() => h.after(['sales-quote-document']));
+afterEach(() => h.after(['sales-quote-document', 'sales-customer-request-view', 'sales-customer-request-edit']));
 
 describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
@@ -72,7 +73,6 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
 
   it('Teklif hazırla opens the quote document with the request', async () => {
     h.setup(respond);
-    await h.select('ST-0011');
     fireEvent.click(await rowAction('ST-0011', /^Teklif hazırla/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: 'sales-quote-document', params: { salesRequestId: R1 } });
@@ -120,28 +120,29 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.bodyOf(h.writes()[0])).toEqual({ reason: 'Vazgeçildi' });
   });
 
-  it('Düzenle fills the saved lines in the entered unit and sends them back unchanged', async () => {
+  it('opens read-only details in a view tab rather than a dialog', async () => {
     h.setup(respond);
     await h.select('ST-0011');
-    fireEvent.click(await rowAction('ST-0011', /^Düzenle/));
-    const dialog = await screen.findByRole('dialog', { name: /Talebi düzenle · ST-0011/ }, T);
-    await waitFor(() => expect(h.gridCell('duzenleKalemler', 'dolu-1', 'quantity')?.value).toBe('5'), T);
-    expect(h.gridCell('duzenleKalemler', 'dolu-1', 'unitCode')!.value).toBe('TOP');
-    await waitFor(() => expect(h.gets('/api/customers').some((call) => call.url.includes(`includeId=${CUSTOMER}`))).toBe(true), T);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Talebi kaydet' }));
-    await waitFor(() => expect(h.writes()).toHaveLength(1), T);
-    expect(h.bodyOf(h.writes()[0])).toMatchObject({ code: 'ST-0011', customerId: CUSTOMER, requestDate: '2026-11-28', description: 'Numune', lines: [{ stockItemId: STOCK, quantity: 5, unitCode: 'TOP' }] });
+    await h.ready('open');
+    fireEvent.click(h.command('open'));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-view', params: { id: R1 } }), T);
+    expect(screen.queryByRole('dialog', { name: /Satış talebi · ST-0011/ })).toBeNull();
+    expect(h.writes()).toEqual([]);
   });
 
-  it('opens the request named by the requestId page parameter', async () => {
-    h.setup(respond, { params: { requestId: R1 } });
-    const dialog = await screen.findByRole('dialog', { name: /Satış talebi · ST-0011/ }, T);
-    const details = within(dialog);
-    expect(details.getByRole('tab', { name: 'Talep Bilgileri' }).getAttribute('aria-selected')).toBe('true');
-    expect(details.getByRole('table', { name: 'Talep satırları' }).classList.contains('advanced-grid-table')).toBe(true);
-    fireEvent.click(details.getByRole('tab', { name: 'İlgili Belgeler' }));
-    expect(details.queryByRole('table', { name: 'Talep satırları' })).toBeNull();
-    expect(await details.findByText('Bu talepten henüz teklif hazırlanmadı.', {}, T)).toBeTruthy();
+  it('opens a separate edit tab for an open request', async () => {
+    h.setup(respond);
+    fireEvent.click(await rowAction('ST-0011', /^Düzenle/));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-edit', params: { id: R1 } }), T);
+    expect(screen.queryByRole('dialog', { name: /Talebi düzenle · ST-0011/ })).toBeNull();
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('redirects linked legacy requestId navigation to the view tab', async () => {
+    h.setup(respond);
+    await h.cell('ST-0011');
+    openWorkspacePage({ page: 'sales-customer-requests', params: { requestId: R1 }, replace: false });
+    expect(h.state.navigations.at(-1)).toMatchObject({ page: 'sales-customer-request-view', params: { id: R1 } });
     expect(h.writes()).toEqual([]);
   });
 });
