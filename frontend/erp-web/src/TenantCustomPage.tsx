@@ -43,6 +43,7 @@ import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateMo
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { DepreciationBookControl, DepreciationCategoryControl, DepreciationMonthControl, reportMonth } from "./page-templates/DepreciationReportInputs";
+import { depreciationRunReasonLabel, depreciationRunReasonLabels } from "./system-pages/depreciationRunReasons";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
 import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
@@ -2323,7 +2324,6 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
         const compactDocumentLines = runtime.compactCommerceDetail && commerceDetailLines.has(component.id);
-        const depreciationGrid = runtime.depreciationRunWorkspace && ["kaydedilecekTablo", "atlananTablo", "kayitliTablo", "gecmisTablosu"].includes(component.id);
         // Published screen variants can retain the original tab/summary layout. Give only the four
         // period result grids the same single frame without replacing that saved layout.
         const depreciationQuery = runtime.queryById[queryName]?.operation;
@@ -2333,6 +2333,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           || component.id === "kayitliTablo" && depreciationQuery === "duranVarlik.amortisman.topluKayitli"
           || component.id === "gecmisTablosu" && depreciationQuery === "duranVarlik.amortisman.topluGecmis"
         );
+        const depreciationDetail = runtime.depreciationRunWorkspace && component.id === "detayTablosu" && depreciationQuery === "duranVarlik.amortisman.topluDetay";
+        const depreciationGrid = runtime.depreciationRunWorkspace && (depreciationSingleFrame || depreciationDetail);
+        const skippedReasonLabels = depreciationSingleFrame && depreciationQuery === "duranVarlik.amortisman.topluAtlanan"
+          ? depreciationRunReasonLabels(state.rows) : undefined;
         const dockedListQuery = runtime.dockGridExcel && component.id === runtime.workspaceListId
           ? runtime.queryById[queryName] : undefined;
         const dockedListExcel = dockedListQuery ? {
@@ -2370,7 +2374,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
               newButton={unitAdd && renderComponent({ ...unitAdd, props: { ...unitAdd.props, text: "Yeni", icon: "plus" } }, forms, token, pageCode, runtime)} /> : undefined,
           } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
           recordGridFrame={!workbench && (runtime.recordGridFrame || depreciationGrid)}
-          singleOuterFrame={depreciationSingleFrame}
+          singleOuterFrame={depreciationSingleFrame || depreciationDetail}
+          workspaceTable={depreciationGrid ? depreciationDetail ? "detail" : "result" : undefined}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
             : null : undefined}
@@ -2401,7 +2406,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
             ? (read) => runtime.registerVisibleGridColumns(component.id, read) : undefined}
           optionalColumnsRollout={idList(props.optionalColumnsRollout, 20)}
-          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          valueLabels={{ ...parseValueLabels(props.valueLabels), ...(skippedReasonLabels ? { reason: skippedReasonLabels } : undefined) }} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (!foreignTradeList && tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -5780,7 +5785,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           const labels = pairMap(table.props?.columnLabels);
           const exportColumns = state.columns.map((column) => ({ ...column, label: labels[column.code] || column.label }));
           const title = textValue(table.props?.title).trim() || "Dönem amortismanı";
-          void downloadXlsx("donem-amortismani.xlsx", title, exportRows(exportColumns, state.rows, columns))
+          const rows = query?.operation === "duranVarlik.amortisman.topluAtlanan"
+            ? state.rows.map(row => ({ ...row, reason: depreciationRunReasonLabel(row.reason) })) : state.rows;
+          void downloadXlsx("donem-amortismani.xlsx", title, exportRows(exportColumns, rows, columns))
             .then(() => { if (table.props?.paging === "server") setActionStatus({ tone: "warning", text: `Yalnız görünen sayfa aktarıldı (${state.rows.length} satır).` }); })
             .catch(() => setActionStatus({ tone: "error", text: "Excel dosyası oluşturulamadı." }));
         } };

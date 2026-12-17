@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createHarness, T } from './purchasingStandardHarness';
 import catalog from './fixedAssetDepreciationRunOperations.fixture.json';
+import { depreciationRunReasonLabel } from './depreciationRunReasons';
 
 vi.mock('../erpApi', () => ({ api: vi.fn() }));
 const KEY = 'fixed-asset-depreciation-run';
@@ -30,7 +31,7 @@ const respond = (populated: boolean, block = blockedReason) => (path: string, me
     canPost: populated, blockingReason: populated ? null : block,
     toPost: populated ? [{ assetId, assetCode: 'DV-01', name: 'Montaj masası', category: 'Makineler',
       periods: ['2026-11-01'], months: 1, amountBase: 125, netBookAfterBase: 1000 }] : [],
-    skipped: [{ assetId, assetCode: 'DV-02', name: 'El aleti', reason: 'FullyDepreciated', detail: 'Atlama gerekçesi korunuyor.' }],
+    skipped: [{ assetId, assetCode: 'DV-02', name: 'El aleti', reason: 'notStarted', detail: 'Atlama gerekçesi korunuyor.' }],
     alreadyPosted: [], totals: { assetCount: populated ? 1 : 0, amountBase: populated ? 125 : 0 },
   };
   if (path === '/api/fixed-assets/depreciation-runs') {
@@ -38,6 +39,9 @@ const respond = (populated: boolean, block = blockedReason) => (path: string, me
     return { items: [{ id: runId, through: '2026-11-01', assetCount: 1, amountBase: 125, postedAt: '2026-11-11', journalEntryCodes: ['FIŞ-1'] }],
       page, pageSize: 25, totalCount: 41 };
   }
+  if (path === '/api/fixed-assets/depreciation-runs/' + runId) return { lines: [
+    { assetId, assetCode: 'DV-01', name: 'Montaj masası', category: 'Makineler', periodStart: '2026-11-01', amountBase: 125, journalEntryCode: 'FİŞ-1' },
+  ] };
   return undefined;
 };
 beforeEach(harness.before);
@@ -72,7 +76,8 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
     harness.setup(respond(false, emptyText));
     const empty = await screen.findByText(emptyGridText, {}, T);
     const grid = empty.closest('.advanced-grid')!;
-    expect(grid.querySelector('.advanced-grid-footer')).toBeTruthy();
+    expect(grid.getAttribute('data-workspace-lines')).toBe('true');
+    expect(grid.querySelector('.advanced-grid-footer, .list-workspace-pager')).toBeNull();
     expect(screen.getByText(emptyText).getAttribute('role')).toBe('status');
     expect((screen.getByRole('button', { name: /^Amortismanı kaydet/ }) as HTMLButtonElement).disabled).toBe(true);
     await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -80,8 +85,10 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
     ]), T);
     fireEvent.click(screen.getByRole('tab', { name: /^Atlanacak/ }));
     expect(await screen.findByText('Atlama gerekçesi korunuyor.', {}, T)).toBeTruthy();
+    expect(screen.getByText('Amortisman başlangıcı seçilen dönemden sonra')).toBeTruthy();
+    expect(screen.queryByText('notStarted')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /^Çalıştırma geçmişi/ }));
-    expect(await screen.findByText(/Sayfa 1 \/ 2/, {}, T)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Sayfa 1' }, T)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sonraki' }));
     await waitFor(() => expect(harness.gets('/api/fixed-assets/depreciation-runs').some(x => x.url.includes('page=2'))).toBe(true), T);
     expect(harness.writes()).toEqual([]);
@@ -96,7 +103,7 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
   it('retains the populated preview grid pager', async () => {
     harness.setup(respond(true));
     const item = await screen.findByText('Montaj masası', {}, T);
-    expect(item.closest('.advanced-grid')?.querySelector('.advanced-grid-footer')?.hasAttribute('hidden')).toBe(false);
+    expect(item.closest('.advanced-grid')?.querySelector('.list-workspace-pager')).toBeTruthy();
   });
 
   it.each([false, true])('uses one grid frame on all four tabs (published override: %s)', async (override) => {
@@ -106,7 +113,7 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
       [/^Kaydedilecek/, override ? emptyText : emptyGridText],
       [/^Atlanacak/, 'Atlama gerekçesi korunuyor.'],
       [/^Zaten kayıtlı/, 'Önceden kayıtlı dönem yok.'],
-      [/^Çalıştırma geçmişi/, /Sayfa 1 \/ 2/],
+      [/^Çalıştırma geçmişi/, override ? /Sayfa 1 \/ 2/ : /Toplam 41/],
     ] as const) {
       fireEvent.click(await screen.findByRole('tab', { name: tab }, T));
       const panel = screen.getByRole('tabpanel');
@@ -115,6 +122,37 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
       expect(await within(panel.querySelector<HTMLElement>(frame)!).findByText(content, {}, T)).toBeTruthy();
     }
     expect(harness.writes()).toEqual([]);
+  });
+
+  it('keeps the history selection, then opens the selected run in the tool-free shared detail grid', async () => {
+    harness.setup(respond(false, emptyText));
+    fireEvent.click(await screen.findByRole('tab', { name: /^Çalıştırma geçmişi/ }, T));
+    const panel = screen.getByRole('tabpanel');
+    const row = await waitFor(() => {
+      const item = panel.querySelector<HTMLTableRowElement>('tbody tr[data-grid-row]');
+      if (!item) throw new Error('Run history has no loaded row');
+      return item;
+    }, T);
+    fireEvent.click(row);
+    const detail = screen.getByRole('button', { name: 'Seçili çalıştırmanın kıymet satırları' });
+    await waitFor(() => expect((detail as HTMLButtonElement).disabled).toBe(false), T);
+    fireEvent.click(detail);
+    const dialog = await screen.findByRole('dialog', { name: 'Çalıştırma ayrıntısı' }, T);
+    await within(dialog).findByText('Montaj masası', {}, T);
+    expect(dialog.querySelectorAll('[data-workspace-table="detail"] .advanced-grid[data-workspace-lines="true"]')).toHaveLength(1);
+    expect(dialog.querySelector('.advanced-grid-footer, .list-workspace-pager')).toBeNull();
+    expect(harness.writes()).toEqual([]);
+  });
+
+  it.each([
+    ['notStarted', 'Amortisman başlangıcı seçilen dönemden sonra'],
+    ['fullyDepreciated', 'Amortisman tamamen ayrılmış'],
+    ['behind', 'Önceki dönemin amortismanı eksik'],
+    ['closedPeriod', 'Bekleyen dönem mali kapanışta'],
+    ['newCode', 'Diğer gerekçe'],
+    [undefined, 'Neden belirtilmedi'],
+  ])('labels skipped reason %s without assuming another accounting condition', (code, label) => {
+    expect(depreciationRunReasonLabel(code)).toBe(label);
   });
 
   it('leaves a different published preview table as saved', async () => {
