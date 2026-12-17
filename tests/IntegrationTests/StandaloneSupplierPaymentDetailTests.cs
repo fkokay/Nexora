@@ -1,3 +1,5 @@
+extern alias Api;
+
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -14,6 +16,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using PaymentPermissionRequirement = Api::PermissionRequirement;
+using PaymentPermissionHandler = Api::PermissionAuthorizationHandler;
 
 namespace AIERP.Api.IntegrationTests;
 
@@ -38,9 +42,9 @@ public sealed class StandaloneSupplierPaymentDetailTests
         builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(tenantId.ToString()));
         builder.Services.AddAuthentication("report-test")
             .AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("report-test", _ => { });
-        builder.Services.AddAuthorization(options => options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new PermissionRequirement()).Build());
+        builder.Services.AddAuthorization(options => options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new PaymentPermissionRequirement()).Build());
         builder.Services.AddSingleton<IPlatformPermissionAuthorizer>(new Reader(supplier.Id, denied));
-        builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        builder.Services.AddSingleton<IAuthorizationHandler, PaymentPermissionHandler>();
         await using var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
