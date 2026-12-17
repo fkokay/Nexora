@@ -66,6 +66,7 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
   if (page === "fixed-asset-depreciation-run") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
+  if (page === "fixed-asset-depreciation-report") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
     && signal?.kind === "customer-overview" && params.customerId === signal.id) return false;
   if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;

@@ -21,6 +21,12 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
   });
 
+  it("gives the depreciation report the full workspace without changing the fixed-asset list", () => {
+    expect(workspacePageUsesWidgets("fixed-asset-depreciation-report", {})).toBe(false);
+    expect(workspacePageUsesWidgets("fixed-asset-depreciation-report", { id }, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("fixed-assets", {})).toBe(true);
+  });
+
   it("does not mount widgets on the stock detail without removing them from stock lists", () => {
     expect(workspacePageUsesWidgets("inventory-stock-card", {})).toBe(false);
     expect(workspacePageUsesWidgets("inventory-stock-card", { id }, { kind: "published-page" })).toBe(false);

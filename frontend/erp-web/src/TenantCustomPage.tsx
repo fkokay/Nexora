@@ -34,6 +34,7 @@ import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/Rec
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
+import { DepreciationBookControl, DepreciationCategoryControl, DepreciationMonthControl, reportMonth } from "./page-templates/DepreciationReportInputs";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
 import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, FolderOpen, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
@@ -5420,21 +5421,59 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const monthStart = /\s*\(ayın ilk günü\)$/i;
       const dateFields = inlineReport.fields.filter(({ props }) => props?.inputType === "date");
       const dateHelp = dateFields.length === 2 && dateFields.every(({ props }) => monthStart.test(textValue(props?.label)));
+      const depreciation = page.code === "@fixed-asset-depreciation-report" && dateHelp
+        && dateFields.some(({ id }) => id === "donem") && dateFields.some(({ id }) => id === "bitis");
+      const startMonth = reportMonth(runtime.inputValues.donem);
+      const endMonth = reportMonth(runtime.inputValues.bitis);
+      const invalidRange = depreciation && !!startMonth && !!endMonth && startMonth > endMonth;
+      const missingPeriod = depreciation && (!startMonth || !endMonth);
+      const periodHint = invalidRange ? "Bitiş dönemi başlangıç döneminden önce olamaz."
+        : missingPeriod ? "Başlangıç ve bitiş ayını seçin." : "";
+      const changeInput = (id: string, value: InputRaw) => {
+        if (runtime.inputValues[id] !== value) resetReads([inlineReport.query.name]);
+        runtime.changeInput(id, value);
+      };
+      const reportRuntime = depreciation ? { ...runtime, changeInput } : runtime;
+      const resetReport = () => {
+        resetReads([inlineReport.query.name]);
+        for (const component of [...inlineReport.fields, ...(inlineReport.toggle ? [inlineReport.toggle] : [])]) {
+          const props = bindProps(component.props ?? {}, runtime.scope);
+          runtime.changeInput(component.id, rawInputDefault(textValue(props.inputType), textValue(props.defaultValue)));
+        }
+      };
+      const categoryOp = depreciation && inlineReport.query.operation
+        && erpOperations.operations?.get(inlineReport.query.operation)?.allowed === true
+        ? erpOperations.operations?.get("duranVarlik.kategori.listele") : undefined;
+      const categoryLookup = categoryOp?.allowed === true ? () => callOperation(categoryOp, {}) : undefined;
       const input = (component: ComponentDefinition) => {
         const props = { ...bindProps(component.props ?? {}, runtime.scope) };
         if (dateHelp && props.inputType === "date") props.label = textValue(props.label).replace(monthStart, "");
+        if (depreciation && props.inputType === "date") return <DepreciationMonthControl
+          id={"page-input-" + component.id} label={textValue(props.label)} value={reportMonth(runtime.inputValues[component.id])}
+          onChange={(value) => changeInput(component.id, value)} invalid={invalidRange}
+          error={component.name ? runtime.inputErrors[component.name] : undefined} />;
+        if (depreciation && component.id === "defter") return <DepreciationBookControl
+          value={textValue(runtime.inputValues[component.id])} options={props.staticOptions} onChange={(value) => changeInput(component.id, value)} />;
+        if (depreciation && component.id === "kategori") return <DepreciationCategoryControl id="page-input-kategori"
+          value={textValue(runtime.inputValues[component.id])} onChange={(value) => changeInput(component.id, value)}
+          loadCategories={categoryLookup} lookupScope={categoryLookup ? token : undefined} />;
         if (props.inputType === "text" && props.required !== true && !props.placeholder) props.placeholder = "Tümü";
-        return renderPageInput(component, props, {}, runtime);
+        return renderPageInput(component, props, {}, reportRuntime);
       };
       const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
+      const reportState = state?.loading ? "loading" : state?.error ? "error" : !state || neverRan(state) ? "waiting" : tableState?.rows.length ? "results" : "empty";
+      const reportAction = invalidRange || missingPeriod
+        ? { ...inlineReport.run, props: { ...inlineReport.run.props, disabledWhen: "1 == 1", disabledReason: periodHint } }
+        : inlineReport.run;
+      const reportFilterKey = JSON.stringify([...inlineReport.fields, ...(inlineReport.toggle ? [inlineReport.toggle] : [])].map((item) => runtime.inputValues[item.id]));
       const report = <ReportTemplate
         fields={inlineReport.fields.map((component) => ({ id: component.id, element: input(component) }))}
         toggle={inlineReport.toggle ? input(inlineReport.toggle) : undefined} dateHelp={dateHelp}
-        run={renderSlot(inlineReport.run)}
+        run={depreciation ? <div key={reportFilterKey}>{renderSlot(reportAction)}</div> : renderSlot(inlineReport.run)}
         result={renderSlot({ ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } })}
         notes={inlineReport.notes.map(renderSlot)}
-        state={state?.loading ? "loading" : state?.error ? "error" : !state || neverRan(state) ? "waiting" : tableState?.rows.length ? "results" : "empty"} />;
-      return <div className="free-template-page" ref={contentRef}>
+        state={reportState} depreciation={depreciation ? { onReset: resetReport, invalidRange, periodHint, rowCount: reportState === "results" ? tableState?.rows.length ?? 0 : 0 } : undefined} />;
+      return <div className={depreciation ? "free-template-page is-depreciation-report-page" : "free-template-page"} ref={contentRef}>
         {templateCommands(runtime, { exportRequiresRows: true })}
         <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={[]} reportBody={report}
           notices={<>

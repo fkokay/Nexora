@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, Table2 } from "lucide-react";
 import { useViewPageCommands } from "../commands/CommandProvider";
 import { CSV_EXPORT_COMMAND_ID } from "../custom-page/pageActions";
 import "./report-template.css";
@@ -13,20 +13,23 @@ type Props = {
   result: ReactNode;
   notes: ReactNode;
   state: ResultState;
+  depreciation?: { onReset: () => void; periodHint: string; invalidRange: boolean; rowCount: number };
 };
 
 /** A reusable body underneath the common FreeTemplate heading. All controls are supplied by the runtime. */
-export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, state }: Props) {
+export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, state, depreciation }: Props) {
   const commands = useViewPageCommands();
   const excel = commands?.export;
   const csv = commands?.more?.find((command) => command.id === CSV_EXPORT_COMMAND_ID);
   const canExport = state === "results" && !!excel?.run && !excel.disabledReason;
-  return <div className="nx-report-template">
+  return <div className={depreciation ? "nx-report-template is-depreciation-report" : "nx-report-template"}>
     <div className="nx-report-filters" style={{ "--report-field-count": fields.length } as CSSProperties} role="group" aria-label="Rapor parametreleri">
       {fields.map(({ id, element }) => <div key={id} className="nx-report-filter">{element}</div>)}
-      {dateHelp && <p className="nx-report-date-help">Her iki tarih için ayın ilk gününü seçin.</p>}
+      {dateHelp && !depreciation && <p className="nx-report-date-help">Her iki tarih için ayın ilk gününü seçin.</p>}
       {toggle && <div className="nx-report-toggle">{toggle}</div>}
+      {depreciation && <div className="nx-depreciation-reset"><button type="button" onClick={depreciation.onReset}>Sıfırla</button></div>}
       <div className="nx-report-run">{run}</div>
+      {depreciation?.periodHint && <p className="nx-report-date-help nx-depreciation-period-help" role={depreciation.invalidRange ? "alert" : undefined}>{depreciation.periodHint}</p>}
     </div>
     <section className="nx-report-results" aria-label="Sonuçlar" aria-busy={state === "loading"}>
       <header className="nx-report-results-heading">
@@ -34,21 +37,22 @@ export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, s
         {excel?.hidden !== true && <div className="nx-report-export">
           <button type="button" disabled={!canExport} aria-keyshortcuts="Control+E" title={!canExport ? excel?.disabledReason || "Aktarılacak rapor satırı yok." : "Excel · Ctrl+E"}
             onClick={() => { if (canExport) void excel.run?.(); }}>
-            <Download size={16} aria-hidden="true" /> Excel
+            {depreciation ? <Table2 size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />} Excel
           </button>
-          {canExport && csv?.run && <button type="button" onClick={() => void csv.run?.()}>CSV</button>}
+          {!depreciation && canExport && csv?.run && <button type="button" onClick={() => void csv.run?.()}>CSV</button>}
         </div>}
       </header>
       {state === "results" || state === "error" ? <div className="nx-report-grid">{result}</div> : (
         <div className="nx-report-empty" role="status">
-          <FileText size={30} strokeWidth={1.55} aria-hidden="true" />
+          <FileText size={depreciation ? 72 : 30} strokeWidth={1.55} aria-hidden="true" />
           <div>
             <strong>{state === "loading" ? "Rapor yükleniyor…" : state === "empty" ? "Seçilen filtrelerle kayıt bulunamadı." : "Rapor henüz getirilmedi."}</strong>
-            {state !== "loading" && <p>{state === "empty" ? "Filtreleri değiştirip yeniden deneyin." : "Parametreleri belirleyip raporu getirin."}</p>}
+            {state !== "loading" && <p>{state === "empty" ? "Filtreleri değiştirip yeniden deneyin." : depreciation ? "Dönemleri seçip Raporu getir’e tıklayın." : "Parametreleri belirleyip raporu getirin."}</p>}
           </div>
         </div>
       )}
       {(state === "results" || state === "empty") && notes}
+      {depreciation && <footer className="nx-depreciation-result-count" aria-live="polite">{depreciation.rowCount.toLocaleString("tr-TR")} kayıt</footer>}
     </section>
   </div>;
 }

@@ -1,16 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
 import { CommandProvider, useViewPageCommands } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
-import { isoToDisplay } from '../custom-page/dateInputModel';
+import { monthStartDate, reportMonth } from '../page-templates/DepreciationReportInputs';
+import { read, utils, type WorkBook } from 'xlsx';
 import catalog from './fixedAssetDepreciationReportOperations.fixture.json';
 
-const { api } = vi.hoisted(() => ({ api: vi.fn() }));
+const { api, workbooks } = vi.hoisted(() => ({ api: vi.fn(), workbooks: [] as Array<{ name: string; bytes: ArrayBuffer }> }));
 vi.mock('../erpApi', () => ({ api }));
+vi.mock('xlsx', async (importOriginal) => {
+  const xlsx = await importOriginal<typeof import('xlsx')>();
+  return { ...xlsx, writeFileXLSX: (book: WorkBook, name: string) => {
+    // Serialize the real workbook at the file-delivery boundary, without asking the browser to download.
+    workbooks.push({ name, bytes: xlsx.write(book, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer });
+  } };
+});
+
 
 const KEY = 'fixed-asset-depreciation-report';
 const standard = JSON.parse(readFileSync(resolve(process.cwd(), `../../src/Hosts/AIERP.Api/SystemPages/Standards/${KEY}.json`), 'utf8')) as any;
@@ -22,10 +31,18 @@ const ExportState = () => {
   return <span data-testid="report-export-command">{command?.run && !command.disabledReason ? "ready" : "blocked"}</span>;
 };
 let urls: string[] = [];
-beforeEach(() => { urls = []; api.mockReset(); localStorage.clear(); });
+beforeEach(() => { urls = []; workbooks.length = 0; api.mockReset(); localStorage.clear(); });
 afterEach(cleanup);
 
 describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
+  it('uses canonical calendar months and rejects invalid periods before generating an API date', () => {
+    expect(monthStartDate('2028-02')).toBe('2028-02-01');
+    expect(monthStartDate('2026-13')).toBe('');
+    expect(monthStartDate('2026-02-02')).toBe('');
+    expect(monthStartDate('9999-12')).toBe('');
+    expect(reportMonth('2026-02-01')).toBe('2026-02');
+  });
+
   it('offers period, category and book filters through the catalog operation', () => {
     const names = new Set(catalog.operations.map((x) => x.name));
     expect(standard.stage).toBe('preview');
@@ -59,11 +76,11 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByRole('button', { name: /Kaydet/ })).toBeNull();
     for (const [id, iso] of [['donem', '2026-01-01'], ['bitis', '2026-02-01']]) {
       const input = document.getElementById(`page-input-${id}`) as HTMLInputElement;
-      fireEvent.change(input, { target: { value: isoToDisplay(iso) } });
+      fireEvent.change(input, { target: { value: iso.slice(0, 7) } });
       fireEvent.blur(input);
     }
     fireEvent.change(screen.getByRole('combobox', { name: 'Defter' }), { target: { value: 'tax' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Kategori' }), { target: { value: 'Makine' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kategori' }), { target: { value: 'Makine' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Elden çıkarılanları göster' }));
     const run = screen.getByRole('button', { name: 'Raporu getir' });
     await waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
@@ -77,11 +94,29 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     expect(document.body.textContent).not.toContain('{"');
     expect(screen.queryByRole('button', { name: 'Yenile' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Excel' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByRole('button', { name: 'CSV' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'CSV' })).toBeNull();
     expect(screen.getByTestId('report-export-command').textContent).toBe('ready');
     for (const label of ['Kategori', 'Maliyet', 'Dönem başı birikmiş', 'Dönem amortismanı', 'Dönem sonu birikmiş', 'Net defter', 'Vergi amortismanı', 'Fark']) {
       expect(screen.getByRole('columnheader', { name: new RegExp(label, 'i') })).toBeTruthy();
     }
+    fireEvent.click(screen.getByRole('button', { name: 'Excel' }));
+    await waitFor(() => expect(workbooks).toHaveLength(1));
+    const exported = workbooks[0];
+    expect(exported.name).toMatch(/\.xlsx$/i);
+    const workbook = read(exported.bytes, { type: 'array' });
+    const cells = utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+    expect(cells[0]?.slice(0, 2)).toEqual(['Kategori', 'Maliyet']);
+    expect(cells.slice(1).map((line) => line.slice(0, 2))).toEqual([['Makine', 1000], ['Taşıt', 500]]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Defter' }), { target: { value: 'both' } });
+    expect(screen.queryByText('1.500')).toBeNull();
+    expect(screen.getByTestId('report-export-command').textContent).toBe('blocked');
+    expect((screen.getByRole('button', { name: 'Excel' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    expect((document.getElementById('page-input-donem') as HTMLInputElement).value).toBe('');
+    expect((screen.getByRole('combobox', { name: 'Defter' }) as HTMLSelectElement).value).toBe('accounting');
+    expect((screen.getByRole('combobox', { name: 'Kategori' }) as HTMLInputElement).value).toBe('');
+    expect((screen.getByRole('checkbox', { name: 'Elden çıkarılanları göster' }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('Rapor henüz getirilmedi.')).toBeTruthy();
   });
 
   it('shows a distinct empty state after running with no rows and does not offer exports', async () => {
@@ -94,13 +129,45 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     render(<CommandProvider><KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt} /><ExportState /></KeepAliveViews></CommandProvider>);
     await screen.findByText('Rapor henüz getirilmedi.');
     for (const id of ['donem', 'bitis']) {
-      fireEvent.change(document.getElementById(`page-input-${id}`)!, { target: { value: '01.11.2026' } });
+      fireEvent.change(document.getElementById(`page-input-${id}`)!, { target: { value: '2026-11' } });
     }
     fireEvent.click(screen.getByRole('button', { name: 'Raporu getir' }));
     await screen.findByText('Seçilen filtrelerle kayıt bulunamadı.');
     expect((screen.getByRole('button', { name: 'Excel' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'CSV' })).toBeNull();
     expect(screen.getByTestId('report-export-command').textContent).toBe('blocked');
+  });
+
+  it('blocks reversed ranges and ignores an older response after reset', async () => {
+    let resolveOld: ((value: unknown) => void) | undefined;
+    api.mockImplementation(async (endpoint: string) => {
+      if (endpoint.endsWith('/published')) return { id: 'sp', code: '@' + KEY, name: standard.title, revision: 1, forms: [],
+        rights: { view: true }, source: 'standard', definitionJson: JSON.stringify(standard.definition) };
+      if (endpoint === '/api/custom-pages/erp-operations') return catalog;
+      urls.push(endpoint);
+      if (urls.length === 1) return new Promise((resolve) => { resolveOld = resolve; });
+      return { rows: [row('Yeni makine grubu', 7000)] };
+    });
+    render(<CommandProvider><KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt} /><ExportState /></KeepAliveViews></CommandProvider>);
+    await screen.findByText('Rapor henüz getirilmedi.');
+    const setMonth = (id: string, value: string) => fireEvent.change(document.getElementById('page-input-' + id)!, { target: { value } });
+    setMonth('donem', '2026-12');
+    setMonth('bitis', '2026-11');
+    expect(screen.getByRole('alert').textContent).toBe('Bitiş dönemi başlangıç döneminden önce olamaz.');
+    expect((screen.getByRole('button', { name: 'Raporu getir' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(urls).toEqual([]);
+    setMonth('bitis', '2026-12');
+    fireEvent.click(screen.getByRole('button', { name: 'Raporu getir' }));
+    await waitFor(() => expect(resolveOld).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    expect(screen.getByTestId('report-export-command').textContent).toBe('blocked');
+    setMonth('donem', '2027-01'); setMonth('bitis', '2027-02');
+    fireEvent.click(screen.getByRole('button', { name: 'Raporu getir' }));
+    await screen.findByText('Yeni makine grubu');
+    await act(async () => { resolveOld?.({ rows: [row('Eski gecikmiş sonuç', 10000)] }); });
+    await waitFor(() => expect(screen.queryByText('Eski gecikmiş sonuç')).toBeNull());
+    expect(screen.getByText('Yeni makine grubu')).toBeTruthy();
+    expect(screen.getByTestId('report-export-command').textContent).toBe('ready');
   });
 
   it('leaves catalog-denied reads unavailable and never exports an unauthorized result', async () => {
@@ -114,7 +181,7 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     render(<CommandProvider><KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt} /><ExportState /></KeepAliveViews></CommandProvider>);
     await screen.findByText('Rapor henüz getirilmedi.');
     for (const id of ['donem', 'bitis']) {
-      fireEvent.change(document.getElementById(`page-input-${id}`)!, { target: { value: '01.11.2026' } });
+      fireEvent.change(document.getElementById(`page-input-${id}`)!, { target: { value: '2026-11' } });
     }
     const action = screen.getByRole('button', { name: 'Raporu getir' }) as HTMLButtonElement;
     await waitFor(() => expect(action.disabled).toBe(true));
