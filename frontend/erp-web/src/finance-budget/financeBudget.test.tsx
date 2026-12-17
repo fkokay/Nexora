@@ -128,6 +128,29 @@ const createVisible = () => bar().querySelector<HTMLElement>('[data-command="new
 // ---
 
 describe('Bütçe Planlama (characterization)', () => {
+  it('opens one new-draft heading and one action pair, updates the grid total, and cancels without writing', async () => {
+    renderScreen(<FinanceBudgetPage token="t" role="TenantAdmin" />);
+    await settle(900);
+    await startNew();
+    expect(screen.getAllByRole('heading', { level: 1 }).map(node => node.textContent)).toEqual(['Yeni bütçe taslağı']);
+    const form = screen.getByRole('form', { name: 'Yeni bütçe taslağı' });
+    expect(within(form).getAllByRole('button', { name: 'Kaydet', exact: true })).toHaveLength(1);
+    expect(within(form).getAllByRole('button', { name: 'Vazgeç', exact: true })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Kaydet', exact: true })).toHaveLength(1);
+    expect((within(form).getByLabelText('Baz para birimi') as HTMLInputElement).readOnly).toBe(true);
+    fillNewDraft();
+    fireEvent.click(within(form).getByRole('button', { name: 'Satır ekle' }));
+    fireEvent.change(within(form).getByLabelText('Satır 2 hesap'), { target: { value: 'a770' } });
+    fireEvent.change(within(form).getByLabelText('Satır 2 plan tutarı'), { target: { value: '350.25' } });
+    expect(within(form).getByText('Toplam plan: 2.850,25 TRY')).toBeTruthy();
+    expect(within(form).getByText('2 satır')).toBeTruthy();
+    fireEvent.click(within(form).getByRole('button', { name: 'Vazgeç' }));
+    const confirm = screen.getByRole('alertdialog');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Taslağı bırak' }));
+    await settle(100);
+    expect(screen.queryByRole('form', { name: 'Yeni bütçe taslağı' })).toBeNull();
+    expect(fetchCalls.filter(record => record.method !== 'GET')).toEqual([]);
+  });
   it('resets the status filter without opening a budget', async () => {
     renderScreen(<FinanceBudgetPage token="t" role="TenantAdmin" />);
     await settle(900);

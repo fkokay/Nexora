@@ -1,0 +1,102 @@
+/* Approved new-draft design. Existing planning list, detail and saved draft editor are not affected. */
+#root .budget-draft-form {
+  --bd-ink: #0a192f;
+  --bd-paper: #f8f9fa;
+  --bd-accent: #f6c23e;
+  --bd-line: color-mix(in srgb, var(--bd-ink) 20%, var(--bd-paper));
+  --bd-soft: color-mix(in srgb, var(--bd-ink) 6%, var(--bd-paper));
+  --bd-muted: color-mix(in srgb, var(--bd-ink) 70%, var(--bd-paper));
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 20px 12px 22px;
+  color: var(--bd-ink);
+  background: var(--bd-paper);
+}
+html[data-theme="dark"] #root .budget-draft-form {
+  --bd-ink: #f8f9fa;
+  --bd-paper: #0a192f;
+}
+#root .budget-draft-form :is(h1, h2, p) { margin: 0; }
+#root .budget-draft-form .budget-draft-heading {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 5px 0 12px; background: transparent !important;
+}
+#root .app-shell .budget-draft-form .budget-draft-heading h1 {
+  font-size: 32px !important; font-weight: 700 !important; line-height: 1.15; letter-spacing: -.035em;
+}
+#root .budget-draft-form .budget-draft-heading p { margin-top: 6px; color: var(--bd-muted); font-size: 13px; }
+#root .budget-draft-form .budget-draft-actions { display: flex; gap: 10px; align-items: center; }
+#root .app-shell .budget-draft-form .budget-draft-button {
+  display: inline-flex; gap: 6px; justify-content: center; align-items: center; min-height: 38px; padding: 6px 12px;
+  border: 1px solid var(--bd-line); border-radius: 6px; background: var(--bd-paper) !important; color: var(--bd-ink) !important;
+  font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer; box-shadow: none !important;
+}
+#root .app-shell .budget-draft-form .budget-draft-button.is-primary {
+  color: #0a192f !important; background: var(--bd-accent) !important; border-color: var(--bd-accent);
+}
+#root .app-shell .budget-draft-form .budget-draft-button:disabled { opacity: .55; cursor: not-allowed; }
+#root .app-shell .budget-draft-form :is(input, select, button):focus-visible { outline: 2px solid var(--bd-accent); outline-offset: 1px; box-shadow: none !important; }
+#root .budget-draft-form .budget-draft-box {
+  min-width: 0; padding: 17px 20px; border: 1px solid var(--bd-line); border-radius: 8px;
+  background: var(--bd-paper); overflow: hidden;
+}
+#root .app-shell .budget-draft-form h2 { font-size: 17px !important; font-weight: 700 !important; line-height: 1.25; }
+#root .budget-draft-form .budget-draft-identity {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 890px; margin-top: 11px;
+}
+#root .budget-draft-form :is(.budget-draft-identity, .budget-draft-grid-row) label {
+  display: grid; gap: 4px; min-width: 0; margin: 0; color: var(--bd-ink); font-size: 12px; font-weight: 600;
+}
+#root .app-shell .budget-draft-form :is(input, select) {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 36px; min-height: 36px; padding: 0 9px;
+  border: 1px solid var(--bd-line); border-radius: 6px; background: var(--bd-paper) !important;
+  color: var(--bd-ink) !important; font-size: 13px; font-weight: 400; line-height: 1.25; box-shadow: none !important;
+}
+#root .budget-draft-form .budget-draft-entries { padding: 0; }
+#root .budget-draft-form .budget-draft-entries-title {
+  display: flex; min-width: 0; justify-content: space-between; align-items: start; gap: 10px;
+  padding: 16px 20px 18px;
+}
+#root .budget-draft-form .budget-draft-entries-title p { margin-top: 6px; color: var(--bd-muted); font-size: 13px; }
+#root .budget-draft-form :is(.budget-draft-grid-head, .budget-draft-grid-row) {
+  display: grid; grid-template-columns: minmax(0, 2.16fr) minmax(118px, .96fr) minmax(100px, .96fr) minmax(0, 1.24fr) 36px;
+  gap: 16px; align-items: end; padding: 8px 12px;
+}
+#root .budget-draft-form .budget-draft-grid-head {
+  padding-block: 10px; background: #0a192f; color: #f8f9fa; font-size: 12px; font-weight: 650;
+}
+html[data-theme="dark"] #root .budget-draft-form .budget-draft-grid-head { background: var(--bd-soft); }
+#root .budget-draft-form .budget-draft-grid-row label > span { display: none; }
+#root .budget-draft-form .budget-draft-grid-row .budget-draft-row-tools button { width: 36px; min-height: 36px; padding: 0; }
+#root .budget-draft-form .budget-draft-footer {
+  display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 14px 20px 16px;
+  color: var(--bd-ink); font-size: 12px;
+}
+#root .budget-draft-form .budget-draft-footer strong { font-size: 14px; font-variant-numeric: tabular-nums; text-align: end; }
+#root .budget-draft-form .budget-draft-note, #root .budget-draft-form .budget-draft-warning {
+  color: var(--bd-muted); font-size: 12px; line-height: 1.45;
+}
+#root .budget-draft-form .budget-draft-warning { padding: 0 20px 12px; }
+@media (max-width: 760px) {
+  #root .budget-draft-form { padding: 12px 8px 20px; gap: 11px; }
+  #root .budget-draft-form .budget-draft-heading { flex-wrap: wrap; gap: 9px; }
+  #root .app-shell .budget-draft-form .budget-draft-heading h1 { font-size: 25px !important; }
+  #root .budget-draft-form .budget-draft-actions { margin-inline-start: auto; }
+  #root .budget-draft-form .budget-draft-box { padding: 13px 12px; }
+  #root .budget-draft-form .budget-draft-identity { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #root .budget-draft-form .budget-draft-entries { padding: 0; }
+  #root .budget-draft-form .budget-draft-entries-title { padding: 12px; }
+  #root .budget-draft-form .budget-draft-grid-head { display: none; }
+  #root .budget-draft-form .budget-draft-grid-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 36px; gap: 8px; border-top: 1px solid var(--bd-line); padding: 11px 12px;
+  }
+  #root .budget-draft-form .budget-draft-grid-row label:first-child { grid-column: 1 / -1; }
+  #root .budget-draft-form .budget-draft-grid-row label:nth-child(2) { grid-column: 1; }
+  #root .budget-draft-form .budget-draft-grid-row label:nth-child(3) { grid-column: 2 / -1; }
+  #root .budget-draft-form .budget-draft-grid-row label:nth-child(4) { grid-column: 1 / 3; }
+  #root .budget-draft-form .budget-draft-grid-row label > span { display: block; font-size: 11px; }
+  #root .budget-draft-form .budget-draft-footer { padding: 11px 12px; }
+}

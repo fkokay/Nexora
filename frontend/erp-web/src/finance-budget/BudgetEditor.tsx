@@ -8,7 +8,7 @@ import {
 import "../finance-record-forms.css";
 
 
-type Props = {
+export type BudgetEditorProps = {
   selected: PlanView | null;
   name: string;
   year: number;
@@ -44,7 +44,7 @@ export default function BudgetEditor({
   onRemoveLine,
   onCancel,
   onSubmit,
-}: Props) {
+}: BudgetEditorProps) {
   const saveBlocked =
     controlsLocked ||
     !baseCurrency ||
