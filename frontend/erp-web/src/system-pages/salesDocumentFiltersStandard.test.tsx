@@ -54,7 +54,7 @@ for (const entry of cases) {
       fireEvent.click(customer);
       const dialog = await screen.findByRole('dialog', { name: 'Cari seç' }, T);
       fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'Sentetik' } });
-      fireEvent.click(await within(dialog).findByRole('option', { name: /C-2 · Sentetik müşteri/ }, T));
+      fireEvent.click(await within(dialog).findByRole('option', { name: /C-2.*Sentetik müşteri/ }, T));
       await waitFor(() => expect(customer.textContent).toContain('C-2 · Sentetik müşteri'), T);
     }
     await choose('Durum', entry.option);
