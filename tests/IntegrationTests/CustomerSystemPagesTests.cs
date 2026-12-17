@@ -28,7 +28,7 @@ public sealed class CustomerSystemPagesTests
     private static readonly string[] Operations =
     [
         "cari.listele", "cari.getir", "cari.olustur", "cari.guncelle", "cari.pasifeAl", "cari.aktifEt", "cari.bakiye", "cari.adresleri",
-        "cari.anaFirmaSecenekleri", "cari.gruplar", "cari.ozelAlanTanimlari", "cari.ozelAlanDegerleri", "cari.ozelAlanKaydet", "cari.iller",
+        "cari.anaFirmaSecenekleri", "cari.gruplar", "cari.grup.guncelle", "cari.ozelAlanTanimlari", "cari.ozelAlanDegerleri", "cari.ozelAlanKaydet", "cari.iller",
         "cari.ilceler", "cari.adres.ekle", "cari.adres.guncelle", "cari.adres.pasifeAl", "cari.adres.aktifEt", "cari.ekstre", "cari.sayaclar",
         "cari.dovizler", "cari.listeDovizleri", "cari.fiyatListeleri", "cari.acikFaturalar"
     ];
