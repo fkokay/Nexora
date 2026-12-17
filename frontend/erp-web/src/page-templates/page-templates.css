@@ -655,3 +655,14 @@ html[data-theme="dark"] .list-row-menu-item:not(:disabled):focus-visible { outli
 #root .app-shell [data-commerce-saved] .tenant-page-grid .advanced-grid[data-commerce-detail] > :is(.advanced-grid-scroll, .advanced-grid-footer, .list-workspace-pager) {
   border-block-start: 1px solid var(--nx-line) !important;
 }
+
+
+/* Keep stock pickers and numeric entries on one baseline in purchase and sales document lines. */
+#root .app-shell .belge-template-page .advanced-grid.advanced-grid-document-editor .tenant-page-grid-table > tbody > tr > td { vertical-align: middle; }
+#root .app-shell .belge-template-page .advanced-grid.advanced-grid-document-editor .tenant-page-grid-table > tbody > tr > td
+  :is(.searchable-record-trigger, input:not(.searchable-record-validity):not([type="checkbox"]), select) {
+  box-sizing: border-box;
+  height: var(--nx-record-field-h, 40px);
+  min-height: var(--nx-record-field-h, 40px);
+  min-width: 0;
+}

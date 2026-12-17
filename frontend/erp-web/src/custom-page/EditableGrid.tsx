@@ -42,7 +42,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   disabled: boolean; disabledReason: string; loading: boolean; error?: string; matrixPreviewCount?: number; style: CSSProperties;
   /** Seçim sütununun düzenlenebilir hücresi (yoksa hücre metin girişi gibi çizilir). */
   pickerFor?: (column: GridColumn, draft: GridDraft) => GridPicker;
-  renderPicker?: (column: GridColumn, control: { id: string; label: string; value: string; picker: GridPicker }) => ReactNode;
+  renderPicker?: (column: GridColumn, control: { id: string; label: string; value: string; picker: GridPicker; draft: GridDraft }) => ReactNode;
   /** Seçim sütununun salt okunur metni: değerin seçenek etiketi (kaynak satırlar ve readOnly sütun). */
   pickerLabel?: (column: GridColumn, value: string, draft?: GridDraft) => string;
   /** Sütun toplamları (`totals`): sütun kodu → toplam; boşsa alt satır çizilmez. */
@@ -76,7 +76,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
       if (column.rules.readOnly || !pickerFor) return <td key={column.code}>{(pickerLabel ? pickerLabel(column, value, draft) : value) || "—"}</td>;
       const picker = pickerFor(column, draft);
       return <td key={column.code} data-column={column.code} className={`tenant-page-grid-picker${message ? " is-invalid" : ""}`}>
-        {renderPicker?.(column, { id: inputId, label, value, picker }) ?? <LookupInput inputId={inputId} label="" ariaLabel={label} raw={value} placeholder="" allowClear={!column.rules.required} disabled={disabled} floating
+        {renderPicker?.(column, { id: inputId, label, value, picker, draft }) ?? <LookupInput inputId={inputId} label="" ariaLabel={label} raw={value} placeholder="" allowClear={!column.rules.required} disabled={disabled} floating
           options={picker.options} loading={picker.loading} error={picker.error} selected={picker.selected}
           onChange={picker.onChange} onSearch={picker.onSearch} onOpen={picker.onOpen} />}
         {message && <small className="tenant-page-input-error">{message}</small>}

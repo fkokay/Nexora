@@ -1,5 +1,7 @@
 import { api } from "../erpApi";
 import AdvancedDataGrid from "../AdvancedDataGrid";
+import SearchableRecordPicker from "../SearchableRecordPicker";
+import type { ReceiptOption } from "../supplier-invoice-draft/types";
 import { documentLineWidth } from "../document-detail/documentLineWidths";
 import { CommerceDetailGridContext } from "../document-detail/CommerceDetailGridContext";
 import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
@@ -18,10 +20,11 @@ import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
 import { LookupInput, type LookupOption } from "../custom-page/LookupInput";
 import { emptyGridState, gridReducer, type GridAction, type GridColumn, type GridDraft, type GridState } from "../custom-page/gridState";
 import { DocumentRecordPicker } from "./DocumentRecordPicker";
+import { DocumentStockUnitPicker } from "./DocumentStockUnitPicker";
 import { PageShell, type ShellAction } from "./PageShell";
 import { approveSalesOrder, decideSalesOrder, warningsText } from "../sales/orderApproval";
 import {
-  bindingOf, DOCUMENT_BINDINGS, fillLine, loadCustomFieldDefinitions, loadDocument, loadDocumentModel, loadSampleDocument, lookupLabel, runCreation, runTransition,
+  bindingOf, DOCUMENT_BINDINGS, fillLine, loadCustomFieldDefinitions, loadDocument, loadDocumentModel, loadSampleDocument, lookupLabel, purchaseInvoiceAmounts, runCreation, runTransition,
   SALES_INVOICE_CUSTOMERS_OPERATION, saveDocument, searchOptions, type BelgeDocument, type CustomFieldDefinition, type DocumentBinding, type DocumentModel, type OrderPreview,
   type PreviewLineRequest,
 } from "./documentApi";
@@ -69,6 +72,7 @@ function rowsOf(document: BelgeDocument | null): GridState {
   const rows: GridDraft[] = (document?.doc.lines ?? []).map((line) => ({
     key: `satir-${line.lineNumber}`,
     cells: {
+      standalonePurchaseReceiptLineId: line.standalonePurchaseReceiptLineId ?? "",
       stockItemId: line.stockItemId, stockCode: line.stockCode ?? "", stockName: line.stockName ?? "", quantity: String(line.quantity ?? ""), unitCode: line.enteredUnitCode ?? line.unitCode,
       unitPrice: String(line.enteredUnitPrice ?? line.unitPrice ?? ""), currencyCode: line.enteredCurrencyCode ?? currency,
       discountPercent: String(line.discountPercent ?? ""), vatPercent: String(line.vatPercent ?? ""), isVatIncluded: !!line.isVatIncluded,
@@ -90,21 +94,27 @@ function rowsOf(document: BelgeDocument | null): GridState {
   return { ...state, rows, nextKey: rows.length + 1 };
 }
 
+const hasValidUnitPrice = (draft: GridDraft) => Boolean(String(draft.cells.unitPrice ?? "").trim()) && num(draft.cells.unitPrice) >= 0;
+
 /** Satırın sunucuya gidecek hâli; stok ya da miktar eksikse null (hesaba ve kayda girmez). */
 function lineRequest(draft: GridDraft, binding: DocumentBinding): PreviewLineRequest | null {
   const quantity = num(draft.cells.quantity), price = num(draft.cells.unitPrice);
   if (binding.invoiceDraft) {
-    if (!String(draft.cells.description ?? "").trim() || !draft.cells.expenseAccountId || !(quantity > 0) || !(price >= 0)) return null;
+    const receiptLineId = String(draft.cells.standalonePurchaseReceiptLineId ?? "");
+    const expenseAccountId = String(draft.cells.expenseAccountId ?? "");
+    if (!String(draft.cells.description ?? "").trim() || Boolean(receiptLineId) === Boolean(expenseAccountId)
+      || !(quantity > 0) || !String(draft.cells.unitPrice ?? "").trim() || !(price >= 0)) return null;
     const vatRate = num(draft.cells.vatRate);
-    return { rowKey: draft.key, description: String(draft.cells.description), expenseAccountId: String(draft.cells.expenseAccountId ?? "") || undefined,
+    return { rowKey: draft.key, description: String(draft.cells.description), expenseAccountId: expenseAccountId || undefined, standalonePurchaseReceiptLineId: receiptLineId || undefined,
       quantity, unitPrice: price, discountPercent: 0, vatPercent: Number.isFinite(vatRate) ? vatRate : 0,
       unitCode: String(draft.cells.unitCode ?? "") || undefined };
   }
   const unpriced = binding.unpricedLines === true;
   const free = draft.cells.isFreeOfCharge === true;
   // Delivery lines may omit price; free or unpriced lines send empty price fields.
-  const noPrice = unpriced && (free || !(price >= 0));
-  if (!draft.cells.stockItemId || !(quantity > 0) || (!noPrice && !(price >= 0))) return null;
+  const hasPrice = hasValidUnitPrice(draft);
+  const noPrice = unpriced && (free || !hasPrice);
+  if (!draft.cells.stockItemId || !(quantity > 0) || (!noPrice && (!(price >= 0) || (binding.kind !== "inventory-transfer" && !hasPrice)))) return null;
   const discount = num(draft.cells.discountPercent), vat = num(draft.cells.vatPercent);
   return {
     rowKey: draft.key, stockItemId: String(draft.cells.stockItemId), quantity, unitPrice: noPrice ? (null as unknown as number) : price,
@@ -178,6 +188,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const [definitionsFailed, setDefinitionsFailed] = useState(false);
   // Satır anahtarı → son istenen stok: geç gelen doldurma yanıtı yeni seçimin üstüne yazmaz.
   const fillFor = useRef<Record<string, string>>({});
+  const unitChangedFor = useRef<Record<string, string>>({});
   const transferRequestId = useRef(crypto.randomUUID());
   const standaloneInvoice = documentCode === "satis.fatura" && !orderId && !isPreview;
   const invoicePosting = useStandaloneInvoicePosting(standaloneInvoice ? token : undefined);
@@ -191,6 +202,23 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const [grid, setGrid] = useState<GridState>(() => emptyGridState());
   const [available, setAvailable] = useState<Record<string, string>>({});
   const [pickers, setPickers] = useState<Record<string, Picker>>({});
+  const [receiptPick, setReceiptPick] = useState<{ url: string; items?: ReceiptOption[]; error?: string } | null>(null);
+  const receiptQuery = binding.invoiceDraft && !isPreview && !previewState && header.customerId && header.values.invoiceDate
+    && (!doc || doc.doc.status === "Draft")
+    ? "/api/purchasing/standalone-invoices/receipts?" + new URLSearchParams({
+      supplierId: header.customerId, invoiceDate: header.values.invoiceDate, ...(orderId ? { draftId: orderId } : {}),
+    }) : "";
+  const receiptOptions = receiptPick?.url === receiptQuery ? receiptPick : null;
+  useEffect(() => {
+    if (!receiptQuery) return;
+    let active = true;
+    void api<ReceiptOption[]>(receiptQuery, token).then((items) => {
+      if (active) setReceiptPick({ url: receiptQuery, items });
+    }, () => {
+      if (active) setReceiptPick({ url: receiptQuery, error: "Mal kabul satırları yüklenemedi. Yenileyip tekrar deneyin." });
+    });
+    return () => { active = false; };
+  }, [receiptQuery, token]);
   const projectSearch = useRef<symbol | null>(null);
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -215,7 +243,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     Promise.all([loadDocumentModel(documentCode, token), documentLoad, definitionsLoad, prefillLoad])
       .then(([loadedModel, loadedDoc, loadedDefinitions, prefill]) => {
         if (!alive) return;
-        setDefinitionsFailed(failedDefinitions); setDirty(false); fillFor.current = {};
+        setDefinitionsFailed(failedDefinitions); setDirty(false); fillFor.current = {}; unitChangedFor.current = {};
         setModel(loadedModel); setDoc(loadedDoc); setDefinitions(loadedDefinitions.filter((d) => d.isActive !== false));
         setHeader(headerOf(binding, loadedDoc)); setGrid(rowsOf(loadedDoc)); setAvailable({});
         if (prefill) {
@@ -316,7 +344,23 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   }, [dirty, preview, doc]);
 
   const currency = preview?.currencyCode ?? doc?.amounts.currencyCode ?? (header.currencyCode || "TRY");
-  const totals = preview
+  const purchaseDraftLines = binding.invoiceDraft && dirty
+    ? linesToCalculate.map((line) => ({ ...purchaseLineState(line), rate: line.vatPercent })) : [];
+  const purchaseDraftTotals = (() => {
+    if (!purchaseDraftLines.length || purchaseDraftLines.some((line) => line.manualChange)) return null;
+    const vat = new Map<number, { rate: number; taxableAmount: number; amount: number }>();
+    const sum = (key: "subtotal" | "discountAmount" | "taxAmount" | "total") =>
+      purchaseDraftLines.reduce((n, line) => n + Math.round(line.amounts[key] * 100), 0) / 100;
+    for (const { amounts, rate } of purchaseDraftLines) {
+      const current = vat.get(rate) ?? { rate, taxableAmount: 0, amount: 0 };
+      current.taxableAmount += amounts.subtotal - amounts.discountAmount;
+      current.amount += amounts.taxAmount;
+      vat.set(rate, current);
+    }
+    return { subtotal: sum("subtotal"), discountTotal: sum("discountAmount"), taxTotal: sum("taxAmount"),
+      grandTotal: sum("total"), vat: [...vat.values()].sort((a, b) => a.rate - b.rate) };
+  })();
+  const totals = binding.invoiceDraft && dirty ? purchaseDraftTotals : preview
     ? { subtotal: preview.subtotal, discountTotal: preview.discountTotal, taxTotal: preview.taxTotal, grandTotal: preview.grandTotal,
       vat: preview.taxes.filter((t) => t.code === "VAT").sort((a, b) => a.rate - b.rate).map((t) => ({ rate: t.rate, taxableAmount: t.taxableAmount, amount: t.amount })) }
     : dirty ? null : doc?.amounts ?? null;
@@ -339,9 +383,17 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       });
   };
 
+  const lineUsesStockUnits = documentCode === "satinalma.siparis" ||
+    model?.lineColumns.some((column) => column.code === "unitCode" && column.optionsOperation === "stok.kart.birimleri");
+
   /** Stok seçilince modelin "dolanlar" listesi sunucudan doldurulur (birim, fiyat, KDV, iskonto, döviz, kullanılabilir). */
   const pickStock = (draft: GridDraft, value: string, label: string) => {
     edit(draft.key, "stockItemId", value, label);
+    if (lineUsesStockUnits && value !== draft.cells.stockItemId) {
+      delete unitChangedFor.current[draft.key];
+      dispatch({ type: "edit", key: draft.key, code: "unitCode", value: "" });
+      dispatch({ type: "edit", key: draft.key, code: "unitPrice", value: "" });
+    }
     // Talep satırı bağı yalnız aynı stokta geçerlidir.
     if (draft.cells.salesRequestLineNumber && value !== draft.cells.stockItemId) dispatch({ type: "edit", key: draft.key, code: "salesRequestLineNumber", value: "" });
     dispatch({ type: "edit", key: draft.key, code: "exchangeRate", value: "" });
@@ -354,6 +406,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       if (fillFor.current[draft.key] !== value) return;
       for (const code of fills) {
         if (!(code in values) || values[code] == null) continue;
+        // List prices are per base unit. Do not apply one to an explicitly chosen alternate unit.
+        if ((code === "unitCode" || code === "unitPrice") && unitChangedFor.current[draft.key] === value) continue;
         if (code === "availableQuantity") setAvailable((a) => ({ ...a, [draft.key]: String(values[code]) }));
         else dispatch({ type: "edit", key: draft.key, code, value: String(values[code]) });
       }
@@ -369,11 +423,15 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     { code: "stockName", label: "Stok Adı" },
   ] as const;
   const gridColumns: GridColumn[] = [
+    ...(binding.invoiceDraft && (!doc || doc.doc.status === "Draft") ? [
+      gridColumn("standalonePurchaseReceiptLineId", "Stok Seçimi", "lookup", false, false),
+    ] : []),
     ...(binding.invoiceDraft ? stockIdentityColumns.map(({ code, label }): GridColumn => ({
       ...gridColumn(code, label, "text", false, false),
       rules: { required: false, unique: false, upperCase: false, readOnly: true },
     })) : []),
-    ...columns.map((c) => gridColumn(c.code, layout.columnLabels[c.code] ?? c.label, c.type, c.calculated, c.required)),
+    ...columns.map((c) => gridColumn(c.code, layout.columnLabels[c.code] ?? c.label,
+      c.code === "unitCode" && lineUsesStockUnits ? "lookup" : c.type, c.calculated, c.required)),
   ];
   const lineWidths = gridColumns.map(({ code, inputType }) => documentLineWidth(code, inputType));
   const pickerFor = (column: GridColumn, draft: GridDraft): GridPicker => {
@@ -409,7 +467,22 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       : `${source} → ${documentCurrency}`;
     return { text, unit: `${source}→${documentCurrency}` };
   };
+  function purchaseLineState(line: PreviewLineRequest) {
+    const old = doc?.doc.lines.find((item) => `satir-${item.lineNumber}` === line.rowKey);
+    if (!old) return { amounts: purchaseInvoiceAmounts(line.quantity, line.unitPrice, line.vatPercent), manualChange: false };
+    const prior = { subtotal: old.lineSubtotal, discountAmount: old.discountAmount, taxAmount: old.taxAmount, total: old.lineTotal };
+    const oldVat = old.vatRate ?? old.vatPercent ?? 0;
+    if (old.quantity === line.quantity && old.unitPrice === line.unitPrice && oldVat === line.vatPercent)
+      return { amounts: prior, manualChange: false };
+    const calculated = purchaseInvoiceAmounts(old.quantity, old.unitPrice, oldVat);
+    return { amounts: purchaseInvoiceAmounts(line.quantity, line.unitPrice, line.vatPercent),
+      manualChange: Object.entries(prior).some(([k, v]) => Math.abs(v - calculated[k as keyof typeof prior]) > 0.001) };
+  }
   const calcText = (column: GridColumn, draft: GridDraft) => {
+    if (binding.invoiceDraft && dirty && column.code === "total") {
+      const line = lineRequest(draft, binding);
+      return line ? money(purchaseLineState(line).amounts.total, currency) : "-";
+    }
     if (column.code === "availableQuantity") return available[draft.key] ?? "—";
     if (column.code === "deliveredQuantity") return String(draft.cells.deliveredQuantity ?? "—");
     const value = lineAmounts[draft.key]?.[column.code];
@@ -430,7 +503,20 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     if (supplierPending) return;
     const sent = lines.filter((x): x is PreviewLineRequest => !!x);
     if (binding.kind !== "inventory-transfer" && !header.customerId && !header.prospectCustomerName) { setMessage({ tone: "error", text: binding.code.startsWith("satinalma.") ? "Tedarikçi seçin." : "Müşteri seçin." }); return; }
-    if (binding.invoiceDraft && sent.length !== grid.rows.length) { setMessage({ tone: "error", text: "Her fatura satırında açıklama, pozitif miktar, fiyat ve gider hesabı girin." }); return; }
+    if (!binding.invoiceDraft && !binding.unpricedLines && binding.kind !== "inventory-transfer" &&
+      grid.rows.some((row) => row.cells.stockItemId && !hasValidUnitPrice(row))) {
+      setMessage({ tone: "error", text: "Stok seçilen her satır için seçili birime ait birim fiyatı girin." }); return;
+    }
+    if (binding.invoiceDraft && sent.length !== grid.rows.length) { setMessage({ tone: "error", text: "Her satıra açıklama, miktar ve fiyat girin; mal kabul satırı veya gider hesabı seçin." }); return; }
+    if (binding.invoiceDraft) {
+      const linked = sent.filter((line) => line.standalonePurchaseReceiptLineId);
+      if (linked.length && (!receiptOptions?.items || linked.some((line) => {
+        const source = receiptOptions.items?.find((item) => item.lineId === line.standalonePurchaseReceiptLineId);
+        return !source || line.quantity > source.quantity || line.unitCode !== source.unitCode;
+      }) || new Set(linked.map((line) => line.standalonePurchaseReceiptLineId)).size !== linked.length)) {
+        setMessage({ tone: "error", text: "Mal kabul satırlarını, kalan miktarı ve birimi kontrol edin. Aynı satır iki kez seçilemez." }); return;
+      }
+    }
     if (binding.kind === "inventory-transfer" && (!header.values.fromWarehouseId || !header.values.toWarehouseId || header.values.fromWarehouseId === header.values.toWarehouseId)) {
       setMessage({ tone: "error", text: "Farklı bir kaynak ve hedef depo seçin." }); return;
     }
@@ -439,8 +525,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     }
     if (sent.length === 0) { setMessage({ tone: "error", text: `${binding.noun[0].toLocaleUpperCase("tr-TR")}${binding.noun.slice(1)} 1–${binding.maxLines} stok satırı içermelidir.` }); return; }
     if (definitionsFailed) { setMessage({ tone: "error", text: "Özel alanlar okunamadı; değerleri silinmesin diye kaydedilmedi. Sayfayı yenileyip yeniden deneyin." }); return; }
-    const body = binding.writeBody({ ...headerValues, requestId: transferRequestId.current, currencyCode: header.currencyCode || currency },
-      sent.map(({ rowKey: _rowKey, ...line }) => line),
+    const invoiceStates = binding.invoiceDraft ? sent.map(purchaseLineState) : [];
+    if (invoiceStates.some((state) => state.manualChange)) {
+      setMessage({ tone: "error", text: "Belgede elle girilmiş tutar veya iskonto var. Tutarı değiştirmek için Satınalma Faturası Taslakları ekranını kullanın." });
+      return;
+    }
+    const body = binding.writeBody({ ...headerValues, requestId: binding.invoiceDraft ? requestId.current : transferRequestId.current, currencyCode: header.currencyCode || currency },
+      sent.map(({ rowKey: _rowKey, ...line }, index) => invoiceStates[index] ? { ...line, purchaseAmounts: invoiceStates[index].amounts } : line),
       // Tanımı pasif olsa da kayıtlı değer korunur: sunucu gönderilmeyen değeri siler.
       Object.fromEntries([...new Set([...definitions.map((d) => d.code), ...(doc?.doc.customFields ?? []).map((f) => f.code)])]
         .map((code) => [code, header.customFields[code] || null])), doc ? doc.doc as unknown as Record<string, unknown> : undefined);
@@ -678,14 +769,53 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       ) : (
       <EditableGrid recordGridFrame={commerceSaved} documentGridWidths={commerceDocument ? lineWidths : undefined} documentReadOnlyText={binding.invoiceDraft}
         id="belge-satirlar" title="Satırlar" addPlacement="header"
-        description={explainSalesCurrency
+        description={binding.invoiceDraft ? "Stoklu satırlar için mal kabulden stok seçin. Stoksuz masraf satırında gider hesabı seçin." : explainSalesCurrency
           ? `${orderEstimate ? "Ön hesap" : documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
           : undefined}
         hintFor={explainSalesCurrency ? priceHint : undefined} mode="list" columns={gridColumns} state={grid} sourceRows={[]} rowKey="lineNumber"
         dispatch={(action) => { if (action.type !== "add") { setDirty(true); requestId.current = crypto.randomUUID(); } dispatch(action); }} errors={{}} fixedRowLabel="" addLabel="Satır ekle"
         maxRows={editable ? maxLines : grid.rows.length} disabled={!editable} disabledReason={isEditable(status) ? "" : `${stateLabel(status)} belgenin satırları değişmez.`}
         loading={false} style={{}} pickerFor={pickerFor}
-        renderPicker={(column, field) => {
+        lockedFor={binding.invoiceDraft ? (row) => new Set(row.cells.standalonePurchaseReceiptLineId ? ["expenseAccountId"] : []) : undefined}
+      renderPicker={(column, field) => {
+          if (column.code === "standalonePurchaseReceiptLineId") {
+            const row = field.draft;
+            const elsewhere = new Set(grid.rows.filter((entry) => entry.key !== row.key).map((entry) => entry.cells[column.code]));
+            const choices = (receiptOptions?.items ?? []).filter((item) => !elsewhere.has(item.lineId));
+            return <SearchableRecordPicker id={field.id} triggerLabel={field.label} title="Mal kabulden stok seç"
+              placeholder={header.customerId ? "Mal kabulden stok seç" : "Önce tedarikçi seçin"}
+              emptyMessage="Bu tedarikçi ve tarih için faturalanabilir mal kabul satırı yok."
+              searchPlaceholder="Mal kabul no, stok kodu veya adıyla ara" triggerVariant="ellipsis" modalKeyboard clearable
+              selectedId={field.value} selectedLabel={[row.cells.stockCode, row.cells.stockName].filter(Boolean).join(" · ")}
+              disabled={!editable || (!receiptQuery && !field.value)}
+              loading={!!receiptQuery && !receiptOptions} error={receiptOptions?.error}
+              options={choices.map((item) => ({ id: item.lineId, label: `${item.stockCode} · ${item.stockName}`,
+                description: `${item.receiptCode} · Kalan ${item.quantity} ${item.unitCode}`, searchText: `${item.receiptCode} ${item.stockCode} ${item.stockName}` }))}
+              onSelect={(id) => {
+                const item = choices.find((choice) => choice.lineId === id);
+                if (id && !item) return;
+                edit(row.key, column.code, id);
+                edit(row.key, "stockCode", item?.stockCode ?? "");
+                edit(row.key, "stockName", item?.stockName ?? "");
+                if (!item) return;
+                edit(row.key, "expenseAccountId", "");
+                edit(row.key, "unitCode", item.unitCode);
+                if (!row.cells.description || row.cells.description === row.cells.stockName)
+                  edit(row.key, "description", item.stockName.slice(0, 240));
+                if (!row.cells.quantity) edit(row.key, "quantity", String(item.quantity));
+              }} />;
+          }
+          if (column.code === "unitCode" && lineUsesStockUnits) {
+            const stockItemId = String(field.draft.cells.stockItemId ?? "");
+            return <DocumentStockUnitPicker key={stockItemId} id={field.id} label={field.label} token={token}
+              stockItemId={stockItemId} value={field.value} disabled={!editable} onChange={(value) => {
+                if (value === field.value) return;
+                unitChangedFor.current[field.draft.key] = stockItemId;
+                dispatch({ type: "edit", key: field.draft.key, code: "unitPrice", value: "" });
+                dispatch({ type: "edit", key: field.draft.key, code: "exchangeRate", value: "" });
+                edit(field.draft.key, column.code, value);
+              }} />;
+          }
           const operation = column.code === "stockItemId" && model.lineColumns.find((c) => c.code === column.code)?.optionsOperation;
           return operation ? <DocumentRecordPicker id={field.id} label={field.label} kind="stock" operation={operation}
             token={token} value={field.value} selectedLabel={field.picker.selected?.label ?? ""}

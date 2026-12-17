@@ -134,6 +134,59 @@ describe("Satınalma belge modeli", () => {
     expect(container.querySelector('.belge-fields--typed [data-field-size="short"] input')).toBe(screen.getByLabelText("Para birimi"));
   });
 
+  it("selects a supplier receipt by stock, preserves its link and sends reconciled invoice totals", async () => {
+    const original = mockedApi.getMockImplementation()!;
+    mockedApi.mockImplementation(((url: string, token?: string, init?: RequestInit) => {
+      if (url?.startsWith("/api/purchasing/standalone-invoices/receipts?"))
+        return Promise.resolve([{ lineId: "receipt-stock-1", receiptId: "receipt-1", receiptCode: "GR-042", receiptDate: "2026-12-10",
+          stockCode: "HM.320.061", stockName: "Paslanmaz nozül", quantity: 4, unitCode: "EA", unitCostBase: 410 }]);
+      return original(url, token, init);
+    }) as never);
+    render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)}
+      orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
+    await screen.findByText(/^GF-77/);
+    fireEvent.click(screen.getByRole("button", { name: "Stok Seçimi (satır 1)" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Mal kabulden stok seç" }));
+    fireEvent.change(dialog.getByRole("searchbox"), { target: { value: "HM.320" } });
+    fireEvent.click(await dialog.findByRole("option", { name: /HM.320.061/ }));
+    expect(screen.getByRole("cell", { name: "HM.320.061" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Paslanmaz nozül" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/kalan miktar/);
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method === "PUT")).toBe(false);
+    fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(mockedApi.mock.calls.some(([, , init]) => init?.method === "PUT")).toBe(true));
+    const write = mockedApi.mock.calls.find(([, , init]) => init?.method === "PUT")?.[2];
+    expect(JSON.parse(String(write?.body))).toMatchObject({ subtotal: 300, taxTotal: 60, discountTotal: 0, grandTotal: 360,
+      lines: [{ description: "Kargo", quantity: 3, unitCode: "EA", unitPrice: 100, expenseAccountId: null,
+        standalonePurchaseReceiptLineId: "receipt-stock-1", subtotal: 300, taxAmount: 60, total: 360 }] });
+  });
+
+  it("does not silently replace amounts in an existing manually entered draft", async () => {
+    const original = mockedApi.getMockImplementation()!;
+    mockedApi.mockImplementation(((url: string, token?: string, init?: RequestInit) =>
+      url === `/api/purchasing/standalone-invoices/${DRAFT}/document`
+        ? Promise.resolve({ ...doc, invoice: { ...doc.invoice, lines: [{ ...doc.invoice.lines[0], discountAmount: 10, taxAmount: 38, total: 228 }] } })
+        : original(url, token, init)) as never);
+    render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)}
+      orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
+    await screen.findByText(/^GF-77/);
+    const price = screen.getByLabelText("Birim fiyat (satır 1)");
+    fireEvent.change(price, { target: { value: "125" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("elle girilmiş tutar veya iskonto");
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method === "PUT")).toBe(false);
+    fireEvent.change(price, { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Notlar"), { target: { value: "Not güncellendi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(mockedApi.mock.calls.some(([, , init]) => init?.method === "PUT")).toBe(true));
+    const write = mockedApi.mock.calls.find(([, , init]) => init?.method === "PUT")?.[2];
+    expect(JSON.parse(String(write?.body))).toMatchObject({ subtotal: 200, discountTotal: 10, taxTotal: 38, grandTotal: 228,
+      lines: [{ subtotal: 200, discountAmount: 10, taxAmount: 38, total: 228 }] });
+  });
+
   it("taslak faturayı çizer, değişikliği hesap ucuna gönderir ve PUT ile kaydeder", async () => {
     const recordTitle = vi.fn();
     render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" onRecordTitle={recordTitle} />);

@@ -47,7 +47,7 @@ describe("DocumentInputGrid", () => {
     const grid = screen.getByRole("region", { name: "Örnek belge satırları" });
     const table = within(grid).getByRole("table");
     expect([...table.querySelectorAll("col")].map(cell => cell.style.width)).toEqual(["120px", "94px"]);
-    expect(table.style.minWidth).toBe("max(100%, 214px)");
+    expect(table.style.minWidth).toBe("214px");
     expect(grid.closest(".advanced-grid")).toBeTruthy();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /sonraki|görünüm ayarları/i })).toBeNull();
