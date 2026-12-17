@@ -82,7 +82,12 @@
           "searchParam": "q",
           "filters": [
             "status|select|row|status|Durum",
-            "department|select|row|department|Departman"
+            "department|select|row|department|Departman",
+            "employeeId|select|row|employeeId|Personel",
+            "category|select|row|category|Kategori",
+            "employmentStatus|select|row|employmentStatus|İstihdam",
+            "assignedFrom|text|row|assignedFrom|Teslim başlangıcı",
+            "assignedTo|text|row|assignedTo|Teslim bitişi"
           ],
           "slot": "filters"
         }
@@ -250,6 +255,11 @@
             "binding": "{{suzgec.department}}",
             "type": "text"
           },
+          {"name": "employeeId", "binding": "{{suzgec.employeeId}}", "type": "guid"},
+          {"name": "category", "binding": "{{suzgec.category}}", "type": "text"},
+          {"name": "employmentStatus", "binding": "{{suzgec.employmentStatus}}", "type": "text"},
+          {"name": "assignedFrom", "binding": "{{suzgec.assignedFrom}}", "type": "date"},
+          {"name": "assignedTo", "binding": "{{suzgec.assignedTo}}", "type": "date"},
           {
             "name": "page",
             "binding": "{{liste.sayfa}}",

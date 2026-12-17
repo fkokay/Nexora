@@ -8,6 +8,7 @@ import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
 import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, salesRequestCustomerFilter } from "./system-pages/salesRequestCustomerFilter";
+import { AssignmentField, useAssignmentFilterOptions } from "./system-pages/AssetAssignmentFilters";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
@@ -3229,8 +3230,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const requestCustomerFilter = filterBar[salesRequestCustomerFilter] === true;
     const canFilterCustomer = listOperation?.allowed === true && customerLookup?.allowed === true
       && listOperation.parameters.some((item) => item.name === "customerId" && item.in === "query" && item.type === "guid");
+    const assignmentListOperation = query.operation === "duranVarlik.zimmet.liste"
+      ? erpOperations.operations?.get(query.operation) : undefined;
     const filters: ResolvedFilter[] = parseFilterEntries(props.filters)
-      .filter((spec) => !requestCustomerFilter || spec.key !== "customerId" || canFilterCustomer).map((spec) => {
+      .filter((spec) => !requestCustomerFilter || spec.key !== "customerId" || canFilterCustomer)
+      .filter((spec) => query.operation !== "duranVarlik.zimmet.liste" || !spec.param
+        || ["status", "department"].includes(spec.param)
+        || assignmentListOperation?.parameters.some((item) => item.name === spec.param && item.in === "query"))
+      .map((spec) => {
       const column = columns.find((item) => item.code === spec.key);
       const paramType = spec.param ? query.parameters.find((parameter) => parameter.name === spec.param)?.type : undefined;
       const kind = resolveKind(spec, { format: formats[spec.key], hasValueLabels: !!labels[spec.key], dataType: column?.dataType, paramType });
@@ -3456,6 +3463,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inputErrors = operationInputErrors(queryDefinitions, states);
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
+  const assignmentStandards = !previewId && !onCanvas && page.source === "standard" && page.code === "@fixed-asset-assignments"
+    && rights.view && erpOperations.operations?.get("duranVarlik.zimmet.liste")?.allowed === true;
+  const assignmentFilterOptions = useAssignmentFilterOptions(token, assignmentStandards);
   const customerCardStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@customer-create";
   const customerOverviewId = customerCardStandard && readOnly ? pageParams.customerId || null : null;
   const customerOverview = Boolean(customerOverviewId);
@@ -5085,7 +5095,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       return {
         search: model.search ? { placeholder: textValue(filterBar.props?.searchPlaceholder) || "Ara", hint: model.hint } : null,
         values: model.values, filters: model.filters, searchInputId: `page-input-${filterBar.id}`,
-        renderField: filterBar[salesRequestCustomerFilter] === true ? (field, id, value, change) => field.key === "customerId"
+        renderField: assignmentStandards && filterBar.id === "suzgec" ? (field, id, value, change) =>
+          ["status", "department", "category", "employmentStatus", "employeeId", "assignedFrom", "assignedTo"].includes(field.key)
+            ? <AssignmentField field={field.key} id={id} label={field.label} token={token} value={value} onChange={change} options={assignmentFilterOptions} />
+            : undefined
+          : filterBar[salesRequestCustomerFilter] === true ? (field, id, value, change) => field.key === "customerId"
           ? <SalesRequestCustomerFilterField id={id} label={field.label} token={token} customerId={value} onChange={change} />
           : undefined : undefined,
         onSearch: (text) => update((current) => ({ ...current, search: text })),
