@@ -75,6 +75,8 @@ public sealed class PurchaseRequestSelfApprovalIntegrationTests
         var userId = Guid.NewGuid();
         var stockId = Guid.NewGuid();
         var customerId = Guid.NewGuid();
+        var supplierId = Guid.NewGuid();
+        var otherProjectId = Guid.NewGuid();
         await using var factory = new PurchaseRequestApiFactory();
         await SeedTenantCatalogAsync(factory, tenantId);
         using var client = factory.CreateClient();
@@ -90,6 +92,10 @@ public sealed class PurchaseRequestSelfApprovalIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
             db.CustomerAccounts.Add(new CustomerAccount { TenantId = tenantId, Id = customerId, Code = "M-1007",
                 Name = "Defne Perakende", IsActive = true, Type = CounterpartyType.Customer });
+            db.CustomerAccounts.Add(new CustomerAccount { TenantId = tenantId, Id = supplierId, Code = "T-1007",
+                Name = "Ihlamur Endüstri", IsActive = true, Type = CounterpartyType.Supplier });
+            db.OperationalProjects.Add(new OperationalProject { TenantId = Guid.NewGuid(), Id = otherProjectId, Code = "DIS-1007",
+                Name = "Başka firmanın projesi", Status = OperationalProjectStatus.Active });
             await db.SaveChangesAsync();
         }
 
@@ -117,6 +123,11 @@ public sealed class PurchaseRequestSelfApprovalIntegrationTests
         var invalidErrors = invalidDocument.RootElement.GetProperty("errors");
         Assert.True(invalidErrors.TryGetProperty("preferredSupplierId", out _));
         Assert.False(invalidErrors.TryGetProperty("lines[0].estimatedUnitPrice", out _));
+
+        using var otherProject = await client.PostAsJsonAsync(purchaseRoute, Body(supplierId, 0m, otherProjectId));
+        await AssertStatusCodeAsync(HttpStatusCode.BadRequest, otherProject);
+        using var projectDocument = JsonDocument.Parse(await otherProject.Content.ReadAsStringAsync());
+        Assert.True(projectDocument.RootElement.GetProperty("errors").TryGetProperty("projectId", out _));
 
         await using var verify = factory.Services.CreateAsyncScope();
         var verifyDb = verify.ServiceProvider.GetRequiredService<TenantDbContext>();
