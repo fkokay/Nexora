@@ -1058,10 +1058,14 @@ public static class ManufacturingEndpoints
             return Results.NoContent();
         });
 
-        orders.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, string? status, string? q, int? page, int? pageSize, CancellationToken ct) =>
+        orders.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, string? status, string? q, bool? completed, int? page, int? pageSize, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
             var query = db.ManufacturingOrders.AsNoTracking().Where(x => x.TenantId == tenantId);
+            if (completed.HasValue)
+                query = completed.Value
+                    ? query.Where(x => x.Status == ManufacturingOrderStatus.Completed)
+                    : query.Where(x => x.Status != ManufacturingOrderStatus.Completed);
             if (!string.IsNullOrWhiteSpace(status))
             {
                 if (!Enum.TryParse<ManufacturingOrderStatus>(status, true, out var parsed) || !Enum.IsDefined(parsed))

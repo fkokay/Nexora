@@ -455,7 +455,8 @@ export default function ManufacturingPage({
     [orderPage, setOrderPage] = useState(1),
     [orderSearchDraft, setOrderSearchDraft] = useState(""),
     [orderSearch, setOrderSearch] = useState(""),
-    [orderStatus, setOrderStatus] = useState("");
+    [orderStatus, setOrderStatus] = useState(""),
+    [orderCompleted, setOrderCompleted] = useState("");
   const orderPageSize = 25,
     pageOrders = orders;
   const selectedOrder =
@@ -882,7 +883,7 @@ export default function ManufacturingPage({
       load<Bom[]>(needBoms, "/api/manufacturing/boms/", "Reçeteler"),
       load<OrderPageData>(
         needOrders,
-        `/api/manufacturing/orders/?page=${orderPage}&pageSize=${orderPageSize}&q=${encodeURIComponent(orderSearch)}&status=${encodeURIComponent(orderStatus)}`,
+        `/api/manufacturing/orders/?page=${orderPage}&pageSize=${orderPageSize}&q=${encodeURIComponent(orderSearch)}&status=${encodeURIComponent(orderStatus)}${orderCompleted ? `&completed=${orderCompleted}` : ""}`,
         "Üretim emirleri",
       ),
       load<Employee[]>(needOrders, "/api/hr/employees/", "Personel listesi"),
@@ -935,7 +936,7 @@ export default function ManufacturingPage({
     if (sourceOrders.data) setSourceSalesOrders(sourceOrders.data.items.filter((x) => x.status === "Open"));
     else if (needOrders && createOrderPage) setSourceSalesOrders([]);
     setLoading(false);
-  }, [request, section, orderPage, orderSearch, orderStatus]);
+  }, [request, section, orderPage, orderSearch, orderStatus, orderCompleted]);
   useEffect(() => {
     const generation = ++sectionLoadGeneration.current;
     setBusy(false);
@@ -2243,12 +2244,6 @@ export default function ManufacturingPage({
       icon: CheckCircle2,
       tone: "ok",
       hint: "bu sayfa",
-      // The list's existing status filter (Tamamlandı).
-      filterActive: orderStatus === "Completed",
-      onFilter: () => {
-        setOrderStatus((value) => (value === "Completed" ? "" : "Completed"));
-        setOrderPage(1);
-      },
     },
   ];
   const orderGridSelection = {
@@ -4932,10 +4927,11 @@ export default function ManufacturingPage({
         <div className="manufacturing-order-stack">
           <ListSummaryCards cards={orderSummaryCards} />
           <ListToolbar
-            filterReset={{ enabled: ordersListActive && Boolean(orderSearchDraft || orderSearch || orderStatus), run: () => {
+            filterReset={{ enabled: ordersListActive && Boolean(orderSearchDraft || orderSearch || orderStatus || orderCompleted), run: () => {
               setOrderSearchDraft("");
               setOrderSearch("");
               setOrderStatus("");
+              setOrderCompleted("");
               setOrderPage(1);
               setSelectedOrderId("");
               setOrderTicked([]);
@@ -4964,6 +4960,19 @@ export default function ManufacturingPage({
                 (value) => ({ value, label: statusLabel[value] }),
               )}
             />
+            <label className="manufacturing-completion-filter">
+              <span>Tamamlanan kayıtlar</span>
+              <select value={orderCompleted} onChange={(event) => {
+                setOrderCompleted(event.currentTarget.value);
+                setOrderPage(1);
+                setSelectedOrderId("");
+                setOrderTicked([]);
+              }}>
+                <option value="">Tümü</option>
+                <option value="true">Evet</option>
+                <option value="false">Hayır</option>
+              </select>
+            </label>
             <SalesListPanelToggle open={orderPanel.open} onToggle={orderPanel.toggle} />
           </ListToolbar>
           <div
@@ -4984,7 +4993,7 @@ export default function ManufacturingPage({
                 items={pageOrders}
                 loading={loading && orders.length === 0}
                 loadingMessage="Üretim emirleri yükleniyor…"
-                emptyMessage={orderStatus ? "Filtreyle eşleşen üretim emri yok" : "Henüz üretim emri yok. Bir reçete oluşturduktan sonra ilk emri planlayabilirsiniz."}
+                emptyMessage={orderStatus || orderCompleted ? "Filtreyle eşleşen üretim emri yok" : "Henüz üretim emri yok. Bir reçete oluşturduktan sonra ilk emri planlayabilirsiniz."}
                 search={orderSearch}
                 searchEmptyMessage="Filtreyle eşleşen üretim emri yok"
                 toolbarContainer={orderToolsSlot}

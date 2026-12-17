@@ -56,7 +56,14 @@ let workCenters = [...seedWorkCenters];
 function respond(url: string): unknown {
   const path = url.split('?')[0];
   if (path === '/api/manufacturing/setup-families') return ['A', 'B', 'C'].map(code => ({ code, name: code, isActive: true }));
-  if (path === '/api/manufacturing/orders/') return { items: orders, page: 1, pageSize: 25, totalCount: orders.length, openOrderCount: 23 };
+  if (path === '/api/manufacturing/orders/') {
+    const { searchParams } = new URL(url, 'http://fixture.invalid');
+    const status = searchParams.get('status');
+    const completed = searchParams.get('completed');
+    const items = orders.filter(order => (!status || order.status === status)
+      && (completed === null || (order.status === 'Completed') === (completed === 'true')));
+    return { items, page: Number(searchParams.get('page') || '1'), pageSize: 25, totalCount: items.length, openOrderCount: 23 };
+  }
   if (path === '/api/manufacturing/boms/')
     return [
       bom('b1', 'RC-014', true, 2),
@@ -202,6 +209,24 @@ describe('Üretim emirleri list', () => {
     dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'İptal et' }));
     await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: '/api/manufacturing/orders/o2/cancel', body: {} }]));
+  });
+
+  it('filters completed and non-completed records from the first page and resets to all', async () => {
+    renderScreen(<ManufacturingOrdersPage token="t" onNavigate={vi.fn()} />);
+    await screen.findByText('UE-o1');
+    const completed = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tamamlanan kayıtlar' });
+    expect(Array.from(completed.options).map(option => option.text)).toEqual(['Tümü', 'Evet', 'Hayır']);
+    fireEvent.change(completed, { target: { value: 'true' } });
+    await waitFor(() => expect(screen.queryByText('UE-o1')).toBeNull());
+    expect(screen.getByText('UE-o3')).toBeTruthy();
+    fireEvent.change(completed, { target: { value: 'false' } });
+    await screen.findByText('UE-o1');
+    expect(screen.queryByText('UE-o3')).toBeNull();
+    expect(screen.getByText('UE-o4')).toBeTruthy();
+    fireEvent.change(completed, { target: { value: '' } });
+    await screen.findByText('UE-o3');
+    expect(screen.getByText('UE-o1')).toBeTruthy();
+    expect(writes).toEqual([]);
   });
 
   it('shows status tags, summary cards and no current row until the user picks one', async () => {
