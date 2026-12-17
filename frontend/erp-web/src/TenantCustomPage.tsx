@@ -6124,6 +6124,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           ? filterView.filters.map((filter) => filter.key === statusSelect ? { ...filter, chips: false } : filter) : filterView.filters;
         return <FilterBar key={component.id} {...filterView} filters={dockedFilters} style={{}} placement="sidebar" toggleAsSelect={standardWorkspace === "inventory-stock"} />;
       }
+      if (!isDetail && standardWorkspace === "standard-list" && !runtime.isPreview && page.source === "standard"
+        && page.code === "@manufacturing-cost-variance" && queryById.rapor?.operation === "uretim.maliyetAnalizi"
+        && component.type === "formCard" && component.id === "parametreler") {
+        return renderComponent({ ...component, props: { ...component.props, title: "", layout: undefined, columns: 1 } },
+          page.forms ?? [], token, page.code, runtime);
+      }
       if (filterView && deliveryFilters && component.type === "formCard" && component.id === "suzgecSecimleri") {
         return <div className="list-workspace-delivery-filters" role="group" aria-label={textValue(component.props?.title) || "Süzgeçler"}>{deliveryInputs.map((input) => {
           const props = bindProps(input.props ?? {}, runtime.scope);
@@ -6552,6 +6558,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     data-hr-leave-filters={systemScreenKey === "hr-leave-requests" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-attendance-filters={systemScreenKey === "hr-attendance" && !previewId && isV2 && pageTemplate?.name === "list" ? "" : undefined}
     data-personnel-list-filters={systemScreenKey === "hr-employees" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
+    data-cost-variance-filters={systemScreenKey === "manufacturing-cost-variance" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-payment-terms-standard={standardPaymentTerms && pageTemplate?.name === "list" ? "" : undefined}
     data-vat-rates-standard={systemScreenKey === "inventory-vat-rates" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-flat-standard-list={(page.source === "standard" || adaptDeliveryOverride) && !previewId && systemScreenKey && isV2
