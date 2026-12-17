@@ -55,27 +55,9 @@ public static class CommercialContractEndpoints
             if (!counterpartyIsEligible)
                 return Results.Ok(new CommercialContractSourcePage([], currentPage, size, 0));
 
-            IQueryable<CommercialContractSourceView> query = sourceKind switch
-            {
-                CommercialContractSourceKind.SalesQuote => db.SalesQuotes.AsNoTracking()
-                    .Where(x => x.TenantId == tenantId && x.CustomerId == counterpartyKey && x.CurrencyCode == currency)
-                    .Select(x => new CommercialContractSourceView(x.Id, x.Code, x.CustomerId!.Value, x.Customer!.Name, x.CurrencyCode)),
-                CommercialContractSourceKind.SalesOrder => db.SalesOrders.AsNoTracking()
-                    .Where(x => x.TenantId == tenantId && x.CustomerId == counterpartyKey && x.CurrencyCode == currency)
-                    .Select(x => new CommercialContractSourceView(x.Id, x.Code, x.CustomerId, x.Customer.Name, x.CurrencyCode)),
-                CommercialContractSourceKind.PurchaseSupplierQuote => db.PurchaseSupplierQuotes.AsNoTracking()
-                    .Where(x => x.TenantId == tenantId && x.SupplierId == counterpartyKey && x.CurrencyCode == currency)
-                    .Select(x => new CommercialContractSourceView(x.Id, x.Code, x.SupplierId, x.Supplier.Name, x.CurrencyCode)),
-                CommercialContractSourceKind.PurchaseOrder => db.PurchaseOrders.AsNoTracking()
-                    .Where(x => x.TenantId == tenantId && x.SupplierId == counterpartyKey && x.CurrencyCode == currency)
-                    .Select(x => new CommercialContractSourceView(x.Id, x.Code, x.SupplierId, x.Supplier.Name, x.CurrencyCode)),
-                _ => throw new InvalidOperationException("Validated source kind was not handled.")
-            };
-            if (!string.IsNullOrWhiteSpace(term))
-                query = query.Where(x => x.Code.Contains(term) || x.CounterpartyName.Contains(term));
-            var total = await query.CountAsync(ct);
-            var items = await query.OrderBy(x => x.Code).ThenBy(x => x.Id)
-                .Skip((currentPage - 1) * size).Take(size).ToListAsync(ct);
+            var sourceQuery = SourcePageQuery(db, sourceKind, tenantId, counterpartyKey, currency, term, currentPage, size);
+            var total = await sourceQuery.MatchingIds.CountAsync(ct);
+            var items = await sourceQuery.Page.ToListAsync(ct);
             return Results.Ok(new CommercialContractSourcePage(items, currentPage, size, total));
         });
 
@@ -234,6 +216,35 @@ public static class CommercialContractEndpoints
             }
             return Results.Ok(new { contract = ToView(contract), transition = ToTransitionView(transition), replayed = false });
         });
+    }
+
+    internal static (IQueryable<CommercialContractSourceView> Page, IQueryable<Guid> MatchingIds) SourcePageQuery(
+        TenantDbContext db, CommercialContractSourceKind sourceKind, Guid tenantId, Guid counterpartyKey,
+        string currency, string? term, int currentPage, int size)
+    {
+    // Keep composable SQL expressions until filtering, ordering and paging are complete.
+    var query = sourceKind switch
+    {
+        CommercialContractSourceKind.SalesQuote => db.SalesQuotes.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.CustomerId == counterpartyKey && x.CurrencyCode == currency)
+            .Select(x => new { x.Id, x.Code, CounterpartyId = x.CustomerId!.Value, CounterpartyName = x.Customer!.Name, x.CurrencyCode }),
+        CommercialContractSourceKind.SalesOrder => db.SalesOrders.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.CustomerId == counterpartyKey && x.CurrencyCode == currency)
+            .Select(x => new { x.Id, x.Code, CounterpartyId = x.CustomerId, CounterpartyName = x.Customer.Name, x.CurrencyCode }),
+        CommercialContractSourceKind.PurchaseSupplierQuote => db.PurchaseSupplierQuotes.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.SupplierId == counterpartyKey && x.CurrencyCode == currency)
+            .Select(x => new { x.Id, x.Code, CounterpartyId = x.SupplierId, CounterpartyName = x.Supplier.Name, x.CurrencyCode }),
+        CommercialContractSourceKind.PurchaseOrder => db.PurchaseOrders.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.SupplierId == counterpartyKey && x.CurrencyCode == currency)
+            .Select(x => new { x.Id, x.Code, CounterpartyId = x.SupplierId, CounterpartyName = x.Supplier.Name, x.CurrencyCode }),
+        _ => throw new InvalidOperationException("Validated source kind was not handled.")
+    };
+    if (!string.IsNullOrWhiteSpace(term))
+        query = query.Where(x => x.Code.Contains(term) || x.CounterpartyName.Contains(term));
+        var page = query.OrderBy(x => x.Code).ThenBy(x => x.Id)
+            .Skip((currentPage - 1) * size).Take(size)
+            .Select(x => new CommercialContractSourceView(x.Id, x.Code, x.CounterpartyId, x.CounterpartyName, x.CurrencyCode));
+        return (page, query.Select(x => x.Id));
     }
 
     private static async Task<Dictionary<string, string[]>?> ValidateSourceAsync(TenantDbContext db, Guid tenantId,
