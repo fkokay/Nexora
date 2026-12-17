@@ -19882,6 +19882,36 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.ToTable("TenantModuleActivations");
                 });
 
+            modelBuilder.Entity("AIERP.Platform.Domain.TenantDocumentPrintTemplateSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DocumentKind")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("SettingsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TenantId", "DocumentKind");
+
+                    b.ToTable("TenantDocumentPrintTemplateSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_TenantDocumentPrintTemplateSettings_DocumentKind", "[DocumentKind] IN ('sales-request', 'sales-order', 'sales-delivery', 'sales-invoice', 'purchase-request', 'purchase-order', 'purchase-delivery', 'purchase-invoice')");
+
+                            t.HasCheckConstraint("CK_TenantDocumentPrintTemplateSettings_SettingsJson", "ISJSON([SettingsJson]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("AIERP.Platform.Domain.TenantOperationalSettings", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -24445,6 +24475,15 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.TenantDocumentPrintTemplateSettings", b =>
+                {
+                    b.HasOne("AIERP.Platform.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

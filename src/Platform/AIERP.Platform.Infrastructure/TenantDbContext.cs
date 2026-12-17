@@ -473,6 +473,18 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
         modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedWasActive);
         modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedErpState);
         modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedStudioState);
+        modelBuilder.Entity<TenantDocumentPrintTemplateSettings>(e =>
+        {
+            e.ToTable("TenantDocumentPrintTemplateSettings", t =>
+            {
+                t.HasCheckConstraint("CK_TenantDocumentPrintTemplateSettings_DocumentKind", TenantDocumentPrintTemplateSettings.DocumentKindCheck);
+                t.HasCheckConstraint("CK_TenantDocumentPrintTemplateSettings_SettingsJson", "ISJSON([SettingsJson]) = 1");
+            });
+            e.HasKey(x => new { x.TenantId, x.DocumentKind });
+            e.Property(x => x.DocumentKind).HasMaxLength(32).IsUnicode(false);
+            e.Property(x => x.SettingsJson).IsRequired();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<TenantRequestEntryPolicy>(e =>
         {
             e.ToTable("TenantRequestEntryPolicies");

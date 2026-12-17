@@ -314,6 +314,7 @@ app.MapDocumentListEndpoints();
 app.MapPurchaseSupplierQuoteEndpoints();
 app.MapSalesRequestEndpoints();
 app.MapRequestEntryPolicyEndpoints();
+app.MapDocumentPrintTemplateEndpoints();
 app.MapForeignTradeEndpoints();
 app.MapForeignTradeAssistantEndpoints();
 app.MapCrmAssistantEndpoints();
