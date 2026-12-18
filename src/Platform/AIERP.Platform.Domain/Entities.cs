@@ -3075,12 +3075,28 @@ public enum CreditFacilityMovementType { Drawdown = 1, Repayment = 2, Reversal =
 public enum CreditSecurityType { Guarantee = 1, Collateral = 2 }
 public enum CreditSecurityStatus { Active = 1, Released = 2, Called = 3, Expired = 4 }
 
+/// <summary>The lender is a tenant reference card, distinct from a bank account used to post movements.</summary>
+public sealed class FinancingInstitution
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Tenant Tenant { get; set; } = null!;
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "Other";
+    public bool IsActive { get; set; } = true;
+    public Guid RowVersion { get; set; } = Guid.NewGuid();
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class CreditFacility
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public string Code { get; set; } = "";
+    public Guid? FinancingInstitutionId { get; set; }
+    /// <summary>Contract-time name. Legacy unlinked records keep their original name unchanged.</summary>
     public string LenderName { get; set; } = "";
     public string FacilityType { get; set; } = "Loan";
     public string CurrencyCode { get; set; } = "TRY";

@@ -614,6 +614,111 @@ public sealed class FinanceCreditFacilityIntegrationTests
         Assert.Equal("USD", itemB.GetProperty("currencyCode").GetString());
     }
 
+    private const string InstitutionPath = "/api/finance/credit-facilities/institutions";
+    private const string CreditPath = "/api/finance/credit-facilities/";
+
+    [Fact]
+    public async Task Financing_institutions_are_company_scoped_admin_managed_and_versioned()
+    {
+        await using var app = await StartApplicationAsync();
+        using var adminA = app.GetTestClient();
+        using var adminB = app.GetTestClient();
+        using var readOnly = app.GetTestClient();
+        using var unauthenticated = app.GetTestClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await unauthenticated.GetAsync(InstitutionPath)).StatusCode);
+        adminA.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        adminB.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        readOnly.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        readOnly.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Empty((await readOnly.GetFromJsonAsync<FinancingInstitutionView[]>(InstitutionPath))!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await readOnly.PostAsJsonAsync(InstitutionPath,
+            new FinancingInstitutionCreateRequest("A-1", "Sentetik banka", "Bank"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminA.PostAsJsonAsync(InstitutionPath,
+            new FinancingInstitutionCreateRequest("A 1", "Sentetik banka", "Leasing"))).StatusCode);
+        var bank = await CreateInstitution(adminA, " b-01 ", "Sentetik banka", "Bank");
+        var other = await CreateInstitution(adminA, "O-01", "Sentetik finansman kurumu", "Other");
+        var foreign = await CreateInstitution(adminB, "B-01", "Bağımsız firma bankası", "Bank");
+        Assert.Equal("B-01", bank.Code);
+        Assert.True(bank.IsActive);
+        Assert.NotEqual(Guid.Empty, bank.RowVersion);
+        Assert.Equal(HttpStatusCode.Conflict, (await adminA.PostAsJsonAsync(InstitutionPath,
+            new FinancingInstitutionCreateRequest("b-01", "Yinelenen kod", "Bank"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await adminB.GetAsync(InstitutionPath + "/" + bank.Id)).StatusCode);
+        var change = new FinancingInstitutionUpdateRequest("B-02", "Yenilenen banka", "Bank", false, bank.RowVersion);
+        Assert.Equal(HttpStatusCode.Forbidden, (await readOnly.PutAsJsonAsync(InstitutionPath + "/" + bank.Id, change)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await adminB.PutAsJsonAsync(InstitutionPath + "/" + bank.Id, change)).StatusCode);
+        using var updatedResponse = await adminA.PutAsJsonAsync(InstitutionPath + "/" + bank.Id, change);
+        Assert.Equal(HttpStatusCode.OK, updatedResponse.StatusCode);
+        var updated = (await updatedResponse.Content.ReadFromJsonAsync<FinancingInstitutionView>())!;
+        Assert.Equal(bank.Id, updated.Id);
+        Assert.Equal("B-02", updated.Code);
+        Assert.NotEqual(bank.RowVersion, updated.RowVersion);
+        Assert.False(updated.IsActive);
+        Assert.Equal(HttpStatusCode.Conflict, (await adminA.PutAsJsonAsync(InstitutionPath + "/" + bank.Id, change)).StatusCode);
+        Assert.Equal(other.Id, Assert.Single((await readOnly.GetFromJsonAsync<FinancingInstitutionView[]>(InstitutionPath + "?activeOnly=true"))!).Id);
+        Assert.Equal(2, (await readOnly.GetFromJsonAsync<FinancingInstitutionView[]>(InstitutionPath))!.Length);
+        Assert.Equal(foreign.Id, Assert.Single((await adminB.GetFromJsonAsync<FinancingInstitutionView[]>(InstitutionPath))!).Id);
+    }
+
+    [Fact]
+    public async Task Credit_creation_takes_the_authoritative_institution_snapshot_and_leaves_legacy_and_posting_untouched()
+    {
+        await using var app = await StartApplicationAsync();
+        using var owner = app.GetTestClient();
+        using var foreignCompany = app.GetTestClient();
+        owner.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        foreignCompany.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        var own = await CreateInstitution(owner, "A-BANK", "İlk banka unvanı", "Bank");
+        var other = await CreateInstitution(owner, "A-LEASE", "Sentetik kiralama şirketi", "Other");
+        var foreign = await CreateInstitution(foreignCompany, "B-BANK", "Diğer firma bankası", "Bank");
+        var valid = new CreditFacilityCreateRequest("NEW", "Sahte gönderen adı", "Revolving", "TRY", 1000m, new DateOnly(2026, 1, 1), null, null, null, own.Id);
+        using var linked = await owner.PostAsJsonAsync(CreditPath, valid);
+        Assert.Equal(HttpStatusCode.Created, linked.StatusCode);
+        using var createdJson = JsonDocument.Parse(await linked.Content.ReadAsStringAsync());
+        Assert.Equal(own.Id, createdJson.RootElement.GetProperty("financingInstitutionId").GetGuid());
+        Assert.Equal("İlk banka unvanı", createdJson.RootElement.GetProperty("lenderName").GetString());
+        using var linkedOther = await owner.PostAsJsonAsync(CreditPath, valid with
+            { Code = "LEASE", LenderName = null, FacilityType = "Leasing", FinancingInstitutionId = other.Id });
+        Assert.Equal(HttpStatusCode.Created, linkedOther.StatusCode);
+        using var invalid = await owner.PostAsJsonAsync(CreditPath, valid with { Code = "EMPTY", FinancingInstitutionId = Guid.Empty });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var wrongTenant = await owner.PostAsJsonAsync(CreditPath, valid with { Code = "WRONG", FinancingInstitutionId = foreign.Id });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongTenant.StatusCode);
+        using var rename = await owner.PutAsJsonAsync(InstitutionPath + "/" + own.Id,
+            new FinancingInstitutionUpdateRequest(own.Code, "Yeni banka unvanı", "Bank", false, own.RowVersion));
+        Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
+        using var inactive = await owner.PostAsJsonAsync(CreditPath, valid with { Code = "INACTIVE" });
+        Assert.Equal(HttpStatusCode.BadRequest, inactive.StatusCode);
+        // Older API consumers can still use a name, even one identical to a current institution; no implicit mapping.
+        using var legacy = await owner.PostAsJsonAsync(CreditPath, new
+        {
+            code = "LEGACY-EXTERNAL", lenderName = other.Name, facilityType = "Other", currencyCode = "TRY",
+            approvedLimit = 1000m, startDate = "2026-01-01"
+        });
+        Assert.Equal(HttpStatusCode.Created, legacy.StatusCode);
+        var rows = (await owner.GetFromJsonAsync<CreditFacilityView[]>(CreditPath))!.ToDictionary(r => r.Code);
+        Assert.Equal(4, rows.Count);
+        Assert.Equal("A Bank", rows["A-LOAN"].LenderName);
+        Assert.Null(rows["A-LOAN"].FinancingInstitutionId);
+        Assert.Equal(own.Id, rows["NEW"].FinancingInstitutionId);
+        Assert.Equal("İlk banka unvanı", rows["NEW"].LenderName);
+        Assert.Equal(other.Id, rows["LEASE"].FinancingInstitutionId);
+        Assert.Equal(other.Name, rows["LEGACY-EXTERNAL"].LenderName);
+        Assert.Null(rows["LEGACY-EXTERNAL"].FinancingInstitutionId);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Empty(await db.CreditFacilityMovements.ToListAsync());
+        Assert.Empty(await db.FinancialAccountTransactions.ToListAsync());
+        Assert.Empty(await db.JournalEntries.ToListAsync());
+    }
+
+    private static async Task<FinancingInstitutionView> CreateInstitution(HttpClient client, string code, string name, string kind)
+    {
+        using var response = await client.PostAsJsonAsync(InstitutionPath, new FinancingInstitutionCreateRequest(code, name, kind));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<FinancingInstitutionView>())!;
+    }
+
     private static async Task<WebApplication> StartApplicationAsync()
     {
         var builder = WebApplication.CreateBuilder(); builder.WebHost.UseTestServer();

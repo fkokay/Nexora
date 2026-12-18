@@ -7,11 +7,12 @@ using AIERP.Platform.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-public static class FinanceCreditFacilityEndpoints
+public static partial class FinanceCreditFacilityEndpoints
 {
     public static void MapFinanceCreditFacilityEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/finance/credit-facilities").WithTags("Finans · kredi ve finansman").RequireAuthorization();
+        MapFinancingInstitutionEndpoints(group);
         group.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryGetTenantId(user, out var tenantId)) return Results.Forbid();
@@ -27,7 +28,7 @@ public static class FinanceCreditFacilityEndpoints
                     x.Schedule.Where(s => s.Status == CreditFacilityScheduleStatus.Planned).Sum(s => (decimal?)(s.PrincipalAmount + s.InterestAmount + s.FeeAmount)) ?? 0m,
                     x.Schedule.OrderBy(s => s.DueDate)
                         .Select(s => new CreditFacilityScheduleView(s.Id, s.DueDate, s.PrincipalAmount, s.InterestAmount, s.FeeAmount, s.Status.ToString(), s.PaidDate, s.Notes)).ToList(),
-                    Array.Empty<CreditFacilityMovementView>()))
+                    Array.Empty<CreditFacilityMovementView>(), x.FinancingInstitutionId))
                 .ToListAsync(ct);
             var facilityIds = rows.Select(x => x.Id).ToArray();
             var movements = await db.CreditFacilityMovements.AsNoTracking().Where(x => x.TenantId == tenantId && facilityIds.Contains(x.CreditFacilityId))
@@ -377,10 +378,12 @@ public static class FinanceCreditFacilityEndpoints
         {
             if (!TryGetTenantId(user, out var tenantId) || !IsTenantAdmin(user)) return Results.Forbid();
             var code = request.Code?.Trim() ?? "";
+            // External legacy clients can still send a lender name alone. A supplied institution ID
+            // always uses the authoritative tenant record, including its current contract-time name.
             var lender = request.LenderName?.Trim() ?? "";
             var type = request.FacilityType?.Trim() ?? "";
             var currency = request.CurrencyCode?.Trim().ToUpperInvariant() ?? "";
-            if (code.Length is < 1 or > 40 || lender.Length is < 1 or > 160 || type is not ("Loan" or "Revolving" or "Leasing" or "Other") ||
+            if (code.Length is < 1 or > 40 || (request.FinancingInstitutionId is null && (lender.Length is < 1 or > 160)) || type is not ("Loan" or "Revolving" or "Leasing" or "Other") ||
                 currency.Length != 3 || currency.Any(c => c is < 'A' or > 'Z') || request.ApprovedLimit <= 0 ||
                 request.StartDate < new DateOnly(2000, 1, 1) || request.StartDate > new DateOnly(2100, 12, 31) ||
                 request.MaturityDate is { } maturity && (maturity < request.StartDate || maturity > new DateOnly(2100, 12, 31)) ||
@@ -388,16 +391,36 @@ public static class FinanceCreditFacilityEndpoints
                 decimal.Round(request.ApprovedLimit, 2) != request.ApprovedLimit ||
                 request.AnnualInterestRatePercent is { } rate && decimal.Round(rate, 4) != rate || (request.Notes?.Length ?? 0) > 1000)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["facility"] = ["Kredi kodu, veren kurum, tür, para birimi, limit ve tarihler geçerli olmalıdır."] });
+            // SQL holds the selected active institution stable until the credit and its snapshot commit.
+            await using var transaction = request.FinancingInstitutionId.HasValue && db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
+            if (request.FinancingInstitutionId is { } institutionId)
+            {
+                var institutionName = institutionId == Guid.Empty ? null : await db.FinancingInstitutions.AsNoTracking()
+                    .Where(x => x.TenantId == tenantId && x.Id == institutionId && x.IsActive)
+                    .Select(x => x.Name).SingleOrDefaultAsync(ct);
+                if (institutionName is null) return Results.ValidationProblem(new Dictionary<string, string[]>
+                    { ["financingInstitutionId"] = ["Bu firmaya ait etkin bir finansman kurumu seçin."] });
+                lender = institutionName;
+            }
             if (await db.CreditFacilities.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
                 return Results.Conflict(new { error = "Bu kredi kodu zaten kullanılıyor." });
-            var facility = new CreditFacility { TenantId = tenantId, Code = code, LenderName = lender, FacilityType = type,
+            var facility = new CreditFacility { TenantId = tenantId, Code = code, FinancingInstitutionId = request.FinancingInstitutionId, LenderName = lender, FacilityType = type,
                 CurrencyCode = currency, ApprovedLimit = request.ApprovedLimit, StartDate = request.StartDate,
                 MaturityDate = request.MaturityDate, AnnualInterestRatePercent = request.AnnualInterestRatePercent,
                 Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim() };
             db.CreditFacilities.Add(facility);
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(user), Action = "finance.credit-facility.created", Resource = code });
-            await db.SaveChangesAsync(ct);
-            return Results.Created($"/api/finance/credit-facilities/{facility.Id}", new { facility.Id, facility.Code });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                if (transaction is not null) await transaction.CommitAsync(ct);
+            }
+            catch (DbUpdateException ex) when (IsUniqueCreditCatalogViolation(ex))
+            {
+                return Results.Conflict(new { error = "Bu kredi kodu zaten kullanılıyor." });
+            }
+            return Results.Created($"/api/finance/credit-facilities/{facility.Id}", new { facility.Id, facility.Code, facility.FinancingInstitutionId, facility.LenderName });
         });
 
         group.MapPost("/{id:guid}/schedule", async (Guid id, CreditFacilityScheduleCreateRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
@@ -983,8 +1006,8 @@ internal static class CreditFacilityEffectiveInterestCalculator
     }
 }
 
-public sealed record CreditFacilityCreateRequest(string Code, string LenderName, string FacilityType, string CurrencyCode,
-    decimal ApprovedLimit, DateOnly StartDate, DateOnly? MaturityDate, decimal? AnnualInterestRatePercent, string? Notes);
+public sealed record CreditFacilityCreateRequest(string Code, string? LenderName, string FacilityType, string CurrencyCode,
+    decimal ApprovedLimit, DateOnly StartDate, DateOnly? MaturityDate, decimal? AnnualInterestRatePercent, string? Notes, Guid? FinancingInstitutionId = null);
 public sealed record CreditFacilityScheduleCreateRequest(DateOnly DueDate, decimal PrincipalAmount, decimal InterestAmount, decimal FeeAmount, string? Notes);
 public sealed record CreditFacilityStatusRequest(string Status);
 public sealed record CreditFacilityScheduleStatusRequest(string Status, DateOnly? PaidDate);
@@ -1006,7 +1029,7 @@ public sealed record CreditFacilityMonthlyAccrual(string Month, decimal Amount, 
 public sealed record CreditFacilityView(Guid Id, string Code, string LenderName, string FacilityType, string CurrencyCode,
     decimal ApprovedLimit, DateOnly StartDate, DateOnly? MaturityDate, decimal? AnnualInterestRatePercent, string Status,
     string? Notes, decimal TotalDrawdown, decimal PrincipalRepaid, decimal OutstandingPrincipal, int OpenScheduleCount, decimal OpenScheduleTotal,
-    IReadOnlyList<CreditFacilityScheduleView> Schedule, IReadOnlyList<CreditFacilityMovementView> Movements);
+    IReadOnlyList<CreditFacilityScheduleView> Schedule, IReadOnlyList<CreditFacilityMovementView> Movements, Guid? FinancingInstitutionId = null);
 public sealed record CreditFacilityScheduleView(Guid Id, DateOnly DueDate, decimal PrincipalAmount, decimal InterestAmount,
     decimal FeeAmount, string Status, DateOnly? PaidDate, string? Notes);
 public sealed record CreditFacilityMovementView(Guid Id, string Type, DateOnly TransactionDate, decimal PrincipalAmount, decimal InterestAmount,
