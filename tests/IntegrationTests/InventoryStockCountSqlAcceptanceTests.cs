@@ -197,10 +197,21 @@ public sealed class InventoryStockCountSqlAcceptanceTests(ITestOutputHelper outp
         var tenant = harness.TenantId;
         output.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenant:N}");
         var reviewerId = Guid.NewGuid();
+        var readerId = Guid.NewGuid();
+        var warehouseReaderId = Guid.NewGuid();
         await using (var platform = harness.NewPlatformDb())
         {
             platform.Users.Add(new AppUser { Id = reviewerId, Email = $"rackless-{harness.Suffix}@example.invalid", DisplayName = "Synthetic reviewer", PasswordHash = "test" });
             platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = reviewerId, Role = "TenantAdmin" });
+            foreach (var member in new[] { (Id: readerId, Permission: "erp.inventory-stock-counts"), (Id: warehouseReaderId, Permission: "erp.warehouses") })
+            {
+                platform.Users.Add(new AppUser { Id = member.Id, Email = $"{member.Id:N}@example.invalid",
+                    DisplayName = "Synthetic read-only member", PasswordHash = "test" });
+                platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = member.Id, Role = "TenantUser" });
+                platform.TenantPermissionRules.Add(new TenantPermissionRule { TenantId = tenant, SubjectType = TenantPermissionSubjectType.User,
+                    SubjectUserId = member.Id, PermissionCode = member.Permission + ".read", ResourceType = member.Permission,
+                    Effect = TenantPermissionEffect.Allow, IsActive = true });
+            }
             await platform.SaveChangesAsync();
         }
         var warehouse = new Warehouse { TenantId = tenant, Code = "QA-OPEN", Name = "Synthetic rackless warehouse" };
@@ -253,6 +264,16 @@ public sealed class InventoryStockCountSqlAcceptanceTests(ITestOutputHelper outp
         async Task<JsonElement> Scope(Guid warehouseId) => await Send(counter, HttpMethod.Get,
             $"{root}/scope?warehouseId={warehouseId}", null, HttpStatusCode.OK);
         Assert.Equal("warehouse", (await Scope(warehouse.Id)).GetProperty("mode").GetString());
+        using var readOnly = harness.ClientFor(readerId);
+        readOnly.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal("warehouse", (await Send(readOnly, HttpMethod.Get, $"{root}/scope?warehouseId={warehouse.Id}", null, HttpStatusCode.OK))
+            .GetProperty("mode").GetString());
+        using var readOnlyStart = await readOnly.PostAsJsonAsync(root, new { id = Guid.NewGuid(), warehouseId = warehouse.Id });
+        Assert.Equal(HttpStatusCode.Forbidden, readOnlyStart.StatusCode);
+        using var warehouseReader = harness.ClientFor(warehouseReaderId);
+        warehouseReader.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        using var forbiddenScope = await warehouseReader.GetAsync($"{root}/scope?warehouseId={warehouse.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenScope.StatusCode);
         var disabledScope = await Scope(rackWarehouse.Id);
         Assert.Equal("unavailable", disabledScope.GetProperty("mode").GetString());
         Assert.Empty(disabledScope.GetProperty("locations").EnumerateArray());
