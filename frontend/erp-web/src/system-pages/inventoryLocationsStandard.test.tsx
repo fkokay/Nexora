@@ -40,13 +40,14 @@ type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
 let operations: Operation[] = catalog.operations;
 let addedLocations: ReturnType<typeof location>[] = [];
+let firstRackBlock: string | undefined;
 let bulkReply: ((created: ReturnType<typeof location>[]) => unknown) | undefined;
 
 function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/warehouses') return [{ id: W1, code: 'MRK', name: 'Merkez', isActive: true, rowVersion: 'w1' }, { id: W2, code: 'YDK', name: 'Yedek', isActive: true, rowVersion: 'w2' }];
-    if (path === `/api/warehouses/${W1}/locations`) return [location(L1, 'A-01', 'Raf A'), location(L2, 'A-01-03', 'Raf A göz 3', L1), ...addedLocations];
+    if (path === `/api/warehouses/${W1}/locations`) return firstRackBlock ? [] : [location(L1, 'A-01', 'Raf A'), location(L2, 'A-01-03', 'Raf A göz 3', L1), ...addedLocations];
     if (path === `/api/warehouses/${W2}/locations`) return [];
     if (/^\/api\/warehouses\/[^/]+\/locations\/[^/]+\/balances$/.test(path)) {
       return { id: L1, warehouseId: W1, code: 'A-01', name: 'Raf A', asOfDate: '2026-11-19',
@@ -59,6 +60,7 @@ function respond(url: string, method: string, body?: string): unknown {
   } else {
     const parsed = body ? JSON.parse(body) as Record<string, unknown> : {};
     if (path === `/api/warehouses/${W1}/locations/bulk` && method === 'POST') {
+      if (firstRackBlock) throw Object.assign(new Error(firstRackBlock), { status: 409 });
       const items = parsed.items as { code: string; name: string; parentLocationId?: string; parentCode?: string }[];
       const ids = new Map(items.map((item, i) => [item.code, `bbbbbbbb-0000-0000-0000-0000000000${String(i + 10)}`]));
       const created = items.map(item => location(ids.get(item.code)!, item.code, item.name,
@@ -129,7 +131,7 @@ const moreItem = async (name: RegExp) => {
 };
 
 beforeEach(() => {
-  calls = []; operations = catalog.operations; addedLocations = []; bulkReply = undefined; api.mockReset();
+  calls = []; operations = catalog.operations; addedLocations = []; bulkReply = undefined; firstRackBlock = undefined; api.mockReset();
   localStorage.clear();
 });
 afterEach(() => {
@@ -211,6 +213,28 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
     expect(save.disabled).toBe(true);
     fireEvent.click(save);
     expect(writes()).toHaveLength(1);
+  });
+  it('keeps the proposed rack hierarchy visible when the first-rack safety check rejects saving', async () => {
+    firstRackBlock = 'Depoda açık bir depo sayımı var. Önce sayımı tamamlayın veya iptal edin.';
+    setPageParams(KEY, { warehouseId: W1 });
+    setup();
+    const bulk = await screen.findByRole<HTMLButtonElement>('button', { name: 'Toplu konum ekle' }, T);
+    await waitFor(() => expect(bulk.disabled).toBe(false), T);
+    fireEvent.click(bulk);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Toplu konum ekle' }, T));
+    expect(dialog.getByText(/İlk rafları eklemeden önce açık depo sayımı/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Liste yapıştır' }));
+    const paste = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Yapıştırılacak liste' });
+    const sheet = 'RAF-01-01\tGöz\tRAF-01\nRAF-01\tRaf';
+    fireEvent.change(paste, { target: { value: sheet } });
+    const before = gets(`/api/warehouses/${W1}/locations`).length;
+    fireEvent.click(dialog.getByRole('button', { name: 'Kaydet' }));
+    await dialog.findByText(firstRackBlock, {}, T);
+    expect(paste.value).toBe(sheet);
+    expect(dialog.getByText('2 / 200 konum')).toBeTruthy();
+    expect(writes()).toHaveLength(1);
+    expect(gets(`/api/warehouses/${W1}/locations`)).toHaveLength(before);
+    expect(addedLocations).toHaveLength(0);
   });
   it('resets the selected warehouse to the first configured option rather than clearing it', async () => {
     localStorage.setItem(`nexora.filterBar.t1.@${KEY}.suzgec`, JSON.stringify({ search: '', values: { warehouseId: W2 } }));
