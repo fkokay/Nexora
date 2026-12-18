@@ -101,7 +101,9 @@ describe("commercial print", () => {
     fireEvent.click(boxButton, { shiftKey: true });
     const group = within(designer).getByRole("region", { name: "Çoklu alan hizalama" });
     expect(within(group).getByText("2 alan seçili")).toBeTruthy();
-    fireEvent.click(within(group).getByRole("button", { name: /^Sola hizala$/ }));
+    const alignmentTools = within(designer).getByRole("group", { name: "Hizalama ve boşluklar" });
+    expect(within(group).queryByRole("button", { name: /^Sola hizala$/ })).toBeNull();
+    fireEvent.click(within(alignmentTools).getByRole("button", { name: /^Sola hizala$/ }));
     const boxes = [paper.querySelector<HTMLElement>('[data-text-box="text-1"]'), paper.querySelector<HTMLElement>('[data-placed-field="documentNo"]')];
     expect(boxes.map(element => element?.style.left)).toEqual(["38%", "38%"]);
     fireEvent.click(paper);

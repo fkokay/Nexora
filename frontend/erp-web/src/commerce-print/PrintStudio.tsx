@@ -1,17 +1,17 @@
-import { ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, Undo2, X, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
-import { alignPrintRectangles, clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, maxPrintTextBoxes, maxPrintTextLength, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
+import { alignPrintRectangles, distributePrintRectangles, clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, maxPrintTextBoxes, maxPrintTextLength, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
   type PrintAlignment, type PrintRectangle, type PrintTextBox, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderPageField } from "./salesOrderDesign";
 
 const transferType = "application/x-nexora-sales-order-layout";
 type DragItem = { kind: "field"; id: SalesOrderPageField } | { kind: "column"; id: SalesOrderColumn };
 
-export function PrintStudio({ template, record, disabled, onChange, onTitleChange, properties, actions, children }: {
-  template: PrintTemplate; record: PrintableDocument; disabled: boolean; onChange: (design: SalesOrderDesign | null) => void;
-  onTitleChange: (title: string) => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
+export function PrintStudio({ template, record, disabled, onChange, onTitleChange, onTextEditEnd, canUndo, onUndo, properties, actions, children }: {
+  template: PrintTemplate; record: PrintableDocument; disabled: boolean; onChange: (design: SalesOrderDesign | null, group?: string) => void;
+  onTitleChange: (title: string) => void; onTextEditEnd: () => void; canUndo: boolean; onUndo: () => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
 }) {
   const design = isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : newSalesOrderDesign();
   const paper = design.paper ?? defaultPrintPaper;
@@ -75,8 +75,8 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const [target, setTarget] = useState("");
   const dragged = useRef<DragItem | null>(null);
   const clearDrag = () => { dragged.current = null; setTarget(""); };
-  const patch = (value: SalesOrderDesign, note: string) => {
-    if (!disabled && JSON.stringify(value) !== JSON.stringify(design)) { onChange(value); setStatus(note); }
+  const patch = (value: SalesOrderDesign, note: string, group?: string) => {
+    if (!disabled && JSON.stringify(value) !== JSON.stringify(design)) { onChange(value, group); setStatus(note); }
   };
   const textBoxes = design.textBoxes ?? [];
   const currentTextBox = textBoxes.find(item => item.id === selectedTextBox);
@@ -93,7 +93,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     patch({ ...design, textBoxes: [...textBoxes, box] }, "Serbest metin kutusu eklendi.");
     selectTextBox(id, true);
   };
-  const patchTextBox = (box: PrintTextBox) => patch({ ...design, textBoxes: textBoxes.map(item => item.id === box.id ? box : item) }, "Serbest metin güncellendi.");
+  const patchTextBox = (box: PrintTextBox, group?: string) => patch({ ...design, textBoxes: textBoxes.map(item => item.id === box.id ? box : item) }, "Serbest metin güncellendi.", group);
   const removeTextBox = (id: string) => {
     const next = { ...design };
     const rest = textBoxes.filter(item => item.id !== id);
@@ -114,17 +114,35 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     const box = textBoxes.find(item => item.id === id);
     if (box) return [{ id, rect: box.position }];
     const key = id as SalesOrderPageField;
-    const rect = design.pagePositions?.[key] ?? backdropFields[key];
+    const rect = fieldRectangle(key);
     return rect ? [{ id, rect }] : [];
   });
-  const alignGroup = (alignment: PrintAlignment) => {
+  const preserveCurrencyCaption = (positions: NonNullable<SalesOrderDesign["pagePositions"]>) => {
+    if (backdropFields.currencyLabel && !positions.currencyLabel && !design.hiddenFields?.includes("currencyLabel"))
+      positions.currencyLabel = backdropFields.currencyLabel;
+  };
+  function fieldRectangle(id: SalesOrderPageField) {
+    const saved = design.pagePositions?.[id];
+    const hasCombinedCurrency = id === "currency" && !!saved && !design.valueOnlyFields?.includes(id)
+      && !design.pagePositions?.currencyLabel && !design.hiddenFields?.includes("currencyLabel");
+    return (hasCombinedCurrency ? backdropFields[id] : saved) ?? saved ?? backdropFields[id];
+  }
+  const retainLegacyCurrencyValue = (positions: NonNullable<SalesOrderDesign["pagePositions"]>) => {
+    if (positions.currency && design.pagePositions?.currency && !design.valueOnlyFields?.includes("currency")
+        && backdropFields.currency && backdropFields.currencyLabel) positions.currency = backdropFields.currency;
+  };
+  const alignGroup = (alignment: PrintAlignment | "horizontal" | "vertical") => {
     if (disabled || selectedRects.length < 2) return;
-    const aligned = alignPrintRectangles(selectedRects.map(item => item.rect), alignment, paper);
+    const distribute = alignment === "horizontal" || alignment === "vertical";
+    const rectangles = selectedRects.map(item => item.rect);
+    const aligned = distribute ? distributePrintRectangles(rectangles, alignment) : alignPrintRectangles(rectangles, alignment, paper);
+    if (!aligned) { setStatus("Seçili alanları üst üste bindirmeden eşitlemek için yeterli yer yok."); return; }
     const positions = { ...design.positions }, pagePositions = { ...design.pagePositions };
     const valueOnly = new Set(design.valueOnlyFields);
     const textPositions = new Map<string, PrintRectangle>();
     const adjustedFields = new Set<SalesOrderPageField>();
-    selectedRects.forEach(({ id }, index) => {
+    selectedRects.forEach(({ id, rect }, index) => {
+      if (distribute && aligned[index].x === rect.x && aligned[index].y === rect.y) return;
       if (id.startsWith("text-")) { textPositions.set(id, aligned[index]); return; }
       const key = id as SalesOrderPageField;
       if (!design.pagePositions?.[key] && key !== "documentTitle" && key !== "copyStatus") valueOnly.add(key);
@@ -132,13 +150,20 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       if (isSalesOrderBandField(key)) delete positions[key];
       adjustedFields.add(key);
     });
+    if (adjustedFields.has("currency")) {
+      preserveCurrencyCaption(pagePositions);
+      valueOnly.add("currency");
+    } else if (adjustedFields.has("currencyLabel")) retainLegacyCurrencyValue(pagePositions);
     const next = { ...design, headerFields: design.headerFields.filter(id => !adjustedFields.has(id)),
       footerFields: design.footerFields.filter(id => !adjustedFields.has(id)) };
     if (design.positions) next.positions = positions;
     if (adjustedFields.size) next.pagePositions = pagePositions;
     if (valueOnly.size) next.valueOnlyFields = [...valueOnly];
     if (textPositions.size) next.textBoxes = textBoxes.map(box => ({ ...box, position: textPositions.get(box.id) ?? box.position }));
-    patch(next, selectedRects.length + " alan hizalandı.");
+    if (distribute && !adjustedFields.size && !textPositions.size) {
+      setStatus("Seçili alanların aralıkları zaten eşit."); return;
+    }
+    patch(next, distribute ? "Seçili alanların aralıkları eşitlendi." : selectedRects.length + " alan hizalandı.");
   };
   const pageFields = salesOrderPageFieldIds.filter(id => id !== "copyStatus" || canPlaceCopyNotice(record));
   const getSelectionBox = (event: PointerEvent<HTMLDivElement>, start: { x: number; y: number }) => {
@@ -181,7 +206,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     if (!box) return;
     const ids: string[] = pageFields.filter(id => {
       if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return false;
-      const rect = design.pagePositions?.[id] ?? backdropFields[id];
+      const rect = fieldRectangle(id);
       return !!rect && overlaps(box, rect);
     });
     for (const item of textBoxes) if (overlaps(box, item.position)) ids.push(item.id);
@@ -206,7 +231,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     box.style.maxWidth = "100%";
     const value = doc.createElement("p");
     value.textContent = salesOrderPageFieldValue(record, id, template) || "-";
-    if (id !== "documentTitle" && id !== "copyStatus" && design.pagePositions?.[id] && !design.valueOnlyFields?.includes(id)) {
+    if (id !== "currency" && id !== "currencyLabel" && id !== "documentTitle" && id !== "copyStatus" && design.pagePositions?.[id] && !design.valueOnlyFields?.includes(id)) {
       const label = doc.createElement("small");
       label.textContent = salesOrderPageFields[id];
       box.append(label);
@@ -228,8 +253,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       footerFields: design.footerFields.filter(item => item !== id),
       pagePositions: { ...design.pagePositions, [id]: fit ? clampOnPaper(sizeForContent(id, position)) : clampOnPaper(position) } };
     if (design.positions) next.positions = positions;
-    if (!design.pagePositions?.[id] && id !== "documentTitle" && id !== "copyStatus")
-      next.valueOnlyFields = [...(design.valueOnlyFields ?? []), id];
+    if (id === "currency") preserveCurrencyCaption(next.pagePositions);
+    if (id === "currencyLabel") retainLegacyCurrencyValue(next.pagePositions);
+    if ((id === "currency" || !design.pagePositions?.[id]) && id !== "documentTitle" && id !== "copyStatus")
+      next.valueOnlyFields = [...new Set([...(design.valueOnlyFields ?? []), id])];
     const hidden = design.hiddenFields?.filter(item => item !== id);
     if (hidden?.length) next.hiddenFields = hidden; else delete next.hiddenFields;
     patch(next, salesOrderPageFields[id] + " serbest sayfaya yerleştirildi.");
@@ -240,6 +267,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     if (isSalesOrderBandField(id)) delete positions[id];
     const pagePositions = { ...design.pagePositions };
     delete pagePositions[id];
+    if (id === "currencyLabel" && hide) retainLegacyCurrencyValue(pagePositions);
     const next = { ...design, ...(design.positions ? { positions } : {}), headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id) };
     if (Object.keys(pagePositions).length) next.pagePositions = pagePositions; else delete next.pagePositions;
@@ -280,7 +308,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const fieldHidden = !!field && isRemovablePrintField(field) && !!design.hiddenFields?.includes(field);
   const inPage = !!field && Boolean(design.pagePositions?.[field]);
   const fieldPlaced = !!field && (inPage || design.headerFields.some(id => id === field) || design.footerFields.some(id => id === field));
-  const selectedPosition = field && !fieldHidden ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
+  const selectedPosition = field && !fieldHidden ? fieldRectangle(field) : undefined;
   const editPrintTitle = () => {
     if (disabled) return;
     selectField("documentTitle");
@@ -327,7 +355,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     </header>
     <label className="nx-print-title-label">Başlık metni
       <input ref={titleInputRef} name="print-title" value={template.title} maxLength={120} disabled={disabled}
-        onChange={event => onTitleChange(event.target.value)} />
+        onChange={event => onTitleChange(event.target.value)} onBlur={onTextEditEnd} />
     </label>
     {selectedPosition && <div className="nx-print-title-geometry"><h4>Konum ve boyut</h4>{coordinates}</div>}
     <div className="nx-print-title-actions" aria-label="Başlık yerleşimi">
@@ -347,7 +375,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     <label className="nx-print-title-label">Metin
       <input ref={textBoxInput} value={currentTextBox.text} placeholder="Örn. Müşteri bilgileri"
         maxLength={maxPrintTextLength} disabled={disabled}
-        onChange={event => patchTextBox({ ...currentTextBox, text: event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, "") })} />
+        onChange={event => patchTextBox({ ...currentTextBox, text: event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, "") }, currentTextBox.id)} onBlur={onTextEditEnd} />
     </label>
     <div className="nx-print-title-geometry"><h4>Konum ve boyut</h4>
       {editCoordinates(currentTextBox.id, currentTextBox.position, position => patchTextBox({ ...currentTextBox, position }))}
@@ -356,8 +384,9 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <Trash2 size={14} aria-hidden="true" /> Metni sil
     </button>
   </section>;
-  const alignButton = (direction: PrintAlignment, label: string) => <button type="button" className="secondary"
-    disabled={disabled || selectedRects.length < 2} onClick={() => alignGroup(direction)}>{label}</button>;
+  const alignButton = (direction: PrintAlignment | "horizontal" | "vertical", label: string, Icon: LucideIcon, minimum = 2) => <button type="button"
+    className="secondary nx-print-align-button" aria-label={label} title={label}
+    disabled={disabled || preview || selectedRects.length < minimum} onClick={() => alignGroup(direction)}><Icon size={17} aria-hidden="true" /></button>;
   const groupFields = <section className="nx-print-title-inspector" aria-label="Çoklu alan hizalama">
     <button type="button" className="nx-print-title-back" onClick={() => selectField(null)}>
       <ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön
@@ -365,6 +394,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     <h3>Alanları hizala</h3>
     <p role="status">{selectedRects.length} alan seçili</p>
     <p>Boş alandan fareyle bir kutu çizin. Shift veya Ctrl ile tek tek de seçebilirsiniz.</p>
+    <p>Boşlukları eşitlemek için en az 3 alan seçin.</p>
     <details className="nx-print-inspector-group">
       <summary>Alan listesinden seç</summary>
       <div className="nx-print-group-picker">
@@ -375,16 +405,6 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
           onChange={() => toggleGroupItem(box.id)} /> {box.text || "Boş serbest metin"}</label>)}
       </div>
     </details>
-    <div className="nx-print-title-geometry">
-      <h4>Yatay</h4>
-      <div className="nx-print-title-actions">
-        {alignButton("left", "Sola hizala")}{alignButton("hcenter", "Yatay ortala")}{alignButton("right", "Sağa hizala")}
-      </div>
-      <h4>Dikey</h4>
-      <div className="nx-print-title-actions">
-        {alignButton("top", "Üste hizala")}{alignButton("vcenter", "Dikey ortala")}{alignButton("bottom", "Alta hizala")}
-      </div>
-    </div>
   </section>;
   const fields = multiMode || selectedGroup.length > 0 ? groupFields : currentTextBox ? textFields : field === "documentTitle" ? titleFields : <>
         <h3 ref={fieldListHeading} tabIndex={-1}>Belge alanları</h3>
@@ -402,7 +422,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         </div>
         {coordinates}
         {fitSelectedField}
-        {field && inPage && field !== "copyStatus" && <label className="nx-print-field-label-option">
+        {field && inPage && field !== "copyStatus" && field !== "currency" && field !== "currencyLabel" && <label className="nx-print-field-label-option">
           <input type="checkbox" disabled={disabled} checked={!design.valueOnlyFields?.includes(field)} onChange={event => {
             const next = { ...design };
             const remaining = (design.valueOnlyFields ?? []).filter(id => id !== field);
@@ -484,10 +504,11 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         }} />}
       {pageFields.map(id => {
         if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return null;
-        const saved = design.pagePositions?.[id], rect = saved ?? backdropFields[id];
+        const saved = design.pagePositions?.[id];
+        const rect = fieldRectangle(id);
         if (!rect) return null;
         return <PrintPositionedField key={id} id={id} rect={rect} value={salesOrderPageFieldValue(record, id, template)}
-          selected={field === id || selectedGroup.includes(id)} multiMode={multiMode} onToggleSelect={() => toggleGroupItem(id)} showLabel={!design.valueOnlyFields?.includes(id)} canvasOverlay fromBackdrop={!saved} disabled={disabled} clamp={clampOnPaper}
+          selected={field === id || selectedGroup.includes(id)} multiMode={multiMode} onToggleSelect={() => toggleGroupItem(id)} showLabel={id !== "currency" && id !== "currencyLabel" && !design.valueOnlyFields?.includes(id)} canvasOverlay fromBackdrop={!saved} disabled={disabled} clamp={clampOnPaper}
           onSelect={() => {
             selectField(id);
             requestAnimationFrame(() => { if (fieldInspectorRef.current) fieldInspectorRef.current.scrollTop = 0; });
@@ -526,6 +547,24 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
           setSelectedGroup(current => current.length ? current : selected ? [selected] : []);
           setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
         }}><MousePointer2 size={14} aria-hidden="true" /> Çoklu seçim</button>
+      <button type="button" className="secondary" disabled={disabled || !canUndo} title="Son tasarım değişikliğini geri al"
+        onClick={() => { onUndo(); setStatus("Son tasarım değişikliği geri alındı."); }}>
+        <Undo2 size={15} aria-hidden="true" /> Geri Al
+      </button>
+      <div className="nx-print-alignment-tools" role="group" aria-label="Hizalama ve boşluklar">
+        <div role="group" aria-label="Yatay hizalama">
+          {alignButton("left", "Sola hizala", AlignStartVertical)}
+          {alignButton("hcenter", "Yatay ortala", AlignCenterVertical)}
+          {alignButton("right", "Sağa hizala", AlignEndVertical)}
+          {alignButton("horizontal", "Yatay boşlukları eşitle", AlignHorizontalSpaceBetween, 3)}
+        </div>
+        <div role="group" aria-label="Dikey hizalama">
+          {alignButton("top", "Üste hizala", AlignStartHorizontal)}
+          {alignButton("vcenter", "Dikey ortala", AlignCenterHorizontal)}
+          {alignButton("bottom", "Alta hizala", AlignEndHorizontal)}
+          {alignButton("vertical", "Dikey boşlukları eşitle", AlignVerticalSpaceBetween, 3)}
+        </div>
+      </div>
       <div className="nx-print-mode-group" aria-label="Görünüm"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Tasarım</button>
         <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}><Eye size={14} aria-hidden="true" /> Önizleme</button></div>
     </div>

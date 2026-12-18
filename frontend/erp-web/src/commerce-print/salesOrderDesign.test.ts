@@ -1,4 +1,4 @@
-import { alignPrintRectangles, isPrintPaper as validPaper, printAreaMm } from "./salesOrderDesign";
+import { alignPrintRectangles, distributePrintRectangles, isPrintPaper as validPaper, printAreaMm } from "./salesOrderDesign";
 import { describe, expect, it } from "vitest";
 import { buildCommercePrintHtml, preparePrintableDocument, standardPrintTemplate } from "./commercePrint";
 import { clampPrintRectangle, isSalesOrderDesign, newSalesOrderDesign, type SalesOrderDesign } from "./salesOrderDesign";
@@ -118,4 +118,46 @@ it("aligns selected rectangles without resizing them or moving the other axis", 
   expect(alignPrintRectangles([first, second], "top")).toEqual([first, { ...second, y: 7 }]);
   expect(alignPrintRectangles([first, second], "bottom")).toEqual([{ ...first, y: 40 }, second]);
   expect(alignPrintRectangles([first, second], "vcenter").map(box => box.y)).toEqual([24, 25]);
+});
+
+describe("equal spacing in print layout", () => {
+  const a = { x: 5, y: 7, width: 10, height: 6 };
+  const b = { x: 17, y: 20, width: 14, height: 8 };
+  const c = { x: 43, y: 45, width: 12, height: 5 };
+  const d = { x: 76, y: 76, width: 16, height: 10 };
+  it("preserves both endpoints, sizes, input order and the orthogonal axis", () => {
+    expect(distributePrintRectangles([d, b, a, c], "horizontal"))
+      .toEqual([d, { ...b, x: 27 }, a, { ...c, x: 52 }]);
+    expect(distributePrintRectangles([c, a, d, b], "vertical"))
+      .toEqual([{ ...c, y: 54 }, a, d, { ...b, y: 30 }]);
+  });
+  it("does not overlap areas when the selected span is too small", () => {
+    expect(distributePrintRectangles([a, b], "horizontal")).toBeNull();
+    expect(distributePrintRectangles([a, { ...b, x: 8 }, { ...c, x: 13 }], "horizontal")).toBeNull();
+  });
+  it("balances rounding across unequal widths within one percentage point", () => {
+    const input = [a, b, c, { ...d, x: 77 }];
+    const placed = distributePrintRectangles(input, "horizontal")!;
+    const gaps = placed.slice(1).map((item, index) => item.x - placed[index].x - placed[index].width);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
+  });
+});
+
+it("selects the default currency caption and amount independently and never duplicates the moved caption", () => {
+  const record = preparePrintableDocument("sales-order", data)!;
+  const template = standardPrintTemplate("sales-order");
+  const standard = buildCommercePrintHtml(record, template, false, true);
+  expect(standard).toContain('<small data-editor-field="currencyLabel">Para birimi</small><p data-editor-field="currency">TRY</p>');
+  const label = { x: 8, y: 26, width: 20, height: 5 };
+  const value = { x: 65, y: 30, width: 15, height: 5 };
+  const change = { ...newSalesOrderDesign(), pagePositions: { currencyLabel: label, currency: value }, valueOnlyFields: ["currency"] as const };
+  const salesOrderDesign: SalesOrderDesign = { ...change, valueOnlyFields: [...change.valueOnlyFields] };
+  expect(isSalesOrderDesign(salesOrderDesign)).toBe(true);
+  const placed = buildCommercePrintHtml(record, { ...template, salesOrderDesign });
+  expect(placed).toContain('data-field="currencyLabel" style="left:8%;top:26%;width:20%;height:5%"><p>Para birimi</p>');
+  expect(placed).toContain('data-field="currency" style="left:65%;top:30%;width:15%;height:5%"><p>TRY</p>');
+  expect(placed.match(/Para birimi/g)).toHaveLength(1);
+  const hidden: SalesOrderDesign = { ...salesOrderDesign, pagePositions: { currency: value }, hiddenFields: ["currencyLabel"] };
+  expect(isSalesOrderDesign(hidden)).toBe(true);
+  expect(buildCommercePrintHtml(record, { ...template, salesOrderDesign: hidden })).not.toContain("Para birimi");
 });

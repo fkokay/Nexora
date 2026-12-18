@@ -379,12 +379,15 @@ public sealed class DocumentPrintTemplateEndpointsTests
         var position = new { x = 4, y = 8, width = 36, height = 6 };
         var box = new { id = "text-1", text = "Müşteri <başlığı>", position };
         var design = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
-            lineColumns = new[] { "item", "quantity", "price", "total" }, pagePositions = new { documentNo = position },
+            lineColumns = new[] { "item", "quantity", "price", "total" }, pagePositions = new { documentNo = position, currencyLabel = position, currency = new { x = 40, y = 4, width = 20, height = 6 } },
             valueOnlyFields = new[] { "documentNo" }, textBoxes = new[] { box, box with { id = "text-2", text = "" } } };
         var created = await admin.PostAsJsonAsync(SalesOrder, new { name = "Serbest metin", title = "Sipariş", salesOrderDesign = design });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var json = await created.Content.ReadFromJsonAsync<JsonElement>();
         var route = SalesOrder + "/" + json.GetProperty("id").GetGuid();
+        var currencyPositions = json.GetProperty("salesOrderDesign").GetProperty("pagePositions");
+        Assert.Equal(40, currencyPositions.GetProperty("currency").GetProperty("x").GetInt32());
+        Assert.Equal(position.x, currencyPositions.GetProperty("currencyLabel").GetProperty("x").GetInt32());
         foreach (var invalid in new[] { design with { valueOnlyFields = new[] { "customerName" } },
             design with { textBoxes = new[] { box, box } },
             design with { textBoxes = new[] { box with { text = new string('A', 201) } } },

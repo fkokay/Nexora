@@ -15,11 +15,11 @@ export const isExtraSalesOrderColumn = (value: SalesOrderColumn): value is Extra
   Object.hasOwn(extraSalesOrderColumns, value);
 export type SalesOrderField = keyof typeof salesOrderFields;
 export const salesOrderPageFields = {
-  ...salesOrderFields, documentTitle: "Baskı başlığı", copyStatus: "Nüsha bilgisi",
+  ...salesOrderFields, currency: "Para birimi değeri", currencyLabel: "Para birimi başlığı", documentTitle: "Baskı başlığı", copyStatus: "Nüsha bilgisi",
   subtitle: "Alt başlık", notes: "Açıklama", footer: "Alt bilgi", linkedOrder: "Bağlı sipariş",
 } as const;
 export type SalesOrderPageField = keyof typeof salesOrderPageFields;
-export const removablePrintFields = ["companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer"] as const;
+export const removablePrintFields = ["companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer", "currencyLabel"] as const;
 export type RemovablePrintField = typeof removablePrintFields[number];
 export const isRemovablePrintField = (field: SalesOrderPageField): field is RemovablePrintField =>
   (removablePrintFields as readonly SalesOrderPageField[]).includes(field);
@@ -117,6 +117,25 @@ export function alignPrintRectangles(rectangles: readonly PrintRectangle[], alig
       case "bottom": return clampPageRectangle({ ...rect, y: bottom - rect.height }, paper);
     }
   });
+}
+export function distributePrintRectangles(rectangles: readonly PrintRectangle[], axis: "horizontal" | "vertical"): PrintRectangle[] | null {
+  if (rectangles.length < 3) return null;
+  const key = axis === "horizontal" ? "x" : "y";
+  const extent = axis === "horizontal" ? "width" : "height";
+  const ordered = rectangles.map((rect, index) => ({ rect, index }))
+    .sort((a, b) => a.rect[key] - b.rect[key]);
+  const first = ordered[0].rect, last = ordered[ordered.length - 1].rect;
+  const occupied = rectangles.reduce((sum, rect) => sum + rect[extent], 0);
+  const gap = (last[key] + last[extent] - first[key] - occupied) / (ordered.length - 1);
+  if (gap < 0) return null; // Keeping the endpoints fixed would require overlap.
+  const result = rectangles.map(rect => ({ ...rect }));
+  let edge = first[key] + first[extent];
+  for (const { rect, index } of ordered.slice(1, -1)) {
+    // Stored coordinates are whole percentages. Round cumulative positions so error never drifts.
+    result[index][key] = Math.round(edge + gap);
+    edge += gap + rect[extent];
+  }
+  return result;
 }
 export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
   left: x + "%", top: y + "%", width: width + "%", height: height + "%",
