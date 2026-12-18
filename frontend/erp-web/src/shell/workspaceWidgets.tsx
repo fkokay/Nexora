@@ -1,3 +1,4 @@
+import { PRINT_DESIGN_PAGE } from "../commerce-print/printDesignRoute";
 import { settingsCategoryForRoute } from "../workspace-settings/settingsRoutes";
 import { createContext, useContext, useLayoutEffect } from "react";
 import { ViewKeyContext } from "../commands/CommandProvider";
@@ -15,6 +16,7 @@ const recordEditors = new Set([
 ]);
 
 const nativeEditors = new Set([
+  PRINT_DESIGN_PAGE,
   "customer-free-receipt",
   "supplier-free-payment",
   "customer-account-closing",

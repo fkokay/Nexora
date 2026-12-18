@@ -140,7 +140,7 @@
 .nx-print-toolbox button,.nx-print-inspector-switch button { display:grid; place-items:center; width:32px; min-height:32px; padding:0; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--nx-text); }
 .nx-print-toolbox button:hover,.nx-print-inspector-switch button:hover { border-color:var(--nx-line); }
 .nx-print-inspector-switch { background:var(--nx-filter-panel); border-inline-start:1px solid var(--nx-line); }
-.nx-print-inspector-switch button[aria-pressed=true] { color:var(--nx-brand-selection-ink); background:var(--nx-brand-selection); border-color:var(--nx-brand-accent); }
+.nx-print-toolbox button[aria-pressed=true],.nx-print-inspector-switch button[aria-pressed=true] { color:var(--nx-brand-selection-ink); background:var(--nx-brand-selection); border-color:var(--nx-brand-accent); }
 .nx-print-studio-inspector { display:grid; grid-template-columns:minmax(0,1fr) 41px; min-width:0; min-height:0; }
 .nx-print-inspector-switch { grid-column:2; grid-row:1; }
 .nx-print-studio-inspector > :is(.nx-print-design-palette,.nx-print-studio-properties) { grid-column:1; grid-row:1; max-height:min(69dvh,800px); overflow:auto; }
@@ -208,7 +208,7 @@
 .nx-print-full-plane [data-canvas-overlay] .nx-print-free-move > * { opacity:0; }
 .nx-print-backdrop-lock { display:flex; justify-content:flex-end; align-items:center; }
 .nx-print-backdrop-columns { position:absolute; overflow:hidden; padding:0; border:1px solid transparent; background:transparent; cursor:pointer; }
-.nx-print-backdrop-columns:is(:hover,:focus-visible) { border-color:var(--nx-brand-accent); background:color-mix(in srgb,var(--nx-brand-accent) 14%,transparent); }
+.nx-print-backdrop-columns:is(:hover,:focus-visible,[aria-pressed=true]) { border-color:var(--nx-brand-accent); background:color-mix(in srgb,var(--nx-brand-accent) 14%,transparent); }
 
 /* The designer lives in the workspace, not in the preview's modal shell. */
 .nx-commerce-print.nx-commerce-print-design-page {
@@ -258,3 +258,52 @@
 .nx-print-column-name svg,.nx-print-column-actions { flex:none; }
 .nx-print-column-actions { display:flex; align-items:center; gap:0; padding-inline-end:2px; }
 #root .nx-print-column-actions button { width:23px; justify-content:center; }
+
+.nx-print-title-inspector { grid-column:1/-1; display:grid; align-self:start; align-content:start; gap:12px; min-width:0; }
+#root .nx-print-title-back { display:inline-flex; align-items:center; gap:5px; justify-self:start; min-height:30px; padding:0 3px; border:0; border-radius:var(--nx-radius-control); background:transparent; color:var(--nx-muted); font-size:12px; }
+#root .nx-print-title-back:hover { color:var(--nx-text); background:var(--nx-filter-panel); }
+.nx-print-title-heading { display:flex; align-items:center; gap:9px; padding:9px; border-inline-start:2px solid var(--nx-brand-accent); background:var(--nx-filter-panel); }
+.nx-commerce-print-body .nx-print-title-heading h3 { margin:0; font-size:15px; }
+.nx-print-title-heading p { margin:1px 0 0; font-size:11px; color:var(--nx-muted); }
+.nx-print-title-icon { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:var(--nx-radius-control); color:var(--nx-brand-selection-ink); background:var(--nx-brand-selection); }
+.nx-print-title-label { display:grid; gap:4px; min-width:0; font-size:12px; font-weight:650; }
+#root .nx-print-title-label input { box-sizing:border-box; width:100%; min-width:0; min-height:32px; height:32px; padding-block:4px; font-size:13px; font-weight:400; }
+.nx-print-title-geometry { display:grid; gap:4px; padding-top:8px; border-top:1px solid var(--nx-line); }
+.nx-print-title-geometry h4 { margin:0; font-size:12px; }
+#root .nx-print-title-geometry .nx-print-coordinate-form input { max-width:none; }
+.nx-print-title-actions { display:flex; flex-wrap:wrap; gap:5px; }
+#root .nx-print-title-actions button { min-height:31px; padding:4px 7px; font-size:12px; }
+#root .nx-print-title-actions .nx-print-title-reset { border-color:transparent; background:transparent; color:var(--nx-muted); }
+
+#root .nx-print-page-controls .nx-print-margins-toggle { min-height:30px; padding:4px 8px; font-size:12px; }
+.nx-print-margins { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:end; gap:6px 10px; min-width:0; padding-block:6px; border-top:1px solid var(--nx-line); }
+.nx-print-margins label { display:grid; gap:3px; }
+#root .nx-print-margins input { width:72px; height:30px; min-height:30px; font-size:12px; padding-block:3px; }
+.nx-print-paper-warning { flex-basis:100%; }
+
+.nx-print-delete-field { display:inline-flex; align-items:center; gap:4px; }
+
+.nx-print-field-label-option { display:flex; align-items:center; gap:6px; font-size:12px; }
+.nx-print-title-inspector > .nx-print-delete-field { justify-self:start; }
+.nx-print-full-plane [data-text-box]:not([data-canvas-overlay]) { border-style:dashed; }
+
+.nx-print-full-plane :is([data-placed-field],[data-text-box]) { z-index:1; }
+.nx-print-full-plane .nx-print-free-field[data-field-selected] { z-index:2; }
+.nx-print-group-picker { display:grid; gap:3px; padding:5px 7px; font-size:12px; }
+.nx-print-group-picker label { display:flex; align-items:center; min-width:0; gap:4px; overflow-wrap:anywhere; }
+
+@media (max-width:680px) {
+  .nx-commerce-print-design-page .nx-print-studio-inspector { padding-block-end:66px; }
+  .nx-commerce-print-design-page .nx-print-studio-inspector :is(button,input,summary,select,textarea) {
+    scroll-margin-block-end:calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.nx-print-selection-box {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border: 1px solid #2563eb;
+  background: rgba(37, 99, 235, .13);
+}
+.nx-print-whole-sheet:has(.nx-print-selection-box) { user-select: none; cursor: crosshair; }

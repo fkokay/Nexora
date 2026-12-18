@@ -1,36 +1,65 @@
-import { ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, X } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X } from "lucide-react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
-import { clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderBandField, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
-  type PrintRectangle, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderPageField } from "./salesOrderDesign";
+import { alignPrintRectangles, clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, maxPrintTextBoxes, maxPrintTextLength, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
+  type PrintAlignment, type PrintRectangle, type PrintTextBox, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderPageField } from "./salesOrderDesign";
 
 const transferType = "application/x-nexora-sales-order-layout";
-const sections = { title: "Belge başlığı", columns: "Satır sütunları" } as const;
 type DragItem = { kind: "field"; id: SalesOrderPageField } | { kind: "column"; id: SalesOrderColumn };
 
-export function PrintStudio({ template, record, disabled, onChange, properties, actions, children }: {
+export function PrintStudio({ template, record, disabled, onChange, onTitleChange, properties, actions, children }: {
   template: PrintTemplate; record: PrintableDocument; disabled: boolean; onChange: (design: SalesOrderDesign | null) => void;
-  properties: ReactNode; actions: ReactNode; children: ReactNode;
+  onTitleChange: (title: string) => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
 }) {
   const design = isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : newSalesOrderDesign();
   const paper = design.paper ?? defaultPrintPaper;
+  const area = printAreaMm(paper);
+  const margins = printPaperMargins(paper);
   const clampOnPaper = (rect: PrintRectangle) => clampPageRectangle(rect, paper);
   const rulerTicks = (dimension: number) => Array.from({ length: 5 }, (_, index) => Math.round(dimension * index / 4) / 10);
-  const [band, setBand] = useState<keyof typeof sections>("title");
+  const [rowSelected, setRowSelected] = useState(false);
+  const [multiMode, setMultiMode] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState<string[]>([]);
+  const clearGroup = () => { setMultiMode(false); setSelectedGroup([]); };
+  const [selectedTextBox, setSelectedTextBox] = useState<string | null>(null);
+  const textBoxInput = useRef<HTMLInputElement>(null);
+  const textBoxPanelId = useId();
   const [field, setField] = useState<SalesOrderPageField | null>(null);
   const [column, setColumn] = useState<SalesOrderColumn>("item");
   const [preview, setPreview] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
   const [inspector, setInspector] = useState<"properties" | "fields">("fields");
+  const selectField = (next: SalesOrderPageField | null) => {
+    clearGroup(); setField(next); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
+  };
+  const rowDetailsRef = useRef<HTMLDetailsElement>(null);
+  const selectRows = (reveal = false) => {
+    clearGroup(); setField(null); setSelectedTextBox(null); setRowSelected(true); setInspector("properties");
+    if (!reveal) return;
+    requestAnimationFrame(() => {
+      const details = rowDetailsRef.current;
+      if (!details) return;
+      details.open = true;
+      const heading = details.querySelector("summary");
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: "nearest" });
+    });
+  };
   const [backdropFields, setBackdropFields] = useState<Partial<Record<SalesOrderPageField, PrintRectangle>>>({});
   const [backdropLock, setBackdropLock] = useState<PrintRectangle | null>(null);
   const [backdropColumns, setBackdropColumns] = useState<PrintRectangle | null>(null);
   const fieldInspectorRef = useRef<HTMLDivElement>(null);
-  const propertiesRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const fieldListHeading = useRef<HTMLHeadingElement>(null);
+  const titlePanelId = useId();
   const backdropRef = useRef<HTMLIFrameElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const planeRef = useRef<HTMLDivElement>(null);
+  const selectionDrag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const [selectionBox, setSelectionBox] = useState<PrintRectangle | null>(null);
+  const suppressCanvasClick = useRef(false);
   const [sheetWidth, setSheetWidth] = useState(0);
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
@@ -49,7 +78,119 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
   const patch = (value: SalesOrderDesign, note: string) => {
     if (!disabled && JSON.stringify(value) !== JSON.stringify(design)) { onChange(value); setStatus(note); }
   };
+  const textBoxes = design.textBoxes ?? [];
+  const currentTextBox = textBoxes.find(item => item.id === selectedTextBox);
+  const selectTextBox = (id: string, edit = false) => {
+    clearGroup(); setField(null); setRowSelected(false); setSelectedTextBox(id); setInspector("fields");
+    if (edit) requestAnimationFrame(() => { textBoxInput.current?.focus(); textBoxInput.current?.select(); });
+  };
+  const addTextBox = () => {
+    if (disabled || textBoxes.length >= maxPrintTextBoxes) return;
+    const id = Array.from({ length: maxPrintTextBoxes }, (_, index) => "text-" + (index + 1))
+      .find(key => !textBoxes.some(item => item.id === key));
+    if (!id) return;
+    const box = { id, text: "", position: clampOnPaper({ x: 38, y: 3 + textBoxes.length * 4, width: 38, height: 5 }) };
+    patch({ ...design, textBoxes: [...textBoxes, box] }, "Serbest metin kutusu eklendi.");
+    selectTextBox(id, true);
+  };
+  const patchTextBox = (box: PrintTextBox) => patch({ ...design, textBoxes: textBoxes.map(item => item.id === box.id ? box : item) }, "Serbest metin güncellendi.");
+  const removeTextBox = (id: string) => {
+    const next = { ...design };
+    const rest = textBoxes.filter(item => item.id !== id);
+    if (rest.length) next.textBoxes = rest; else delete next.textBoxes;
+    patch(next, "Serbest metin baskıdan kaldırıldı.");
+    selectField(null);
+  };
+  const toggleGroupItem = (id: string) => {
+    if (disabled) return;
+    const previous = field ?? selectedTextBox;
+    setSelectedGroup(current => {
+      const base = current.length ? current : previous ? [previous] : [];
+      return base.includes(id) ? base.filter(item => item !== id) : [...base, id];
+    });
+    setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
+  };
+  const selectedRects = selectedGroup.flatMap(id => {
+    const box = textBoxes.find(item => item.id === id);
+    if (box) return [{ id, rect: box.position }];
+    const key = id as SalesOrderPageField;
+    const rect = design.pagePositions?.[key] ?? backdropFields[key];
+    return rect ? [{ id, rect }] : [];
+  });
+  const alignGroup = (alignment: PrintAlignment) => {
+    if (disabled || selectedRects.length < 2) return;
+    const aligned = alignPrintRectangles(selectedRects.map(item => item.rect), alignment, paper);
+    const positions = { ...design.positions }, pagePositions = { ...design.pagePositions };
+    const valueOnly = new Set(design.valueOnlyFields);
+    const textPositions = new Map<string, PrintRectangle>();
+    const adjustedFields = new Set<SalesOrderPageField>();
+    selectedRects.forEach(({ id }, index) => {
+      if (id.startsWith("text-")) { textPositions.set(id, aligned[index]); return; }
+      const key = id as SalesOrderPageField;
+      if (!design.pagePositions?.[key] && key !== "documentTitle" && key !== "copyStatus") valueOnly.add(key);
+      pagePositions[key] = aligned[index];
+      if (isSalesOrderBandField(key)) delete positions[key];
+      adjustedFields.add(key);
+    });
+    const next = { ...design, headerFields: design.headerFields.filter(id => !adjustedFields.has(id)),
+      footerFields: design.footerFields.filter(id => !adjustedFields.has(id)) };
+    if (design.positions) next.positions = positions;
+    if (adjustedFields.size) next.pagePositions = pagePositions;
+    if (valueOnly.size) next.valueOnlyFields = [...valueOnly];
+    if (textPositions.size) next.textBoxes = textBoxes.map(box => ({ ...box, position: textPositions.get(box.id) ?? box.position }));
+    patch(next, selectedRects.length + " alan hizalandı.");
+  };
   const pageFields = salesOrderPageFieldIds.filter(id => id !== "copyStatus" || canPlaceCopyNotice(record));
+  const getSelectionBox = (event: PointerEvent<HTMLDivElement>, start: { x: number; y: number }) => {
+    const bounds = planeRef.current?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return null;
+    const percent = (px: number, edge: number, span: number) => Math.max(0, Math.min(100, (px - edge) * 100 / span));
+    const x1 = percent(start.x, bounds.left, bounds.width), x2 = percent(event.clientX, bounds.left, bounds.width);
+    const y1 = percent(start.y, bounds.top, bounds.height), y2 = percent(event.clientY, bounds.top, bounds.height);
+    return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
+  };
+  const overlaps = (box: PrintRectangle, item: PrintRectangle) => box.width > 0 && box.height > 0
+    && box.x < item.x + item.width && box.x + box.width > item.x
+    && box.y < item.y + item.height && box.y + box.height > item.y;
+  const beginSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    suppressCanvasClick.current = false;
+    if (disabled || preview || event.pointerType !== "mouse" || event.button !== 0 || !event.isPrimary
+      || (event.target !== event.currentTarget && event.target !== planeRef.current)) return;
+    selectionDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const updateSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const start = selectionDrag.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
+    start.moved = true;
+    setSelectionBox(getSelectionBox(event, start));
+  };
+  const cancelSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (selectionDrag.current?.id !== event.pointerId) return;
+    selectionDrag.current = null;
+    setSelectionBox(null);
+  };
+  const finishSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const start = selectionDrag.current;
+    if (!start || start.id !== event.pointerId) return;
+    cancelSelectionDrag(event);
+    if (!start.moved || disabled || preview) return;
+    suppressCanvasClick.current = true;
+    const box = getSelectionBox(event, start);
+    if (!box) return;
+    const ids: string[] = pageFields.filter(id => {
+      if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return false;
+      const rect = design.pagePositions?.[id] ?? backdropFields[id];
+      return !!rect && overlaps(box, rect);
+    });
+    for (const item of textBoxes) if (overlaps(box, item.position)) ids.push(item.id);
+    selectField(null);
+    if (ids.length === 1) {
+      if (ids[0].startsWith("text-")) selectTextBox(ids[0]);
+      else selectField(ids[0] as SalesOrderPageField);
+    } else setSelectedGroup(ids);
+  };
   const sizeForContent = (id: SalesOrderPageField, position: PrintRectangle) => {
     const doc = backdropRef.current?.contentDocument;
     const main = doc?.querySelector("main");
@@ -65,7 +206,7 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
     box.style.maxWidth = "100%";
     const value = doc.createElement("p");
     value.textContent = salesOrderPageFieldValue(record, id, template) || "-";
-    if (id !== "documentTitle" && id !== "copyStatus") {
+    if (id !== "documentTitle" && id !== "copyStatus" && design.pagePositions?.[id] && !design.valueOnlyFields?.includes(id)) {
       const label = doc.createElement("small");
       label.textContent = salesOrderPageFields[id];
       box.append(label);
@@ -87,10 +228,14 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
       footerFields: design.footerFields.filter(item => item !== id),
       pagePositions: { ...design.pagePositions, [id]: fit ? clampOnPaper(sizeForContent(id, position)) : clampOnPaper(position) } };
     if (design.positions) next.positions = positions;
+    if (!design.pagePositions?.[id] && id !== "documentTitle" && id !== "copyStatus")
+      next.valueOnlyFields = [...(design.valueOnlyFields ?? []), id];
+    const hidden = design.hiddenFields?.filter(item => item !== id);
+    if (hidden?.length) next.hiddenFields = hidden; else delete next.hiddenFields;
     patch(next, salesOrderPageFields[id] + " serbest sayfaya yerleştirildi.");
-    setField(id); setInspector("fields");
+    selectField(id);
   };
-  const removeField = (id: SalesOrderPageField) => {
+  const removeField = (id: SalesOrderPageField, hide = false) => {
     const positions = { ...design.positions };
     if (isSalesOrderBandField(id)) delete positions[id];
     const pagePositions = { ...design.pagePositions };
@@ -98,11 +243,14 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
     const next = { ...design, ...(design.positions ? { positions } : {}), headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id) };
     if (Object.keys(pagePositions).length) next.pagePositions = pagePositions; else delete next.pagePositions;
-    patch(next, "Alan tasarımdan kaldırıldı.");
+    const valueOnly = design.valueOnlyFields?.filter(item => item !== id);
+    if (valueOnly?.length) next.valueOnlyFields = valueOnly; else delete next.valueOnlyFields;
+    if (hide && isRemovablePrintField(id)) next.hiddenFields = [...new Set([...(design.hiddenFields ?? []), id])];
+    patch(next, hide ? salesOrderPageFields[id] + " baskıdan kaldırıldı." : "Alan varsayılan konumuna döndü.");
   };
   const moveColumn = (id: SalesOrderColumn, before: SalesOrderColumn | null) => {
     patch({ ...design, lineColumns: moveSalesOrderItem(design.lineColumns, id, before) }, `${salesOrderColumns[id]} sütunu taşındı.`);
-    setColumn(id); setBand("columns");
+    setColumn(id); selectRows();
   };
   const dragProps = (item: DragItem) => ({
     draggable: !disabled,
@@ -129,71 +277,160 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
   });
   const availableColumns = extraSalesOrderColumnIds.filter(id => !design.lineColumns.includes(id));
   const sampleFor = (id: SalesOrderColumn) => record.lines.map(line => salesOrderLineValue(line, id)).find(Boolean) ?? "";
+  const fieldHidden = !!field && isRemovablePrintField(field) && !!design.hiddenFields?.includes(field);
   const inPage = !!field && Boolean(design.pagePositions?.[field]);
   const fieldPlaced = !!field && (inPage || design.headerFields.some(id => id === field) || design.footerFields.some(id => id === field));
-  const selectedPosition = field ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
+  const selectedPosition = field && !fieldHidden ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
   const editPrintTitle = () => {
     if (disabled) return;
-    setInspector("properties"); setBand("title");
+    selectField("documentTitle");
     requestAnimationFrame(() => {
-      const title = propertiesRef.current?.querySelector<HTMLInputElement>('input[name="print-title"]');
-      const group = title?.closest("details"); if (group) group.open = true;
-      title?.focus(); title?.select();
+      const input = titleInputRef.current;
+      input?.focus(); input?.select();
     });
   };
-  const fields = <>
-        <h3>Belge alanları</h3>
+  const addSelectedField = () => {
+    if (!field) return;
+    if (fieldHidden) {
+      const next = { ...design };
+      const hidden = design.hiddenFields?.filter(item => item !== field);
+      if (hidden?.length) next.hiddenFields = hidden; else delete next.hiddenFields;
+      patch(next, salesOrderPageFields[field] + " baskıya geri eklendi.");
+      return;
+    }
+    const count = Object.keys(design.pagePositions ?? {}).length;
+    placeOnPage(field, selectedPosition ?? { x: 55, y: Math.min(94, 55 + count * 6), width: 40, height: 6 });
+  };
+  const editCoordinates = (keyPrefix: string, position: PrintRectangle, apply: (next: PrintRectangle) => void) => <div className="nx-print-coordinate-form" aria-label="Seçili alanın konumu">
+    {([["x", "Sol (%)"], ["y", "Üst (%)"], ["width", "Genişlik (%)"], ["height", "Yükseklik (%)"]] as const).map(([key, label]) =>
+      <label key={key}>{label}<input key={keyPrefix + key + position[key]} defaultValue={position[key]} type="number" min={0} max={100} disabled={disabled}
+        onBlur={event => {
+          const value = Number(event.currentTarget.value);
+          if (!event.currentTarget.value || !Number.isFinite(value)) { event.currentTarget.value = String(position[key]); return; }
+          if (value === position[key]) return;
+          const next = clampOnPaper({ ...position, [key]: value });
+          event.currentTarget.value = String(next[key]);
+          apply(next);
+        }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} /></label>)}
+  </div>;
+  const coordinates = field && selectedPosition && editCoordinates(field, selectedPosition, next => placeOnPage(field, next));
+  const fitSelectedField = field && selectedPosition && <button type="button" className="secondary nx-print-fit-field" disabled={disabled}
+    onClick={() => placeOnPage(field, selectedPosition, true)}>İçeriğe sığdır</button>;
+  const titleFields = <section className="nx-print-title-inspector" aria-labelledby={titlePanelId}>
+    <button type="button" className="nx-print-title-back" onClick={() => {
+      selectField(null);
+      requestAnimationFrame(() => fieldListHeading.current?.focus());
+    }}><ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön</button>
+    <header className="nx-print-title-heading">
+      <span className="nx-print-title-icon" aria-hidden="true"><Type size={17} /></span>
+      <div><h3 id={titlePanelId}>Baskı başlığı</h3><p>{inPage ? "Serbest konum" : "Varsayılan konum"}</p></div>
+    </header>
+    <label className="nx-print-title-label">Başlık metni
+      <input ref={titleInputRef} name="print-title" value={template.title} maxLength={120} disabled={disabled}
+        onChange={event => onTitleChange(event.target.value)} />
+    </label>
+    {selectedPosition && <div className="nx-print-title-geometry"><h4>Konum ve boyut</h4>{coordinates}</div>}
+    <div className="nx-print-title-actions" aria-label="Başlık yerleşimi">
+      {!inPage && <button type="button" className="secondary" disabled={disabled} onClick={addSelectedField}>Serbest konuma al</button>}
+      {fitSelectedField}
+      <button type="button" className="secondary nx-print-title-reset nx-print-delete-field" disabled={disabled || !inPage}
+        title={inPage ? "Başlığı varsayılan konumuna döndür" : "Baskı başlığı bu tasarımda zorunludur"}
+        onClick={() => removeField("documentTitle")}><Trash2 size={14} aria-hidden="true" /> Özel konumu sil</button>
+    </div>
+  </section>;
+  const textFields = currentTextBox && <section className="nx-print-title-inspector" aria-labelledby={textBoxPanelId}>
+    <button type="button" className="nx-print-title-back" onClick={() => selectField(null)}>
+      <ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön
+    </button>
+    <header className="nx-print-title-heading"><span className="nx-print-title-icon" aria-hidden="true"><Type size={17} /></span>
+      <div><h3 id={textBoxPanelId}>Serbest metin</h3><p>Sabit başlık veya etiket</p></div></header>
+    <label className="nx-print-title-label">Metin
+      <input ref={textBoxInput} value={currentTextBox.text} placeholder="Örn. Müşteri bilgileri"
+        maxLength={maxPrintTextLength} disabled={disabled}
+        onChange={event => patchTextBox({ ...currentTextBox, text: event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, "") })} />
+    </label>
+    <div className="nx-print-title-geometry"><h4>Konum ve boyut</h4>
+      {editCoordinates(currentTextBox.id, currentTextBox.position, position => patchTextBox({ ...currentTextBox, position }))}
+    </div>
+    <button type="button" className="secondary nx-print-delete-field" disabled={disabled} onClick={() => removeTextBox(currentTextBox.id)}>
+      <Trash2 size={14} aria-hidden="true" /> Metni sil
+    </button>
+  </section>;
+  const alignButton = (direction: PrintAlignment, label: string) => <button type="button" className="secondary"
+    disabled={disabled || selectedRects.length < 2} onClick={() => alignGroup(direction)}>{label}</button>;
+  const groupFields = <section className="nx-print-title-inspector" aria-label="Çoklu alan hizalama">
+    <button type="button" className="nx-print-title-back" onClick={() => selectField(null)}>
+      <ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön
+    </button>
+    <h3>Alanları hizala</h3>
+    <p role="status">{selectedRects.length} alan seçili</p>
+    <p>Boş alandan fareyle bir kutu çizin. Shift veya Ctrl ile tek tek de seçebilirsiniz.</p>
+    <details className="nx-print-inspector-group">
+      <summary>Alan listesinden seç</summary>
+      <div className="nx-print-group-picker">
+        {pageFields.filter(id => design.pagePositions?.[id] || backdropFields[id]).map(id =>
+          <label key={id}><input type="checkbox" checked={selectedGroup.includes(id)} disabled={disabled}
+            onChange={() => toggleGroupItem(id)} /> {salesOrderPageFields[id]}</label>)}
+        {textBoxes.map(box => <label key={box.id}><input type="checkbox" checked={selectedGroup.includes(box.id)} disabled={disabled}
+          onChange={() => toggleGroupItem(box.id)} /> {box.text || "Boş serbest metin"}</label>)}
+      </div>
+    </details>
+    <div className="nx-print-title-geometry">
+      <h4>Yatay</h4>
+      <div className="nx-print-title-actions">
+        {alignButton("left", "Sola hizala")}{alignButton("hcenter", "Yatay ortala")}{alignButton("right", "Sağa hizala")}
+      </div>
+      <h4>Dikey</h4>
+      <div className="nx-print-title-actions">
+        {alignButton("top", "Üste hizala")}{alignButton("vcenter", "Dikey ortala")}{alignButton("bottom", "Alta hizala")}
+      </div>
+    </div>
+  </section>;
+  const fields = multiMode || selectedGroup.length > 0 ? groupFields : currentTextBox ? textFields : field === "documentTitle" ? titleFields : <>
+        <h3 ref={fieldListHeading} tabIndex={-1}>Belge alanları</h3>
         <p>Sayfadaki bir alanı tıklayın veya doğrudan sürükleyin. Satır başlıklarına tıklayarak sütunları düzenleyin.</p>
         {field && <h3>Seçili: {salesOrderPageFields[field]}</h3>}
         <div className="nx-print-design-nudges" aria-label="Alan yerleşimi">
-          {field === "documentTitle" && <button type="button" className="secondary"
-            disabled={disabled} onClick={editPrintTitle}>Başlık metnini düzenle</button>}
-          <button type="button" className="secondary" disabled={!field || disabled} onClick={() => {
-            if (!field) return;
-            const count = Object.keys(design.pagePositions ?? {}).length;
-            placeOnPage(field, selectedPosition ?? { x: 55, y: Math.min(94, 55 + count * 6), width: 40, height: 6 });
-          }}>{backdropFields[field ?? "documentTitle"] && !inPage && field ? "Serbest konuma al" : "Sayfaya ekle"}</button>
-          <button type="button" className="secondary" disabled={!fieldPlaced || disabled} onClick={() => {
-            if (field) removeField(field);
-          }}>{inPage ? "Varsayılan konuma dön" : "Alanı kaldır"}</button>
+          <button type="button" className="secondary" disabled={!field || disabled} onClick={addSelectedField}>
+            {fieldHidden ? "Baskıya geri ekle" : field && backdropFields[field] && !inPage ? "Serbest konuma al" : "Sayfaya ekle"}
+          </button>
+          {field && !fieldHidden && <button type="button" className="secondary nx-print-delete-field"
+            disabled={disabled || (!isRemovablePrintField(field) && !fieldPlaced)}
+            title={!isRemovablePrintField(field) && !fieldPlaced ? "Bu bilgi baskıda korunur" : undefined}
+            onClick={() => removeField(field, isRemovablePrintField(field))}><Trash2 size={14} aria-hidden="true" />
+            {isRemovablePrintField(field) ? "Baskıdan kaldır" : "Özel konumu sil"}</button>}
         </div>
-        {field && selectedPosition && <div className="nx-print-coordinate-form" aria-label="Seçili alanın konumu">
-          {([["x", "Sol (%)"], ["y", "Üst (%)"], ["width", "Genişlik (%)"], ["height", "Yükseklik (%)"]] as const).map(([key, label]) =>
-            <label key={key}>{label}<input key={field + key + selectedPosition[key]} defaultValue={selectedPosition[key]} type="number" min={0} max={100} disabled={disabled}
-              onBlur={event => {
-                const value = Number(event.currentTarget.value);
-                if (!event.currentTarget.value || !Number.isFinite(value)) { event.currentTarget.value = String(selectedPosition[key]); return; }
-                if (value === selectedPosition[key]) return;
-                const next = clampOnPaper({ ...selectedPosition, [key]: value });
-                event.currentTarget.value = String(next[key]);
-                placeOnPage(field, next);
-              }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} /></label>)}
-        </div>}
-        {field && selectedPosition && <button type="button" className="secondary nx-print-fit-field" disabled={disabled}
-          onClick={() => placeOnPage(field, selectedPosition, true)}>İçeriğe sığdır</button>}
+        {coordinates}
+        {fitSelectedField}
+        {field && inPage && field !== "copyStatus" && <label className="nx-print-field-label-option">
+          <input type="checkbox" disabled={disabled} checked={!design.valueOnlyFields?.includes(field)} onChange={event => {
+            const next = { ...design };
+            const remaining = (design.valueOnlyFields ?? []).filter(id => id !== field);
+            if (!event.target.checked) remaining.push(field);
+            if (remaining.length) next.valueOnlyFields = remaining; else delete next.valueOnlyFields;
+            patch(next, "Alan adı gösterimi güncellendi.");
+          }} /> Alan adını yazdır
+        </label>}
         <h3>Alan ekle</h3>
+        <button type="button" className="secondary nx-print-delete-field" disabled={disabled || textBoxes.length >= maxPrintTextBoxes}
+          onClick={addTextBox}><Plus size={14} aria-hidden="true" /> Serbest metin ekle</button>
         {pageFields.map(id => <button type="button" key={id} className="nx-print-design-block" aria-pressed={field === id} disabled={disabled}
-          {...dragProps({ kind: "field", id })} onClick={() => setField(id)}><GripVertical size={14} aria-hidden="true" />{salesOrderPageFields[id]}</button>)}
-        <h3>Satır alanları</h3>
-        <p>Bir alanı satır başlığına sürükleyin veya düğmeyle ekleyin.</p>
-        {extraSalesOrderColumnIds.filter(id => !design.lineColumns.includes(id)).map(id =>
-          <button type="button" key={id} className="nx-print-design-block" disabled={disabled}
-            aria-label={salesOrderColumns[id] + " satıra ekle"}
-            {...dragProps({ kind: "column", id })} onClick={() => moveColumn(id, null)}><GripVertical size={14} aria-hidden="true" />{salesOrderColumns[id]}</button>)}
+          {...dragProps({ kind: "field", id })} onClick={() => selectField(id)}><GripVertical size={14} aria-hidden="true" />{salesOrderPageFields[id]}{isRemovablePrintField(id) && design.hiddenFields?.includes(id) && <small>Baskıda gizli</small>}</button>)}
   </>;
   const sheetBackdrop = useMemo(() => buildCommercePrintHtml(record, template, false, true), [record, template]);
   const readBackdrop = (iframe: HTMLIFrameElement) => {
     const doc = iframe.contentDocument;
     if (!doc) return;
     const pxPerMm = 96 / 25.4;
-    const margin = 12 * pxPerMm, width = (paper.widthMm - 24) * pxPerMm, height = (paper.heightMm - 24) * pxPerMm;
+    const left = area.leftMm * pxPerMm, top = area.topMm * pxPerMm;
+    const width = area.widthMm * pxPerMm, height = area.heightMm * pxPerMm;
     const toRect = (box: DOMRect) => {
-      if (!box.width || !box.height || box.top >= margin + height || box.bottom <= margin) return null;
+      if (!box.width || !box.height || box.top >= top + height || box.bottom <= top) return null;
       // Snap the bounding rectangle outward, so selection chrome never cuts across the last glyph.
-      const x = Math.floor((box.left - margin) * 100 / width);
-      const y = Math.floor((box.top - margin) * 100 / height);
-      return clampOnPaper({ x, y, width: Math.ceil((box.right - margin) * 100 / width) - x,
-        height: Math.ceil((box.bottom - margin) * 100 / height) - y });
+      const x = Math.floor((box.left - left) * 100 / width);
+      const y = Math.floor((box.top - top) * 100 / height);
+      return clampOnPaper({ x, y, width: Math.ceil((box.right - left) * 100 / width) - x,
+        height: Math.ceil((box.bottom - top) * 100 / height) - y });
     };
     const positions: Partial<Record<SalesOrderPageField, PrintRectangle>> = {};
     for (const node of doc.querySelectorAll<HTMLElement>("[data-editor-field]")) {
@@ -212,13 +449,21 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
     setBackdropColumns(table ? toRect(table.getBoundingClientRect()) : null);
   };
   const pageCanvas = <div className="nx-print-paper nx-print-whole-sheet" ref={sheetRef}
+    onPointerDown={beginSelectionDrag} onPointerMove={updateSelectionDrag} onPointerUp={finishSelectionDrag}
+    onPointerCancel={cancelSelectionDrag} onLostPointerCapture={cancelSelectionDrag}
+    onClickCapture={event => {
+      if (!suppressCanvasClick.current) return;
+      suppressCanvasClick.current = false;
+      event.stopPropagation();
+    }}
     style={{ aspectRatio: paper.widthMm / paper.heightMm }}>
     <iframe ref={backdropRef} title="Serbest yerleşim belge zemini" tabIndex={-1} inert sandbox="allow-same-origin"
       style={{ width: paper.widthMm + "mm", height: paper.heightMm + "mm",
         transform: "scale(" + (sheetWidth / (paper.widthMm * 96 / 25.4)) + ")" }}
       srcDoc={sheetBackdrop} onLoad={event => readBackdrop(event.currentTarget)} />
-    <div className="nx-print-free-plane nx-print-full-plane" aria-label="Tam sayfa serbest yerleşim"
-      style={{ inset: (1200 / paper.heightMm) + "% " + (1200 / paper.widthMm) + "%" }}
+    <div className="nx-print-free-plane nx-print-full-plane" ref={planeRef} aria-label="Tam sayfa serbest yerleşim"
+      style={{ inset: [margins.topMm / paper.heightMm, margins.rightMm / paper.widthMm,
+        margins.bottomMm / paper.heightMm, margins.leftMm / paper.widthMm].map(side => (side * 100) + "%").join(" ") }}
       {...dropProps("field", "full-page", (item, event) => {
         if (item.kind !== "field") return;
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -226,28 +471,35 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
         placeOnPage(item.id, { ...(design.pagePositions?.[item.id] ?? { width: 38, height: 6 }),
           x: (event.clientX - bounds.left) * 100 / bounds.width, y: (event.clientY - bounds.top) * 100 / bounds.height });
       })}>
+      {selectionBox && <div className="nx-print-selection-box" aria-hidden="true" style={printRectangleStyle(selectionBox)} />}
       {backdropLock && <button type="button" className="nx-print-backdrop-columns nx-print-backdrop-lock"
         title="Taslak, iptal veya geçersizlik uyarısı korunur" aria-label="Bu belge uyarısı sabit" style={printRectangleStyle(backdropLock)}
         onClick={() => setStatus("Taslak, iptal veya geçersizlik uyarısı korunur ve taşınamaz.")}>
         <LockKeyhole size={11} aria-hidden="true" />
       </button>}
-      {backdropColumns && <button type="button" className="nx-print-backdrop-columns" aria-label="Satır düzenini aç"
+      {backdropColumns && <button type="button" className="nx-print-backdrop-columns" aria-label="Satır düzenini aç" aria-pressed={rowSelected}
         style={printRectangleStyle(backdropColumns)} disabled={disabled}
         {...dropProps("column", "columns", item => { if (item.kind === "column") moveColumn(item.id, null); })} onClick={() => {
-          setBand("columns"); setInspector("properties");
+          selectRows(true);
         }} />}
       {pageFields.map(id => {
+        if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return null;
         const saved = design.pagePositions?.[id], rect = saved ?? backdropFields[id];
         if (!rect) return null;
         return <PrintPositionedField key={id} id={id} rect={rect} value={salesOrderPageFieldValue(record, id, template)}
-          selected={field === id} canvasOverlay fromBackdrop={!saved} disabled={disabled} clamp={clampOnPaper}
+          selected={field === id || selectedGroup.includes(id)} multiMode={multiMode} onToggleSelect={() => toggleGroupItem(id)} showLabel={!design.valueOnlyFields?.includes(id)} canvasOverlay fromBackdrop={!saved} disabled={disabled} clamp={clampOnPaper}
           onSelect={() => {
-            setField(id); setInspector("fields");
+            selectField(id);
             requestAnimationFrame(() => { if (fieldInspectorRef.current) fieldInspectorRef.current.scrollTop = 0; });
           }}
           onEdit={id === "documentTitle" ? editPrintTitle : undefined}
           onChange={next => placeOnPage(id, next)} />;
       })}
+      {textBoxes.map(box => <PrintPositionedField key={box.id} id="documentTitle" textBoxId={box.id}
+        rect={box.position} value={box.text} selected={selectedTextBox === box.id || selectedGroup.includes(box.id)} multiMode={multiMode} onToggleSelect={() => toggleGroupItem(box.id)} showLabel={false}
+        canvasOverlay={!!box.text.trim()} disabled={disabled} clamp={clampOnPaper}
+        onSelect={() => selectTextBox(box.id)} onEdit={() => selectTextBox(box.id, true)}
+        onChange={position => patchTextBox({ ...box, position })} />)}
     </div>
   </div>;
   return <>
@@ -257,7 +509,8 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
         if (paper) next.paper = paper; else delete next.paper;
         if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
           .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
-        patch(next, "Sayfa ölçüsü güncellendi.");
+        if (design.textBoxes) next.textBoxes = design.textBoxes.map(box => ({ ...box, position: clampPageRectangle(box.position, paper) }));
+        patch(next, "Sayfa ayarları güncellendi.");
       }} />
       <div className="nx-print-zoom-group">
         <button type="button" aria-label="Uzaklaştır" disabled={zoom === 50 || preview} onClick={() => setZoom(Math.max(50, (zoom ?? 100) - 25))}><Minus size={14} aria-hidden="true" /></button>
@@ -266,15 +519,28 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
         </select>
         <button type="button" aria-label="Yakınlaştır" disabled={zoom === 150 || preview} onClick={() => setZoom(Math.min(150, (zoom ?? 100) + 25))}><Plus size={14} aria-hidden="true" /></button>
       </div>
+      <button type="button" aria-pressed={multiMode} disabled={disabled || preview}
+        onClick={() => {
+          if (multiMode) { selectField(null); return; }
+          const selected = field ?? selectedTextBox;
+          setSelectedGroup(current => current.length ? current : selected ? [selected] : []);
+          setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
+        }}><MousePointer2 size={14} aria-hidden="true" /> Çoklu seçim</button>
       <div className="nx-print-mode-group" aria-label="Görünüm"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Tasarım</button>
         <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}><Eye size={14} aria-hidden="true" /> Önizleme</button></div>
     </div>
     <aside className="nx-print-toolbox" aria-label="Tasarım araçları">
-      <button type="button" title="Belge başlığı" aria-label="Belge başlığını seç" onClick={() => { setPreview(false); editPrintTitle(); }}><FileText size={19} aria-hidden="true" /></button>
-      <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" onClick={() => { setPreview(false); setBand("columns"); setInspector("properties"); }}><TableProperties size={19} aria-hidden="true" /></button>
-      <button type="button" title="Belge alanları" aria-label="Belge alanlarını aç" onClick={() => { setPreview(false); setInspector("fields"); }}><Database size={19} aria-hidden="true" /></button>
+      <button type="button" title="Belge başlığını düzenle" aria-label="Belge başlığını seç" aria-pressed={field === "documentTitle"} onClick={() => { setPreview(false); editPrintTitle(); }}><FileText size={19} aria-hidden="true" /></button>
+      <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" aria-pressed={rowSelected} onClick={() => { setPreview(false); selectRows(true); }}><TableProperties size={19} aria-hidden="true" /></button>
+      <button type="button" title="Belge alanları" aria-label="Belge alanlarını aç" onClick={() => { setPreview(false); selectField(null); }}><Database size={19} aria-hidden="true" /></button>
     </aside>
-    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali">
+    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali" onClick={event => {
+      if (preview || (!field && !rowSelected && !currentTextBox && !multiMode && !selectedGroup.length) || !(event.target instanceof Element)) return;
+      const target = event.target;
+      if (target === event.currentTarget
+        || target.matches(".nx-print-paper-scroll,.nx-print-artboard,.nx-print-whole-sheet,.nx-print-full-plane")
+        || target.closest(".nx-print-ruler")) selectField(null);
+    }}>
       <div className="nx-print-paper-scroll" hidden={preview}>
         <div className="nx-print-artboard" style={{ width: zoom === null
           ? "min(100%, " + (paper.widthMm * 2.7 + 18) + "px" + ", calc((var(--nx-print-fit-height) - 44px) * " + (paper.widthMm / paper.heightMm) + " + 18px)" + ")"
@@ -288,10 +554,9 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
     </section>
     <aside className="nx-print-studio-inspector" aria-label="Tasarım denetçisi">
       <div className="nx-print-design-palette" ref={fieldInspectorRef} hidden={inspector !== "fields"}>{fields}</div>
-      <div className="nx-print-studio-properties" ref={propertiesRef} hidden={inspector !== "properties"}>
+      <div className="nx-print-studio-properties" hidden={inspector !== "properties"}>
       <h3>Özellikler</h3>
-      <div className="nx-print-band-properties"><strong>{sections[band]}</strong></div>
-      <details className="nx-print-inspector-group" open>
+      {rowSelected && <details ref={rowDetailsRef} className="nx-print-inspector-group" open>
         <summary>Satır düzeni</summary>
         <div className="nx-print-column-manager">
           <h4>Yazdırılan sütunlar <span>{design.lineColumns.length}</span></h4>
@@ -334,12 +599,12 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
           onChange(next.paper || next.companyTitle ? next : null);
           setColumn("item"); setStatus("Alanlar ve sütunlar standart düzene döndü.");
         }}>Alan ve sütunları sıfırla</button>
-      </details>
+      </details>}
       <details className="nx-print-inspector-group" open><summary>Firma tasarımı</summary>{properties}</details>
       </div>
       <div className="nx-print-inspector-switch" aria-label="Denetçi bölümleri">
         <button type="button" title="Özellikler" aria-label="Özellikler" aria-pressed={inspector === "properties"} onClick={() => setInspector("properties")}><Settings2 size={18} aria-hidden="true" /></button>
-        <button type="button" title="Belge alanları" aria-label="Belge alanları" aria-pressed={inspector === "fields"} onClick={() => setInspector("fields")}><Database size={18} aria-hidden="true" /></button>
+        <button type="button" title="Belge alanları" aria-label="Belge alanları" aria-pressed={inspector === "fields"} onClick={() => selectField(null)}><Database size={18} aria-hidden="true" /></button>
       </div>
     </aside>
     <footer className="nx-print-studio-actions" onClickCapture={event => {

@@ -1,9 +1,15 @@
+import { PRINT_DESIGN_PAGE } from "../commerce-print/printDesignRoute";
 import { describe, expect, it } from "vitest";
 import { commerceDocumentDialogOpen, workspacePageUsesWidgets } from "./workspaceWidgets";
 
 const id = "22222222-0000-0000-0000-000000000001";
 
 describe("workspace widgets", () => {
+  it("reserves the print designer for editing without hiding widgets on the sales order list", () => {
+    expect(workspacePageUsesWidgets(PRINT_DESIGN_PAGE, {})).toBe(false);
+    expect(workspacePageUsesWidgets(PRINT_DESIGN_PAGE, {}, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("sales-orders", {})).toBe(true);
+  });
   it("hides the shell rail only on the general ledger overview", () => {
     expect(workspacePageUsesWidgets("finance-ledger", {})).toBe(false);
     expect(workspacePageUsesWidgets("finance-ledger-chart", {})).toBe(true);

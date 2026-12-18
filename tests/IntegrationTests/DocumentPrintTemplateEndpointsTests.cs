@@ -371,6 +371,92 @@ public sealed class DocumentPrintTemplateEndpointsTests
     }
 
     [Fact]
+    public async Task Sales_order_value_only_fields_and_free_text_round_trip_with_bounds()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        var position = new { x = 4, y = 8, width = 36, height = 6 };
+        var box = new { id = "text-1", text = "Müşteri <başlığı>", position };
+        var design = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
+            lineColumns = new[] { "item", "quantity", "price", "total" }, pagePositions = new { documentNo = position },
+            valueOnlyFields = new[] { "documentNo" }, textBoxes = new[] { box, box with { id = "text-2", text = "" } } };
+        var created = await admin.PostAsJsonAsync(SalesOrder, new { name = "Serbest metin", title = "Sipariş", salesOrderDesign = design });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var json = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var route = SalesOrder + "/" + json.GetProperty("id").GetGuid();
+        foreach (var invalid in new[] { design with { valueOnlyFields = new[] { "customerName" } },
+            design with { textBoxes = new[] { box, box } },
+            design with { textBoxes = new[] { box with { text = new string('A', 201) } } },
+            design with { textBoxes = new[] { box with { position = position with { width = 100 } } } } })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(route, new { name = "Serbest metin", title = "Sipariş", salesOrderDesign = invalid })).StatusCode);
+        var saved = Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign!;
+        Assert.Equal(design.valueOnlyFields, saved.ValueOnlyFields);
+        Assert.Equal("Müşteri <başlığı>", saved.TextBoxes![0].Text);
+        Assert.Equal("", saved.TextBoxes[1].Text);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(4, 8, 36, 6), saved.TextBoxes[0].Position);
+    }
+
+    [Fact]
+    public async Task Sales_order_print_hides_only_optional_fields_and_retains_them_in_the_template()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        var design = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
+            lineColumns = new[] { "item", "quantity", "price", "total" }, hiddenFields = new[] { "notes", "project" } };
+        var created = await admin.PostAsJsonAsync(SalesOrder, new { name = "Alanları gizle", title = "Sipariş", salesOrderDesign = design });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var json = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var route = SalesOrder + "/" + json.GetProperty("id").GetGuid();
+        foreach (var invalid in new[] { design with { hiddenFields = new[] { "documentNo" } },
+            design with { hiddenFields = new[] { "notes", "notes" } }, design with { headerFields = new[] { "project" } } })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(route, new { name = "Alanları gizle", title = "Sipariş", salesOrderDesign = invalid })).StatusCode);
+        Assert.Equal(design.hiddenFields, Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign!.HiddenFields);
+    }
+
+    [Fact]
+    public async Task Sales_order_print_margins_round_trip_and_preserve_legacy_paper()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        const string name = "Kenar boşluğu";
+        const string title = "Sipariş";
+        var legacy = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
+            lineColumns = new[] { "item", "quantity", "price", "total" }, paper = new { widthMm = 210, heightMm = 297 } };
+        var created = await admin.PostAsJsonAsync(SalesOrder, new { name, title, salesOrderDesign = legacy });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var json = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var route = SalesOrder + "/" + json.GetProperty("id").GetGuid();
+        Assert.False(json.GetProperty("salesOrderDesign").GetProperty("paper").TryGetProperty("margins", out _));
+
+        var margins = new { topMm = 0, rightMm = 15, bottomMm = 24, leftMm = 7 };
+        var adjusted = new { legacy.version, legacy.headerFields, legacy.footerFields, legacy.lineColumns,
+            paper = new { widthMm = 210, heightMm = 297, margins } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync(route, new { name, title, salesOrderDesign = adjusted })).StatusCode);
+        (await admin.PutAsJsonAsync(route, new { name, title, salesOrderDesign = adjusted })).EnsureSuccessStatusCode();
+        var saved = Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign?.Paper;
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderPaper(210, 297, new(0, 15, 24, 7)), saved);
+
+        var invalid = new object[]
+        {
+            new { widthMm = 100, heightMm = 297, margins = margins with { leftMm = 36 } },
+            new { widthMm = 210, heightMm = 100, margins = margins with { topMm = 27 } },
+            new { widthMm = 210, heightMm = 297, margins = margins with { topMm = -1 } },
+            new { widthMm = 210, heightMm = 297, margins = margins with { topMm = 101 } },
+            new { widthMm = 210, heightMm = 297, margins = new { topMm = 9, leftMm = 7 } },
+            new { widthMm = 210, heightMm = 297, margins = new { topMm = 1.5, rightMm = 15, bottomMm = 24, leftMm = 7 } },
+        };
+        foreach (var paper in invalid)
+        {
+            var attempt = new { legacy.version, legacy.headerFields, legacy.footerFields, legacy.lineColumns, paper };
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(route, new { name, title, salesOrderDesign = attempt })).StatusCode);
+        }
+        Assert.Equal(saved, Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign?.Paper);
+    }
+
+    [Fact]
     public async Task Sales_order_placement_paper_and_title_reject_unregistered_duplicate_or_invalid_values()
     {
         await using var app = await StartAsync();

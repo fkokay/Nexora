@@ -2,16 +2,17 @@ import { useRef, useState, type PointerEvent } from "react";
 import { clampPrintRectangle, printRectangleStyle, salesOrderPageFields, type PrintRectangle, type SalesOrderPageField } from "./salesOrderDesign";
 
 type Pin = { start: PrintRectangle; mode: "move" | "resize"; pointer: number; clientX: number; clientY: number; width: number; height: number };
-export function PrintPositionedField({ id, rect, value, selected, disabled, clamp = clampPrintRectangle, fromBackdrop = false, canvasOverlay = false, onSelect, onEdit, onChange }: {
+export function PrintPositionedField({ id, rect, value, selected, disabled, clamp = clampPrintRectangle, fromBackdrop = false, canvasOverlay = false, textBoxId, showLabel = true, multiMode = false, onToggleSelect, onSelect, onEdit, onChange }: {
   id: SalesOrderPageField; rect: PrintRectangle; value: string; selected: boolean; disabled: boolean;
   fromBackdrop?: boolean;
-  canvasOverlay?: boolean;
+  canvasOverlay?: boolean; textBoxId?: string; showLabel?: boolean; multiMode?: boolean; onToggleSelect?: () => void;
   clamp?: (rect: PrintRectangle) => PrintRectangle; onSelect: () => void; onEdit?: () => void; onChange: (rect: PrintRectangle) => void;
 }) {
+  const label = textBoxId ? "Serbest metin" : salesOrderPageFields[id];
   const [visual, setVisual] = useState<PrintRectangle | null>(null);
   const drag = useRef<Pin | null>(null);
   const begin = (event: PointerEvent<HTMLButtonElement>, mode: Pin["mode"]) => {
-    if (disabled || event.button !== 0) return;
+    if (disabled || event.button !== 0 || multiMode || (onToggleSelect && (event.shiftKey || event.ctrlKey || event.metaKey))) return;
     const plane = event.currentTarget.closest(".nx-print-free-plane")?.getBoundingClientRect();
     if (!plane || !plane.width || !plane.height) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -38,9 +39,13 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, clam
     onPointerCancel: () => { drag.current = null; setVisual(null); },
     onLostPointerCapture: () => { drag.current = null; setVisual(null); },
   });
-  return <div className="nx-print-free-field" data-placed-field={fromBackdrop ? undefined : id} data-backdrop-field={fromBackdrop && !visual ? id : undefined} data-canvas-overlay={canvasOverlay && !visual || undefined} data-field-selected={selected || undefined} style={printRectangleStyle(visual ?? rect)}>
-    <button type="button" className="nx-print-free-move" disabled={disabled} aria-pressed={selected} aria-label={fromBackdrop ? salesOrderPageFields[id] + " konumunu düzenle" : undefined} onClick={onSelect} onDoubleClick={onEdit}
+  return <div className="nx-print-free-field" data-text-box={textBoxId} data-placed-field={fromBackdrop || textBoxId ? undefined : id} data-backdrop-field={fromBackdrop && !visual ? id : undefined} data-canvas-overlay={canvasOverlay && !visual || undefined} data-field-selected={selected || undefined} style={printRectangleStyle(visual ?? rect)}>
+    <button type="button" className="nx-print-free-move" disabled={disabled} aria-pressed={selected} aria-label={fromBackdrop ? label + " konumunu düzenle" : (textBoxId || !showLabel) ? label + (value ? ": " + value : "") : undefined} onClick={event => {
+      if (onToggleSelect && (multiMode || event.shiftKey || event.ctrlKey || event.metaKey)) onToggleSelect();
+      else onSelect();
+    }} onDoubleClick={multiMode ? undefined : onEdit}
       {...pointer("move")} onKeyDown={event => {
+        if (multiMode) return;
         const key = event.key;
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;
         event.preventDefault(); const step = event.shiftKey ? 5 : 1;
@@ -48,9 +53,9 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, clam
         const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
         onChange(clamp({ ...rect, x: rect.x + dx, y: rect.y + dy }));
       }}>
-      <small>{salesOrderPageFields[id]}</small><span>{value || "-"}</span>
+      {showLabel && <small>{label}</small>}<span>{value || (textBoxId ? "Serbest metin" : "-")}</span>
     </button>
-    {selected && <button className="nx-print-free-resize" type="button" disabled={disabled} aria-label={salesOrderPageFields[id] + " boyutlandır"} {...pointer("resize")}
+    {selected && !multiMode && <button className="nx-print-free-resize" type="button" disabled={disabled} aria-label={label + " boyutlandır"} {...pointer("resize")}
       onKeyDown={event => {
         const key = event.key;
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;

@@ -32,6 +32,8 @@ internal static class DocumentPrintTemplateEndpoints
     };
     private static readonly HashSet<string> SalesOrderPageDesignFields = new(SalesOrderDesignFields, StringComparer.Ordinal)
         { "documentTitle", "copyStatus", "subtitle", "notes", "footer", "linkedOrder" };
+    private static readonly HashSet<string> RemovablePrintFields = new(StringComparer.Ordinal)
+        { "companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer" };
     private static readonly HashSet<string> RequiredSalesOrderDesignColumns = new(StringComparer.Ordinal)
         { "item", "quantity", "price", "total" };
     private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)
@@ -40,7 +42,12 @@ internal static class DocumentPrintTemplateEndpoints
         "discountPercent", "vatPercent", "discountAmount", "taxAmount"
     };
     private static readonly HashSet<string> PositionKeys = new(StringComparer.Ordinal) { "x", "y", "width", "height" };
-    private static readonly HashSet<string> PaperKeys = new(StringComparer.Ordinal) { "widthMm", "heightMm" };
+    private static readonly HashSet<string> PaperMarginKeys = new(StringComparer.Ordinal) { "topMm", "rightMm", "bottomMm", "leftMm" };
+    private const int DefaultPrintMarginMm = 12;
+    private const int MinimumPrintableMm = 50;
+    private const int MaximumPrintMarginMm = 100;
+    private const int MaxPrintTextBoxes = 20;
+    private const int MaxPrintTextLength = 200;
     private const int MaxCompanyTitleLength = 200;
 
     internal static void MapDocumentPrintTemplateEndpoints(this WebApplication app)
@@ -218,7 +225,8 @@ internal static class DocumentPrintTemplateEndpoints
         design = null;
         if (input.ValueKind != JsonValueKind.Object) return false;
         var version = 0;
-        string[]? header = null, footer = null, columns = null;
+        string[]? header = null, footer = null, columns = null, hiddenFields = null, valueOnlyFields = null;
+        SalesOrderPrintTextBox[]? textBoxes = null;
         Dictionary<string, SalesOrderFieldPosition>? positions = null, pagePositions = null;
         SalesOrderPaper? paper = null;
         string? companyTitle = null;
@@ -234,6 +242,9 @@ internal static class DocumentPrintTemplateEndpoints
                 case "headerFields" when header is null && TryReadKeys(field, SalesOrderDesignFields, out header):
                 case "footerFields" when footer is null && TryReadKeys(field, SalesOrderDesignFields, out footer):
                 case "lineColumns" when columns is null && TryReadKeys(field, SalesOrderDesignColumns, out columns):
+                case "textBoxes" when textBoxes is null && TryReadTextBoxes(field, out textBoxes):
+                case "valueOnlyFields" when valueOnlyFields is null && TryReadKeys(field, SalesOrderPageDesignFields, out valueOnlyFields):
+                case "hiddenFields" when hiddenFields is null && TryReadKeys(field, RemovablePrintFields, out hiddenFields):
                 case "positions" when positions is null && TryReadPositions(field, SalesOrderDesignFields, out positions):
                 case "paper" when paper is null && TryReadPaper(field, out paper):
                 case "pagePositions" when pagePositions is null && TryReadPositions(field, SalesOrderPageDesignFields, out pagePositions):
@@ -245,7 +256,7 @@ internal static class DocumentPrintTemplateEndpoints
             }
         }
         if (header is null || footer is null || columns is null) return false;
-        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions);
+        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions, hiddenFields, valueOnlyFields, textBoxes);
         if (!ValidSalesOrderDesign(candidate)) return false;
         design = candidate;
         return true;
@@ -263,6 +274,44 @@ internal static class DocumentPrintTemplateEndpoints
             values.Add(value);
         }
         keys = values.ToArray();
+        return true;
+    }
+
+    private static bool TryReadTextBoxes(JsonElement input, out SalesOrderPrintTextBox[]? boxes)
+    {
+        boxes = null;
+        if (input.ValueKind != JsonValueKind.Array || input.GetArrayLength() > MaxPrintTextBoxes) return false;
+        var parsed = new List<SalesOrderPrintTextBox>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in input.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) return false;
+            string? id = null, text = null;
+            SalesOrderFieldPosition? position = null;
+            foreach (var property in item.EnumerateObject())
+            {
+                switch (property.Name)
+                {
+                    case "id" when id is null && property.Value.ValueKind == JsonValueKind.String:
+                        id = property.Value.GetString();
+                        break;
+                    case "text" when text is null && property.Value.ValueKind == JsonValueKind.String:
+                        text = property.Value.GetString();
+                        break;
+                    case "position" when position is null && TryReadExactIntegers(property.Value, PositionKeys, out var rect):
+                        position = new(rect["x"], rect["y"], rect["width"], rect["height"]);
+                        break;
+                    default:
+                        return false;
+                }
+            }
+            if (id is null || !id.StartsWith("text-", StringComparison.Ordinal)
+                || !int.TryParse(id.AsSpan(5), out var number) || number is < 1 or > MaxPrintTextBoxes
+                || id != $"text-{number}" || !ids.Add(id) || text is null || text.Length > MaxPrintTextLength
+                || text.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029') || position is null) return false;
+            parsed.Add(new(id, text, position));
+        }
+        boxes = parsed.ToArray();
         return true;
     }
 
@@ -285,8 +334,28 @@ internal static class DocumentPrintTemplateEndpoints
     private static bool TryReadPaper(JsonElement input, out SalesOrderPaper? paper)
     {
         paper = null;
-        if (!TryReadExactIntegers(input, PaperKeys, out var dimensions)) return false;
-        paper = new(dimensions["widthMm"], dimensions["heightMm"]);
+        if (input.ValueKind != JsonValueKind.Object) return false;
+        int? width = null, height = null;
+        SalesOrderPaperMargins? margins = null;
+        foreach (var property in input.EnumerateObject())
+        {
+            switch (property.Name)
+            {
+                case "widthMm" when width is null && property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var w):
+                    width = w;
+                    break;
+                case "heightMm" when height is null && property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var h):
+                    height = h;
+                    break;
+                case "margins" when margins is null && TryReadExactIntegers(property.Value, PaperMarginKeys, out var sides):
+                    margins = new(sides["topMm"], sides["rightMm"], sides["bottomMm"], sides["leftMm"]);
+                    break;
+                default:
+                    return false;
+            }
+        }
+        if (width is not { } widthMm || height is not { } heightMm) return false;
+        paper = new(widthMm, heightMm, margins);
         return true;
     }
 
@@ -329,11 +398,26 @@ internal static class DocumentPrintTemplateEndpoints
             return false;
         if (design.Positions is { } positions && positions.Any(entry => !fields.Contains(entry.Key) || !ValidPosition(entry.Value)))
             return false;
-        if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
-            return false;
-        var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / ((design.Paper?.HeightMm ?? 297) - 24)));
+        var printableHeight = 297 - 2 * DefaultPrintMarginMm;
+        if (design.Paper is { } paper)
+        {
+            if (paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 }) return false;
+            var margins = paper.Margins ?? new(DefaultPrintMarginMm, DefaultPrintMarginMm, DefaultPrintMarginMm, DefaultPrintMarginMm);
+            if (margins is not { TopMm: >= 0 and <= MaximumPrintMarginMm, RightMm: >= 0 and <= MaximumPrintMarginMm,
+                BottomMm: >= 0 and <= MaximumPrintMarginMm, LeftMm: >= 0 and <= MaximumPrintMarginMm }) return false;
+            printableHeight = paper.HeightMm - margins.TopMm - margins.BottomMm;
+            if (paper.WidthMm - margins.LeftMm - margins.RightMm < MinimumPrintableMm || printableHeight < MinimumPrintableMm) return false;
+        }
+        var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / printableHeight));
         if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderPageDesignFields.Contains(entry.Key)
             || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: minPageHeight))) return false;
+        if (design.HiddenFields is { } hidden
+            && (new HashSet<string>(hidden, StringComparer.Ordinal).Count != hidden.Length
+                || hidden.Any(id => !RemovablePrintFields.Contains(id) || fields.Contains(id)
+                    || design.PagePositions?.ContainsKey(id) == true))) return false;
+        if (design.ValueOnlyFields is { } only && (new HashSet<string>(only, StringComparer.Ordinal).Count != only.Length
+            || only.Any(id => design.PagePositions?.ContainsKey(id) != true))) return false;
+        if (design.TextBoxes is { } boxes && boxes.Any(box => !ValidPosition(box.Position, minWidth: 6, minHeight: minPageHeight))) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }
@@ -344,12 +428,18 @@ internal static class DocumentPrintTemplateEndpoints
         && position.Width <= 100 - position.X && position.Height <= 100 - position.Y;
 
     internal sealed record SalesOrderFieldPosition(int X, int Y, int Width, int Height);
-    internal sealed record SalesOrderPaper(int WidthMm, int HeightMm);
+    internal sealed record SalesOrderPrintTextBox(string Id, string Text, SalesOrderFieldPosition Position);
+    internal sealed record SalesOrderPaperMargins(int TopMm, int RightMm, int BottomMm, int LeftMm);
+    internal sealed record SalesOrderPaper(int WidthMm, int HeightMm,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaperMargins? Margins = null);
     internal sealed record SalesOrderDesign(int Version, string[] HeaderFields, string[] FooterFields, string[] LineColumns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? Positions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaper? Paper = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CompanyTitle = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? PagePositions = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? PagePositions = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? HiddenFields = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ValueOnlyFields = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPrintTextBox[]? TextBoxes = null);
 
     // Tolerate an incompatible optional layout in stored company JSON without
     // hiding its existing template or exposing invalid identifiers to print.
