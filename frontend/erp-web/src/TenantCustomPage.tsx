@@ -6019,15 +6019,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         ? { ...inlineReport.run, props: { ...inlineReport.run.props, disabledWhen: "1 == 1", disabledReason: periodHint } }
         : inlineReport.run;
       const reportFilterKey = JSON.stringify([...inlineReport.fields, ...(inlineReport.toggle ? [inlineReport.toggle] : [])].map((item) => runtime.inputValues[item.id]));
-      const reportQuery = inlineReport.query;
+      const reportQuery = runtime.queryById[inlineReport.query.id];
       // A pager is purely client-side; only an explicitly applied, still-matching read can refresh.
-      const appliedReport = !!state?.ranWith && !invalidRange && !missingPeriod &&
+      const appliedReport = !!reportQuery && !!state?.ranWith && !invalidRange && !missingPeriod &&
         Object.entries(resolveQueryParameters(reportQuery, runtime.scope)).every(([key, value]) => Object.is(value, state.ranWith?.[key]));
-      const canRefreshReport = depreciation && runtime.rights.view === true && runtime.queryAllowed(reportQuery.id)
+      const canRefreshReport = depreciation && runtime.rights.view === true && runtime.queryAllowed(inlineReport.query.id)
         && !!state?.ran && !state.error && !state.loading && appliedReport;
       const refreshReport: ShellAction = { id: "depreciation-report-refresh", kind: "normal", label: "Yenile",
         disabled: !canRefreshReport, disabledReason: "Önce geçerli filtrelerle raporu getirin.",
-        run: () => { if (canRefreshReport) runtime.rerun([reportQuery.id]); } };
+        run: () => { if (canRefreshReport) runtime.rerun([inlineReport.query.id]); } };
       const showReportGrid = depreciation && appliedReport && !!tableState?.rows.length && !state?.error;
       const reportNotes = inlineReport.notes.map(renderSlot);
       const resultTable = { ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } };
