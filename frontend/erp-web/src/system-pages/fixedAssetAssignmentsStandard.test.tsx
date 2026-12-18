@@ -57,6 +57,14 @@ describe('Zimmet listesi standart tanımı', () => {
       const found = new URL(list.url, 'http://localhost').searchParams;
       expect(Object.fromEntries(found)).toMatchObject({ employeeId, category: 'Makineler', employmentStatus: 'Terminated', assignedFrom: '2026-11-01', page: '1' });
     }, T);
+    const previousReads = harness.gets('/api/fixed-assets/assignments');
+    const currentQuery = previousReads.at(-1)!.url;
+    fireEvent.click(screen.getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => {
+      const afterRefresh = harness.gets('/api/fixed-assets/assignments');
+      expect(afterRefresh.length).toBeGreaterThan(previousReads.length);
+      expect(afterRefresh.at(-1)?.url).toBe(currentQuery);
+    }, T);
     const reset = [...document.querySelectorAll<HTMLButtonElement>('.list-workspace-filter-reset')].find((button) => !button.disabled);
     expect(reset).toBeDefined();
     fireEvent.click(reset!);

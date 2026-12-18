@@ -1,7 +1,7 @@
 import { useRecordPanelHeight } from "./useRecordPanelHeight";
 import { useInlineDefinitionGrid, type InlineDefinitionGrid } from "./useInlineDefinitionGrid";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AlertCircle, CalendarClock, CalendarX } from "lucide-react";
+import { AlertCircle, CalendarClock, CalendarX, RotateCw } from "lucide-react";
 import AdvancedDataGrid, { type GridExportActions, type GridToolbarToggle } from "../AdvancedDataGrid";
 import { BooleanCell } from "../list-page/BooleanCell";
 import type { BulkAction } from "../list-page/BulkActionBar";
@@ -384,6 +384,11 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
     })}
   </ul>;
   const showGrid = !state.error && !neverRan(state) && (workspaceBusy || !(state.loading && state.rows.length === 0));
+  const gridFooterHidden = hideFooter || workspaceTable === "detail" || workspaceTable === "result" && drawn.length === 0;
+  // The template has already relocated the bound command out of the toolbar. Keep a
+  // visible retry on primary lists when the chosen rendering has no refresh footer.
+  const recoveryRefresh = listWorkspace && workspaceTable !== "detail" && !embedded && !paging
+    && (!showGrid || mode === "cards" || gridFooterHidden) ? workspaceRefresh : undefined;
   const renderWorkspaceRows = (grid: ReactNode) => listWorkspace ? <div className="list-workspace-data-surface" aria-busy={workspaceBusy}>
     {grid}
     {workspaceBusy && <div className="list-workspace-grid-blocker" data-initial={workspaceStarting || undefined} aria-hidden="true">
@@ -397,6 +402,13 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
     {inline.feedback}
+    {recoveryRefresh && <div className="list-workspace-recovery-refresh">
+      <button type="button" className="secondary" data-command="refresh" aria-keyshortcuts={recoveryRefresh.shortcut}
+        title={recoveryRefresh.disabled ? recoveryRefresh.disabledReason : recoveryRefresh.label}
+        disabled={recoveryRefresh.disabled || state.loading} onClick={(event) => recoveryRefresh.run(event.currentTarget)}>
+        <RotateCw size={15} aria-hidden="true" />{recoveryRefresh.label}
+      </button>
+    </div>}
     {state.error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{state.error}</span></div>
       : neverRan(state) ? <div className="tenant-report-state" role="status">{idleText || emptyText || MANUAL_QUERY_IDLE}</div>
         : !showGrid ? (mode ? <div className="list-skeleton" role="status"><span className="list-skeleton-text">Yükleniyor…</span>
@@ -410,7 +422,7 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
               <AdvancedDataGrid key={gridSettingsOwner ?? gridId} className="customer-table tenant-page-grid-table" gridId={gridId} settingsOwner={gridSettingsOwner} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionWidth === null ? columnWidths : [...columnWidths, actionWidth]} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 newlyHiddenDefaults={migratedHiddenDefaults}
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
-                externalPagination={!!paging || workspaceTable === "detail"} hideFooter={hideFooter || workspaceTable === "detail" || workspaceTable === "result" && drawn.length === 0} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable={workspaceTable !== "detail"}
+                externalPagination={!!paging || workspaceTable === "detail"} hideFooter={gridFooterHidden} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable={workspaceTable !== "detail"}
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export || !!dockWorkspaceExcel} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
                 dockedExcel={workspaceExcelHost && tools.export && dockWorkspaceExcel?.allowed ? {
                   container: workspaceExcelHost, disabled: workspaceBusy || dockWorkspaceExcel.pending,

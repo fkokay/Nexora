@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { AccessMembersPanel } from "./access-control/components/AccessMembersPanel";
 import { PermissionRuleForm } from "./access-control/components/PermissionRuleForm";
 import { PermissionRulesPanel } from "./access-control/components/PermissionRulesPanel";
@@ -69,12 +70,15 @@ export function AccessControlPage({
   const [newMemberEmail, setNewMemberEmail] = useState(""),
     [newMemberName, setNewMemberName] = useState(""),
     [temporaryPassword, setTemporaryPassword] = useState("");
-  async function load() {
+  const [refreshing, setRefreshing] = useState(true);
+  const activeRefresh = useRef<symbol | null>(null);
+  async function load(isCurrent: () => boolean = () => true) {
     const results = await Promise.allSettled([
       api<PermissionDefinition[]>("/api/access-control/permissions", token),
       api<PermissionMember[]>("/api/access-control/members", token),
       api<PermissionRule[]>("/api/access-control/rules", token),
     ]);
+    if (!isCurrent()) return;
     const failures: string[] = [];
     const [catalogResult, membersResult, rulesResult] = results;
     if (catalogResult.status === "fulfilled") {
@@ -110,8 +114,25 @@ export function AccessControlPage({
       );
     setError(failures.join(" · "));
   }
+  async function refreshAccessLists() {
+    if (activeRefresh.current) return;
+    const request = Symbol();
+    activeRefresh.current = request;
+    setRefreshing(true);
+    try {
+      await load(() => activeRefresh.current === request);
+    } catch (e) {
+      if (activeRefresh.current === request) setError((e as Error).message);
+    } finally {
+      if (activeRefresh.current === request) {
+        activeRefresh.current = null;
+        setRefreshing(false);
+      }
+    }
+  }
   useEffect(() => {
-    void load().catch((e) => setError((e as Error).message));
+    void refreshAccessLists();
+    return () => { activeRefresh.current = null; };
   }, [token]);
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -311,6 +332,10 @@ export function AccessControlPage({
       null;
   return (
     <div className="access-control-page">
+      <PageCommandsSlot commands={{ refresh: {
+        run: refreshAccessLists,
+        disabledReason: refreshing || busy ? "İşlem sürüyor…" : undefined,
+      } }} />
       <ListPageHeader
         title={section === "members" ? "Kullanıcılar ve yetkiler" : "İzin politikaları"}
         count={section === "members" ? members.length : rules.length}

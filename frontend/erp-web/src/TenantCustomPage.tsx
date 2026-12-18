@@ -6105,6 +6105,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Kayıt sayısı tablonun (süzülmüş) satır sayısıdır; yüklenirken, hatada ya da hiç çalışmamışken gösterilmez.
     const count = listState && !listState.loading && !listState.error && !neverRan(listState) ? runtime.visibleRows(list, listState).rowCount : null;
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
+    // These two primary asset lists use a grid Excel lane, without a shell action bar.
+    // Refresh only the already-bound list read, keeping the active filter and paging scope.
+    const assetListRead = dockGridExcel && !templateBar && listQueryId ? runtime.queryById[listQueryId] : undefined;
+    if (assetListRead?.kind === "read" && assetListRead.runOn === "load" && assetListRead.operation
+      && runtime.rights.view && runtime.operationAllowed(assetListRead.operation)) {
+      pageButtons.push({ id: "asset-list-refresh", command: "refresh", label: "Yenile", kind: "normal",
+        disabled: listState?.loading, run: () => runtime.rerun([assetListRead.id]) });
+    }
     if (standardWorkspace === "customers" && runtime.rights.view) {
       pageButtons.push({ id: "customer-account-closing", label: "Hesap Kapatma",
         icon: <ClipboardList size={15} aria-hidden="true" />, kind: "normal", run: () => openCustomerAccountClosing(undefined, tabKey) });

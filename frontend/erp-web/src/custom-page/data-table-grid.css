@@ -225,3 +225,5 @@
     background-color: var(--dg-row-active-color);
   }
 }
+.list-workspace-recovery-refresh { display: flex; justify-content: flex-start; padding: 6px 8px; }
+.list-workspace-recovery-refresh > button { display: inline-flex; align-items: center; gap: 6px; }

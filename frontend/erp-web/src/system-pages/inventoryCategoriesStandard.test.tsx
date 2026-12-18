@@ -31,10 +31,14 @@ const category = (id: string, name: string, isActive = true, parentCategoryId: s
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
 let rows = [category(K1, 'Hammadde'), category(K2, 'Yarı mamul'), category(K3, 'Ambalaj', false)];
+let readFailure = false;
 
 function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
-  if (method === 'GET' && path === '/api/stock/categories') return rows;
+  if (method === 'GET' && path === '/api/stock/categories') {
+    if (readFailure) throw new Error('Sentetik okuma hatası');
+    return rows;
+  }
   if (method === 'POST' && path === '/api/stock/categories') {
     const name = String((JSON.parse(body ?? '{}') as { name?: unknown }).name);
     const existing = rows.find((row) => row.name === name);
@@ -95,6 +99,7 @@ const confirm = async () => fireEvent.click(within(await screen.findByRole('aler
 
 beforeEach(() => {
   calls = []; api.mockReset(); localStorage.clear();
+  readFailure = false;
   rows = [category(K1, 'Hammadde'), category(K2, 'Yarı mamul'), category(K3, 'Ambalaj', false)];
 });
 afterEach(() => {
@@ -103,6 +108,30 @@ afterEach(() => {
 });
 
 describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
+  it('keeps one working read-only refresh on the empty, failed, populated and tree list', async () => {
+    rows = [];
+    setup();
+    await waitFor(() => expect(gets()).toHaveLength(1), T);
+    const refresh = () => screen.getByRole('button', { name: 'Yenile' });
+    await screen.findByText('Henüz kategori tanımlanmamış.', {}, T);
+    expect(refresh()).toBeTruthy();
+    readFailure = true;
+    fireEvent.click(refresh());
+    await screen.findByText('Sentetik okuma hatası', {}, T);
+    expect(refresh().closest('.list-workspace-recovery-refresh')).toBeTruthy();
+    readFailure = false;
+    rows = [category(K1, 'Hammadde')];
+    fireEvent.click(refresh());
+    await screen.findByText('Hammadde', { selector: '.tenant-page-data-grid td' }, T);
+    expect(refresh().closest('.list-workspace-pager-refresh')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
+    await screen.findByRole('tree', { name: 'Kategori ağacı' }, T);
+    expect(refresh().closest('.nx-category-tree-tools')).toBeTruthy();
+    fireEvent.click(refresh());
+    await waitFor(() => expect(gets()).toHaveLength(4), T);
+    expect(writes()).toEqual([]);
+  });
+
   it('uses only the category operations of the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

@@ -77,6 +77,16 @@ afterEach(() => {
 });
 
 describe('Duran varlık kategorileri standart tanımı', () => {
+  it('refreshes the category grid using its existing read without writes', async () => {
+    setup();
+    await screen.findByText('Üretim Makinesi');
+    const reads = () => api.mock.calls.filter(([url]) => url === '/api/fixed-assets/categories');
+    const count = reads().length;
+    fireEvent.click(screen.getByRole('button', {name: 'Yenile'}));
+    await waitFor(() => expect(reads()).toHaveLength(count + 1));
+    expect(api.mock.calls.every(([, , init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+
   it('keeps category actions in one row menu; codes are immutable and updates bind the row version', () => {
     const names = new Set(catalog.operations.map((x) => x.name));
     expect(standard.stage).toBe('preview');
