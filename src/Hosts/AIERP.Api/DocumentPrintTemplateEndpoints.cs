@@ -32,6 +32,8 @@ internal static class DocumentPrintTemplateEndpoints
     };
     private static readonly HashSet<string> SalesOrderPageDesignFields = new(SalesOrderDesignFields, StringComparer.Ordinal)
         { "documentTitle", "copyStatus", "subtitle", "notes", "footer", "linkedOrder" };
+    private static readonly HashSet<string> RemovablePrintFields = new(StringComparer.Ordinal)
+        { "companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer" };
     private static readonly HashSet<string> RequiredSalesOrderDesignColumns = new(StringComparer.Ordinal)
         { "item", "quantity", "price", "total" };
     private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)
@@ -221,7 +223,7 @@ internal static class DocumentPrintTemplateEndpoints
         design = null;
         if (input.ValueKind != JsonValueKind.Object) return false;
         var version = 0;
-        string[]? header = null, footer = null, columns = null;
+        string[]? header = null, footer = null, columns = null, hiddenFields = null;
         Dictionary<string, SalesOrderFieldPosition>? positions = null, pagePositions = null;
         SalesOrderPaper? paper = null;
         string? companyTitle = null;
@@ -237,6 +239,7 @@ internal static class DocumentPrintTemplateEndpoints
                 case "headerFields" when header is null && TryReadKeys(field, SalesOrderDesignFields, out header):
                 case "footerFields" when footer is null && TryReadKeys(field, SalesOrderDesignFields, out footer):
                 case "lineColumns" when columns is null && TryReadKeys(field, SalesOrderDesignColumns, out columns):
+                case "hiddenFields" when hiddenFields is null && TryReadKeys(field, RemovablePrintFields, out hiddenFields):
                 case "positions" when positions is null && TryReadPositions(field, SalesOrderDesignFields, out positions):
                 case "paper" when paper is null && TryReadPaper(field, out paper):
                 case "pagePositions" when pagePositions is null && TryReadPositions(field, SalesOrderPageDesignFields, out pagePositions):
@@ -248,7 +251,7 @@ internal static class DocumentPrintTemplateEndpoints
             }
         }
         if (header is null || footer is null || columns is null) return false;
-        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions);
+        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions, hiddenFields);
         if (!ValidSalesOrderDesign(candidate)) return false;
         design = candidate;
         return true;
@@ -365,6 +368,10 @@ internal static class DocumentPrintTemplateEndpoints
         var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / printableHeight));
         if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderPageDesignFields.Contains(entry.Key)
             || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: minPageHeight))) return false;
+        if (design.HiddenFields is { } hidden
+            && (new HashSet<string>(hidden, StringComparer.Ordinal).Count != hidden.Length
+                || hidden.Any(id => !RemovablePrintFields.Contains(id) || fields.Contains(id)
+                    || design.PagePositions?.ContainsKey(id) == true))) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }
@@ -382,7 +389,8 @@ internal static class DocumentPrintTemplateEndpoints
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? Positions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaper? Paper = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CompanyTitle = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? PagePositions = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? PagePositions = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? HiddenFields = null);
 
     // Tolerate an incompatible optional layout in stored company JSON without
     // hiding its existing template or exposing invalid identifiers to print.

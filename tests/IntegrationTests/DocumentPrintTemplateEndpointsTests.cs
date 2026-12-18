@@ -371,6 +371,24 @@ public sealed class DocumentPrintTemplateEndpointsTests
     }
 
     [Fact]
+    public async Task Sales_order_print_hides_only_optional_fields_and_retains_them_in_the_template()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        var design = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
+            lineColumns = new[] { "item", "quantity", "price", "total" }, hiddenFields = new[] { "notes", "project" } };
+        var created = await admin.PostAsJsonAsync(SalesOrder, new { name = "Alanları gizle", title = "Sipariş", salesOrderDesign = design });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var json = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var route = SalesOrder + "/" + json.GetProperty("id").GetGuid();
+        foreach (var invalid in new[] { design with { hiddenFields = new[] { "documentNo" } },
+            design with { hiddenFields = new[] { "notes", "notes" } }, design with { headerFields = new[] { "project" } } })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(route, new { name = "Alanları gizle", title = "Sipariş", salesOrderDesign = invalid })).StatusCode);
+        Assert.Equal(design.hiddenFields, Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign!.HiddenFields);
+    }
+
+    [Fact]
     public async Task Sales_order_print_margins_round_trip_and_preserve_legacy_paper()
     {
         await using var app = await StartAsync();

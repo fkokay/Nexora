@@ -186,7 +186,8 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
             || printMarginKeys.some(key => printPaperMargins(a)[key] !== printPaperMargins(b)[key]))
             throw new Error("Sayfa boyutu ve kenar boşlukları kayıtta doğrulanamadı.");
         }
-        if (!isSalesOrderDesign(current) || current.companyTitle !== requested.companyTitle || Object.keys({ ...current.pagePositions, ...requested.pagePositions }).some(key => {
+        if (!isSalesOrderDesign(current) || JSON.stringify(current.hiddenFields ?? []) !== JSON.stringify(requested.hiddenFields ?? [])
+          || current.companyTitle !== requested.companyTitle || Object.keys({ ...current.pagePositions, ...requested.pagePositions }).some(key => {
           const a = current.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];
           const b = requested.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];
           return a?.x !== b?.x || a?.y !== b?.y || a?.width !== b?.width || a?.height !== b?.height;

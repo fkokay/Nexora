@@ -77,6 +77,14 @@ describe("commercial print", () => {
     expect(within(designer).queryByRole("region", { name: "Baskı başlığı" })).toBeNull();
     expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Atölye Siparişi");
     expect(within(designer).getByText("Alan ekle")).toBeTruthy();
+    fireEvent.click(within(designer).getByRole("button", { name: /^Açıklama$/ }));
+    fireEvent.click(within(designer).getByRole("button", { name: /^Baskıdan kaldır$/ }));
+    expect(within(designer).getByText("Baskıda gizli")).toBeTruthy();
+    expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).not.toContain("<b>Açıklama</b>");
+    fireEvent.click(within(designer).getByRole("button", { name: /^Baskıya geri ekle$/ }));
+    expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("<b>Açıklama</b>");
+    fireEvent.click(within(designer).getByRole("button", { name: /^Baskıdan kaldır$/ }));
+
     expect(within(designer).queryByText("Satır alanları")).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Özellikler"));
     expect(within(designer).queryByText("Satır düzeni")).toBeNull();
@@ -103,7 +111,7 @@ describe("commercial print", () => {
     expect(screen.queryByRole("region", { name: "Baskı Tasarımcısı" })).toBeNull();
     const writes = api.mock.calls.filter(call => call[2]?.method === "PUT");
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { paper: { widthMm: 210, heightMm: 297, margins: { topMm: 18, rightMm: 15, bottomMm: 24, leftMm: 7 } }, lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
+    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { hiddenFields: ["notes"], paper: { widthMm: 210, heightMm: 297, margins: { topMm: 18, rightMm: 15, bottomMm: 24, leftMm: 7 } }, lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
   });
 
   it.each(printKinds)("renders the correct read-only standard and information-only marking for %s", (kind) => {

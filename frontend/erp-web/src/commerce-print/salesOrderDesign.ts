@@ -19,6 +19,10 @@ export const salesOrderPageFields = {
   subtitle: "Alt başlık", notes: "Açıklama", footer: "Alt bilgi", linkedOrder: "Bağlı sipariş",
 } as const;
 export type SalesOrderPageField = keyof typeof salesOrderPageFields;
+export const removablePrintFields = ["companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer"] as const;
+export type RemovablePrintField = typeof removablePrintFields[number];
+export const isRemovablePrintField = (field: SalesOrderPageField): field is RemovablePrintField =>
+  (removablePrintFields as readonly SalesOrderPageField[]).includes(field);
 export const salesOrderPageFieldIds = Object.keys(salesOrderPageFields) as SalesOrderPageField[];
 export function isSalesOrderBandField(id: SalesOrderPageField): id is SalesOrderField {
   return Object.hasOwn(salesOrderFields, id);
@@ -33,6 +37,7 @@ export type SalesOrderDesign = {
   positions?: Partial<Record<SalesOrderField, PrintRectangle>>;
   pagePositions?: Partial<Record<SalesOrderPageField, PrintRectangle>>;
   paper?: PrintPaper;
+  hiddenFields?: RemovablePrintField[];
   companyTitle?: string;
 };
 export const defaultPrintPaper: PrintPaper = { widthMm: 210, heightMm: 297 };
@@ -96,7 +101,7 @@ export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
 export const salesOrderFieldIds = Object.keys(salesOrderFields) as SalesOrderField[];
 export const salesOrderColumnIds = Object.keys(baseSalesOrderColumns) as SalesOrderColumn[];
 const designKeys = ["version", "headerFields", "footerFields", "lineColumns"];
-const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle"];
+const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle", "hiddenFields"];
 export const newSalesOrderDesign = (): SalesOrderDesign => ({ version: 1, headerFields: [], footerFields: [], lineColumns: [...salesOrderColumnIds] });
 
 export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
@@ -107,6 +112,10 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
   if (design.version !== 1 || !Array.isArray(design.headerFields) || !Array.isArray(design.footerFields)
     || !Array.isArray(design.lineColumns) || design.lineColumns.length > Object.keys(salesOrderColumns).length) return false;
   const fields = [...design.headerFields, ...design.footerFields];
+  if (keys.includes("hiddenFields") && (!Array.isArray(design.hiddenFields)
+    || new Set(design.hiddenFields).size !== design.hiddenFields.length
+    || !design.hiddenFields.every(id => isRemovablePrintField(id) && !fields.includes(id as SalesOrderField)
+      && !Object.hasOwn(design.pagePositions ?? {}, id)))) return false;
   if (keys.includes("paper") && !isPrintPaper(design.paper)) return false;
   if (keys.includes("companyTitle") &&
     (typeof design.companyTitle !== "string" || !design.companyTitle.trim() || design.companyTitle.length > 200 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(design.companyTitle))) return false;

@@ -1,9 +1,9 @@
-import { ArrowLeft, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Type, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
-import { clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderBandField, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
+import { clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
   type PrintRectangle, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderPageField } from "./salesOrderDesign";
 
 const transferType = "application/x-nexora-sales-order-layout";
@@ -106,10 +106,12 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       footerFields: design.footerFields.filter(item => item !== id),
       pagePositions: { ...design.pagePositions, [id]: fit ? clampOnPaper(sizeForContent(id, position)) : clampOnPaper(position) } };
     if (design.positions) next.positions = positions;
+    const hidden = design.hiddenFields?.filter(item => item !== id);
+    if (hidden?.length) next.hiddenFields = hidden; else delete next.hiddenFields;
     patch(next, salesOrderPageFields[id] + " serbest sayfaya yerleştirildi.");
     selectField(id);
   };
-  const removeField = (id: SalesOrderPageField) => {
+  const removeField = (id: SalesOrderPageField, hide = false) => {
     const positions = { ...design.positions };
     if (isSalesOrderBandField(id)) delete positions[id];
     const pagePositions = { ...design.pagePositions };
@@ -117,7 +119,8 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     const next = { ...design, ...(design.positions ? { positions } : {}), headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id) };
     if (Object.keys(pagePositions).length) next.pagePositions = pagePositions; else delete next.pagePositions;
-    patch(next, "Alan tasarımdan kaldırıldı.");
+    if (hide && isRemovablePrintField(id)) next.hiddenFields = [...new Set([...(design.hiddenFields ?? []), id])];
+    patch(next, hide ? salesOrderPageFields[id] + " baskıdan kaldırıldı." : "Alan varsayılan konumuna döndü.");
   };
   const moveColumn = (id: SalesOrderColumn, before: SalesOrderColumn | null) => {
     patch({ ...design, lineColumns: moveSalesOrderItem(design.lineColumns, id, before) }, `${salesOrderColumns[id]} sütunu taşındı.`);
@@ -148,9 +151,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   });
   const availableColumns = extraSalesOrderColumnIds.filter(id => !design.lineColumns.includes(id));
   const sampleFor = (id: SalesOrderColumn) => record.lines.map(line => salesOrderLineValue(line, id)).find(Boolean) ?? "";
+  const fieldHidden = !!field && isRemovablePrintField(field) && !!design.hiddenFields?.includes(field);
   const inPage = !!field && Boolean(design.pagePositions?.[field]);
   const fieldPlaced = !!field && (inPage || design.headerFields.some(id => id === field) || design.footerFields.some(id => id === field));
-  const selectedPosition = field ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
+  const selectedPosition = field && !fieldHidden ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
   const editPrintTitle = () => {
     if (disabled) return;
     selectField("documentTitle");
@@ -161,6 +165,13 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   };
   const addSelectedField = () => {
     if (!field) return;
+    if (fieldHidden) {
+      const next = { ...design };
+      const hidden = design.hiddenFields?.filter(item => item !== field);
+      if (hidden?.length) next.hiddenFields = hidden; else delete next.hiddenFields;
+      patch(next, salesOrderPageFields[field] + " baskıya geri eklendi.");
+      return;
+    }
     const count = Object.keys(design.pagePositions ?? {}).length;
     placeOnPage(field, selectedPosition ?? { x: 55, y: Math.min(94, 55 + count * 6), width: 40, height: 6 });
   };
@@ -195,8 +206,9 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     <div className="nx-print-title-actions" aria-label="Başlık yerleşimi">
       {!inPage && <button type="button" className="secondary" disabled={disabled} onClick={addSelectedField}>Serbest konuma al</button>}
       {fitSelectedField}
-      {inPage && <button type="button" className="secondary nx-print-title-reset" disabled={disabled}
-        onClick={() => removeField("documentTitle")}>Varsayılan konuma dön</button>}
+      <button type="button" className="secondary nx-print-title-reset nx-print-delete-field" disabled={disabled || !inPage}
+        title={inPage ? "Başlığı varsayılan konumuna döndür" : "Baskı başlığı bu tasarımda zorunludur"}
+        onClick={() => removeField("documentTitle")}><Trash2 size={14} aria-hidden="true" /> Özel konumu sil</button>
     </div>
   </section>;
   const fields = field === "documentTitle" ? titleFields : <>
@@ -205,17 +217,19 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         {field && <h3>Seçili: {salesOrderPageFields[field]}</h3>}
         <div className="nx-print-design-nudges" aria-label="Alan yerleşimi">
           <button type="button" className="secondary" disabled={!field || disabled} onClick={addSelectedField}>
-            {field && backdropFields[field] && !inPage ? "Serbest konuma al" : "Sayfaya ekle"}
+            {fieldHidden ? "Baskıya geri ekle" : field && backdropFields[field] && !inPage ? "Serbest konuma al" : "Sayfaya ekle"}
           </button>
-          <button type="button" className="secondary" disabled={!fieldPlaced || disabled} onClick={() => {
-            if (field) removeField(field);
-          }}>{inPage ? "Varsayılan konuma dön" : "Alanı kaldır"}</button>
+          {field && !fieldHidden && <button type="button" className="secondary nx-print-delete-field"
+            disabled={disabled || (!isRemovablePrintField(field) && !fieldPlaced)}
+            title={!isRemovablePrintField(field) && !fieldPlaced ? "Bu bilgi baskıda korunur" : undefined}
+            onClick={() => removeField(field, isRemovablePrintField(field))}><Trash2 size={14} aria-hidden="true" />
+            {isRemovablePrintField(field) ? "Baskıdan kaldır" : "Özel konumu sil"}</button>}
         </div>
         {coordinates}
         {fitSelectedField}
         <h3>Alan ekle</h3>
         {pageFields.map(id => <button type="button" key={id} className="nx-print-design-block" aria-pressed={field === id} disabled={disabled}
-          {...dragProps({ kind: "field", id })} onClick={() => selectField(id)}><GripVertical size={14} aria-hidden="true" />{salesOrderPageFields[id]}</button>)}
+          {...dragProps({ kind: "field", id })} onClick={() => selectField(id)}><GripVertical size={14} aria-hidden="true" />{salesOrderPageFields[id]}{isRemovablePrintField(id) && design.hiddenFields?.includes(id) && <small>Baskıda gizli</small>}</button>)}
   </>;
   const sheetBackdrop = useMemo(() => buildCommercePrintHtml(record, template, false, true), [record, template]);
   const readBackdrop = (iframe: HTMLIFrameElement) => {
@@ -275,6 +289,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
           selectRows(true);
         }} />}
       {pageFields.map(id => {
+        if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return null;
         const saved = design.pagePositions?.[id], rect = saved ?? backdropFields[id];
         if (!rect) return null;
         return <PrintPositionedField key={id} id={id} rect={rect} value={salesOrderPageFieldValue(record, id, template)}

@@ -280,3 +280,5 @@
 .nx-print-margins label { display:grid; gap:3px; }
 #root .nx-print-margins input { width:72px; height:30px; min-height:30px; font-size:12px; padding-block:3px; }
 .nx-print-paper-warning { flex-basis:100%; }
+
+.nx-print-delete-field { display:inline-flex; align-items:center; gap:4px; }
