@@ -1,4 +1,5 @@
 import "./custom-page/data-table-grid.css";
+import "./page-templates/list-workspace.css";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Info } from "lucide-react";
@@ -163,15 +164,16 @@ export default function ManufacturingOeePage({ token }: { token: string }) {
       {metricSummary.map(([label, key]) => <div key={key}><dt>{label}</dt><dd>{percent(totals?.[key])}</dd></div>)}
     </dl>
 
-    <section className="moee-panel moee-centers" aria-labelledby={centersHeading} aria-busy={loading}>
-      <div className="moee-panel-head"><h2 id={centersHeading}>İş merkezleri</h2>
-        <small>{data ? `${fmt(rows.length)} iş merkezi` : null}</small></div>
-      <div className="tenant-page-embedded-grid tenant-page-data-grid--single-frame" aria-describedby={quantityNote}
+    <section className="list-workspace moee-centers" data-filters-open="false" data-flat-standard-list="standard-list"
+      aria-labelledby={centersHeading} aria-busy={loading}>
+      <div className="list-workspace-results" aria-describedby={quantityNote}
         onDragStartCapture={event => { if ((event.target as Element).closest("th")) { event.preventDefault(); event.stopPropagation(); } }}>
-        <AdvancedDataGrid gridId="manufacturing-oee-centers" aria-label="İş merkezi verimliliği"
-          embedded workspaceSettings fillColumns initialColumnWidths={[170, 118, 100, 107, 62, 62, 124, 107, 81, 77, 154]}
+        <div className="moee-panel-head"><h2 id={centersHeading}>İş merkezleri</h2>
+          <small>{data ? `${fmt(rows.length)} iş merkezi` : null}</small></div>
+        <AdvancedDataGrid gridId="manufacturing-oee-centers" className="tenant-page-grid-table" aria-label="İş merkezi verimliliği"
+          workspaceSettings fillColumns initialColumnWidths={[170, 118, 100, 107, 62, 62, 124, 107, 81, 77, 154]}
           initialPinned={{ 0: "left" }} hideSearch hideFilters hideColumnChooser hidePivot hideExport hideExportCommand
-          enableRowSelection={false} clientWorkspaceFooter={{ loading }}>
+          enableRowSelection={false} clientWorkspaceFooter={{ loading, refresh: { id: "refresh", kind: "normal", label: "Yenile", shortcut: "F5", run: () => void load() } }}>
           <thead><tr>{columnLabels.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{rows.map(center => <tr key={center.id} className="moee-row" onClick={() => selectWorkCenterFromGrid(center.id)}>
             <td><button type="button" className="moee-center-link" aria-label={`İş merkezi: ${center.code} ${center.name}`}
@@ -192,9 +194,9 @@ export default function ManufacturingOeePage({ token }: { token: string }) {
             <td className="nx-num">{fmt(totals.completedOperationCount)}</td>
           </tr>}</tfoot>
         </AdvancedDataGrid>
+        <p className="moee-quantity-note" id={quantityNote}><Info size={14} aria-hidden="true" />
+          <span>İyi ve fire adetleri iş merkezi bazındadır. Aynı üretim birden çok merkezde yer alabilir; bu satır firma üretim toplamı değildir.</span></p>
       </div>
-      <p className="moee-quantity-note" id={quantityNote}><Info size={14} aria-hidden="true" />
-        <span>İyi ve fire adetleri iş merkezi bazındadır. Aynı üretim birden çok merkezde yer alabilir; bu satır firma üretim toplamı değildir.</span></p>
     </section>
 
     <section className="moee-panel moee-trend" aria-labelledby={trendHeading} aria-busy={loading}>

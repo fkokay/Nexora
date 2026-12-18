@@ -1,4 +1,5 @@
 .manufacturing-oee {
+  container: nx-list-workspace / inline-size;
   --moee-frame-radius: var(--nx-radius-card, 8px);
   --moee-navy: var(--nx-brand-ink);
   --moee-gold: var(--nx-brand-accent);
@@ -47,21 +48,38 @@
 .manufacturing-oee .moee-panel-head h2 { margin: 0; font-size: 17px; font-weight: 680; letter-spacing: -.014em; }
 .manufacturing-oee .moee-panel-head p { margin: 2px 0 0; color: var(--moee-muted); font-size: 12px; }
 .manufacturing-oee .moee-panel-head small { color: var(--moee-muted); font-size: 11px; white-space: nowrap; }
-.manufacturing-oee .moee-centers { background: var(--nx-surface); }
-.manufacturing-oee .moee-centers .tenant-page-embedded-grid { min-inline-size: 0; }
-#root .app-shell .manufacturing-oee .moee-centers :is(.tenant-page-embedded-grid, .advanced-grid:not(.is-fullscreen), .advanced-grid-scroll, .advanced-grid-table, .advanced-grid-footer, .list-workspace-pager) {
-  box-sizing: border-box;
-  margin: 0;
+/* The native workspace is the only outer grid frame; keep the OEE report’s other panels independent. */
+.manufacturing-oee .moee-centers.list-workspace {
+  height: auto;
+  grid-template-rows: auto;
+  background: var(--nx-surface);
+}
+.manufacturing-oee .moee-centers .list-workspace-results { min-inline-size: 0; }
+#root .app-shell .manufacturing-oee .moee-centers .moee-panel-head {
+  border: 0;
+  border-block-end: 1px solid var(--dg-border-color);
+  border-radius: 0;
+  box-shadow: none;
+}
+/* OEE has a fixed metric order because the full-period aggregate aligns with the columns. */
+#root .app-shell .manufacturing-oee .moee-centers .advanced-grid:not(.is-fullscreen) { flex: 0 0 auto; box-shadow: none; }
+#root .app-shell .manufacturing-oee .moee-centers .advanced-grid-scroll {
+  flex: 0 1 auto;
+  max-block-size: 26rem;
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
-#root .app-shell .manufacturing-oee .moee-centers :is(.advanced-grid-scroll, .list-workspace-pager) { border-block-start: 1px solid var(--nx-line); }
-.manufacturing-oee .moee-centers .advanced-grid-toolbar { display: none; }
+#root .app-shell .manufacturing-oee .moee-centers .advanced-grid-toolbar { display: none; }
+#root .app-shell .manufacturing-oee .moee-centers .list-workspace-pager { border-block-start: 1px solid var(--dg-border-color); }
+/* Keep the existing F5 command, while the native grid footer owns the visible refresh. */
+#root .app-shell .manufacturing-oee .nx-page-heading [data-command="refresh"] { display: none !important; }
 .manufacturing-oee .moee-centers table { width: 100%; min-width: 840px; font-variant-numeric: tabular-nums; }
 #root .app-shell .manufacturing-oee .moee-centers .advanced-grid-table > thead > tr > th { color: var(--moee-ink); background: var(--moee-subtle); }
 .manufacturing-oee .moee-centers thead th, .manufacturing-oee .moee-centers tfoot :is(th,td) { color: var(--moee-ink); background: var(--moee-subtle); }
-.manufacturing-oee .moee-centers tfoot :is(th,td) { font-weight: 650; }
+.manufacturing-oee .moee-centers tfoot { position: sticky; inset-block-end: 0; z-index: 2; }
+.manufacturing-oee .moee-centers tfoot :is(th, td) { font-weight: 650; }
+.manufacturing-oee .moee-centers tfoot th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
 .manufacturing-oee .moee-center-link { border: 0; padding: 0; color: var(--moee-ink); background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .manufacturing-oee .moee-center-link strong { display: block; text-decoration: underline; text-underline-offset: 2px; }
 .manufacturing-oee .moee-center-name { display: block; margin-block-start: 2px; color: var(--moee-muted); font-size: 11px; white-space: normal; }
@@ -93,6 +111,12 @@
   .manufacturing-oee .moee-panel-head { padding: 8px 10px; }
   .manufacturing-oee .moee-panel-head h2 { font-size: 15px; }
   .manufacturing-oee .moee-panel-head small { font-size: 10px; }
+  #root .app-shell .manufacturing-oee .moee-centers .list-workspace-pager {
+    block-size: auto;
+    min-block-size: 75px;
+    grid-template-rows: auto auto;
+    padding-block: 4px;
+  }
   .manufacturing-oee .moee-quantity-note { padding: 7px 10px; }
   .manufacturing-oee .moee-trend { margin-top: 13px; }
   .manufacturing-oee .moee-chart { height: 132px; }
