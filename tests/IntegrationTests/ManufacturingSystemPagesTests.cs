@@ -73,7 +73,7 @@ public sealed class ManufacturingSystemPagesTests
 
         var list = Op("uretim.emir.listele");
         Assert.Equal(("GET", "/api/manufacturing/orders", "list", "items"), (list.Method, list.Route, list.Result.Shape, list.Result.RowsPath));
-        Assert.Equal(new[] { "q:text", "status:text", "page:int", "pageSize:int" }, list.Parameters.Select(x => $"{x.Name}:{x.Type}"));
+        Assert.Equal(new[] { "q:text", "status:text", "completed:bool", "page:int", "pageSize:int" }, list.Parameters.Select(x => $"{x.Name}:{x.Type}"));
         Assert.Equal(new[] { "page", "pageSize", "totalCount", "openOrderCount", "unscheduledOrderCount", "completedOrderCount", "openPlannedCostBase" },
             list.Result.MetaPaths);
         var codes = list.Result.Columns.Select(x => x.Code).ToArray();
@@ -211,6 +211,19 @@ public sealed class ManufacturingSystemPagesTests
         var filtered = await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/orders?page=1&status=Completed&q=MO");
         Assert.Equal((1, 4, 1, 1), (Int(filtered, "totalCount"), Int(filtered, "openOrderCount"), Int(filtered, "unscheduledOrderCount"), Int(filtered, "completedOrderCount")));
         Assert.Equal(OpenPlannedCost, filtered.GetProperty("openPlannedCostBase").GetDecimal());
+        var completed = await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/orders?page=1&pageSize=1&completed=true&q=MO");
+        Assert.Equal(1, Int(completed, "totalCount"));
+        Assert.Equal("Completed", Str(completed.GetProperty("items").EnumerateArray().Single(), "status"));
+        var nonCompleted = await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/orders?page=2&pageSize=2&completed=false");
+        Assert.Equal((2, 5, 1), (Int(nonCompleted, "page"), Int(nonCompleted, "totalCount"), Int(nonCompleted, "completedOrderCount")));
+        Assert.All(nonCompleted.GetProperty("items").EnumerateArray(), item => {
+            Assert.NotEqual("Completed", Str(item, "status"));
+            Assert.NotEqual("MO-B", Str(item, "code"));
+        });
+        Assert.Equal(2, nonCompleted.GetProperty("items").GetArrayLength());
+        var conflict = await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/orders?page=1&status=Completed&completed=false");
+        Assert.Equal(0, Int(conflict, "totalCount"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/manufacturing/orders?page=1&completed=unsupported")).StatusCode);
         // Without page the legacy flat array is unchanged.
         Assert.Equal(JsonValueKind.Array, (await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/orders")).ValueKind);
     }
@@ -352,7 +365,7 @@ public sealed class ManufacturingSystemPagesTests
     }
 
     [Theory]
-    [InlineData("manufacturing-orders", "Üretim emirleri", 4)]
+    [InlineData("manufacturing-orders", "Üretim emirleri", 5)]
     [InlineData("manufacturing-order-create", "Yeni üretim emri", 4)]
     [InlineData("manufacturing-recipes", "Tanımlı reçeteler", 4)]
     [InlineData("manufacturing-cost-variance", "Maliyet analizi", 4)]
@@ -361,10 +374,45 @@ public sealed class ManufacturingSystemPagesTests
         var standard = SystemPageStandards.All[key];
         Assert.Equal((version, "preview", title, "Üretim"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 or 4 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since >= 1 && x.Since <= version && x.Label.Length is > 0 and <= 80, x.Key));
         string[] pickers = ["depo.listele", "satis.siparis.listele", "satis.siparis.kalemleri", "proje.listele"];
         Assert.All(Operations(key), name => Assert.True((IsNewOperation(name) || pickers.Contains(name))
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
+    }
+
+    [Fact]
+    public void Completion_select_update_is_guarded_idempotent_and_keeps_the_company_grid()
+    {
+        const string key = "manufacturing-orders";
+        var definition = Definition(key);
+        var update = SystemPageStandards.All[key].Updates.Single(item => item.Id == "emir-tamamlanma");
+        var copy = Definition(key);
+        var components = copy["components"]!.AsArray();
+        var query = copy["queries"]!.AsArray().OfType<JsonObject>().Single(item => (string?)item["id"] == "emirler");
+        components.Remove(components.OfType<JsonObject>().Single(item => (string?)item["id"] == "tamamlanmaSecimi"));
+        var parameters = query["parameters"]!.AsArray();
+        parameters.Remove(parameters.OfType<JsonObject>().Single(item => (string?)item["name"] == "completed"));
+        var metric = components.OfType<JsonObject>().Single(item => (string?)item["id"] == "tamamlananGostergesi")["props"]!.AsObject();
+        metric["filterInput"] = "durumSecimi";
+        metric["filterValue"] = "Completed";
+        var grid = components.OfType<JsonObject>().Single(item => (string?)item["id"] == "liste")["props"]!.AsObject();
+        grid["pageSize"] = 12;
+        var altered = (JsonObject)copy.DeepClone();
+        var alteredMetric = altered["components"]!.AsArray().OfType<JsonObject>()
+            .Single(item => (string?)item["id"] == "tamamlananGostergesi")["props"]!.AsObject();
+        alteredMetric["filterValue"] = "Released";
+        var savedAltered = altered.ToJsonString();
+        Assert.False(SystemPageUpdates.TryApply(update, definition, altered));
+        Assert.Equal(savedAltered, altered.ToJsonString());
+
+        Assert.True(SystemPageUpdates.TryApply(update, definition, copy));
+        Assert.False(SystemPageUpdates.TryApply(update, definition, copy));
+        Assert.Equal(12, (int)grid["pageSize"]!);
+        Assert.Null(metric["filterInput"]);
+        Assert.Equal("{{emirler.meta.completedOrderCount}}", (string?)metric["value"]);
+        var binding = Parameter(copy, "emirler", "completed");
+        Assert.Equal(("{{tamamlanmaSecimi.value}}", "bool"), ((string?)binding["binding"], (string?)binding["type"]));
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
     }
 
     [Fact]

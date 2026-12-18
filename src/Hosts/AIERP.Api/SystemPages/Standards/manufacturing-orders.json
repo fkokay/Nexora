@@ -3,7 +3,7 @@
   "title": "Üretim emirleri",
   "description": "Üretim emirlerini planlayın, kapasiteye çizelgeleyin, serbest bırakın; rota operasyonlarını yürütüp üretimi bildirin.",
   "module": "Üretim",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:yeniDugmesi": {
@@ -75,6 +75,11 @@
       "requires": [
         "query:emirler"
       ]
+    },
+    "component:tamamlanmaSecimi": {
+      "since": 5,
+      "label": "Tamamlanan filtresi",
+      "requires": ["query:emirler"]
     },
     "component:tamamlananGostergesi": {
       "since": 1,
@@ -460,7 +465,18 @@
         { "component": "liste", "prop": "openParam", "from": [null] }
       ]
     },
-    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "columnLabels", "values": ["productCode=Ürün kodu", "actualGoodQuantity=Sağlam miktar", "scrapQuantity=Fire miktarı", "completedAt=Tamamlanma tarihi", "sourceSalesOrderCode=Kaynak satış siparişi"]}, {"component": "liste", "prop": "optionalColumns", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "columnFormats", "values": ["productCode=code", "actualGoodQuantity=number", "scrapQuantity=number", "completedAt=date", "sourceSalesOrderCode=code"]}]}
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "columnLabels", "values": ["productCode=Ürün kodu", "actualGoodQuantity=Sağlam miktar", "scrapQuantity=Fire miktarı", "completedAt=Tamamlanma tarihi", "sourceSalesOrderCode=Kaynak satış siparişi"]}, {"component": "liste", "prop": "optionalColumns", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "columnFormats", "values": ["productCode=code", "actualGoodQuantity=number", "scrapQuantity=number", "completedAt=date", "sourceSalesOrderCode=code"]}]},
+    {
+      "id": "emir-tamamlanma",
+      "label": "Tamamlanan için Evet / Hayır filtresi",
+      "below": 5,
+      "add": ["component:tamamlanmaSecimi"],
+      "set": [
+        { "component": "tamamlananGostergesi", "prop": "filterInput", "from": ["durumSecimi"] },
+        { "component": "tamamlananGostergesi", "prop": "filterValue", "from": ["Completed"] }
+      ],
+      "parameters": [{ "query": "emirler", "names": ["completed"] }]
+    }
   ],
   "definition": {
     "schemaVersion": 2,
@@ -688,8 +704,6 @@
           "icon": "check",
           "variant": "success",
           "description": "tüm kayıtlar",
-          "filterInput": "durumSecimi",
-          "filterValue": "Completed",
           "slot": "indicators"
         }
       },
@@ -718,6 +732,21 @@
             "Released=Serbest bırakıldı",
             "Completed=Tamamlandı",
             "Cancelled=İptal edildi"
+          ],
+          "slot": "above"
+        }
+      },
+      {
+        "id": "tamamlanmaSecimi",
+        "type": "input",
+        "name": "tamamlanmaSecimi",
+        "props": {
+          "inputType": "select",
+          "label": "Tamamlanan",
+          "staticOptions": [
+            "=Tümü",
+            "true=Evet",
+            "false=Hayır"
           ],
           "slot": "above"
         }
@@ -1302,6 +1331,11 @@
             "name": "status",
             "binding": "{{durumSecimi.value}}",
             "type": "text"
+          },
+          {
+            "name": "completed",
+            "binding": "{{tamamlanmaSecimi.value}}",
+            "type": "bool"
           },
           {
             "name": "page",
