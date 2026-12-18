@@ -29,6 +29,8 @@ describe("free sales order print design", () => {
     expect(rendered.querySelector('[data-field="documentNo"]')?.getAttribute("style")).toBe("left:64%;top:38%;width:35%;height:28%");
     expect(rendered.querySelector('[data-field="companyName"] p')?.textContent).toBe("Örnek & <Firma>");
     expect(rendered.querySelector("header")?.textContent).not.toContain("Örnek & <Firma>");
+    expect(rendered.querySelector("header")?.textContent).not.toContain("SIP-37");
+    expect(rendered.querySelector("body")?.textContent?.match(/SIP-37/g)).toHaveLength(1);
     expect(rendered.querySelector('[data-field="grandTotal"] p')?.textContent).toBe("324 TRY");
     expect(rendered.querySelector(".totals")?.textContent).not.toContain("Genel toplam");
     expect([...rendered.querySelectorAll("th")].map(el => el.textContent)).toEqual(["#", "Stok / Hizmet", "KDV (%)", "Miktar / Birim", "Birim fiyat", "Tutar"]);

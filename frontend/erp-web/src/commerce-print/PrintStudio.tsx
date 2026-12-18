@@ -19,6 +19,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
 }) {
   const design = isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : newSalesOrderDesign();
   const paper = design.paper ?? defaultPrintPaper;
+  const movedField = (id: SalesOrderField) => Boolean(design.positions?.[id]);
   const rulerTicks = (dimension: number) => Array.from({ length: 5 }, (_, index) => Math.round(dimension * index / 4) / 10);
   const [extraColumn, setExtraColumn] = useState("");
   const [band, setBand] = useState<Band>("title");
@@ -204,9 +205,9 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
           <div className="nx-print-ruler is-horizontal" aria-hidden="true">{rulerTicks(paper.widthMm).map(n => <span key={n}>{n}</span>)}</div>
           <div className="nx-print-ruler is-vertical" aria-hidden="true">{rulerTicks(paper.heightMm).map(n => <span key={n}>{n}</span>)}</div>
           <div className="nx-print-paper" style={{ aspectRatio: paper.widthMm / paper.heightMm }} data-paper-width={paper.widthMm} data-paper-height={paper.heightMm}>
-            {section("title", <div className="nx-print-sample-title"><strong>{template.title || "—"}</strong><span>{record.code} · {record.date}</span><small>{printStatus(record.kind, record.status)}</small></div>)}
+            {section("title", <div className="nx-print-sample-title"><strong>{template.title || "—"}</strong><span>{[!movedField("documentNo") && record.code, !movedField("documentDate") && record.date].filter(Boolean).join(" · ")}</span><small>{printStatus(record.kind, record.status)}</small></div>)}
             {fieldBand("top", topBlocks)}
-            {section("identity", <div className="nx-print-sample-content"><strong>{record.party || "—"}</strong>{record.due && <span>Teslim: {record.due}</span>}{record.project && <span>Proje: {record.project}</span>}</div>)}
+            {section("identity", <div className="nx-print-sample-content">{!movedField("customerName") && <strong>{record.party || "—"}</strong>}{record.due && !movedField("deliveryDate") && <span>Teslim: {record.due}</span>}{record.project && !movedField("project") && <span>Proje: {record.project}</span>}{record.currency && !movedField("currency") && <span>Para birimi: {record.currency}</span>}</div>)}
             {section("columns", <div className="nx-print-column-preview" style={{ gridTemplateColumns: "repeat(" + design.lineColumns.length + ", minmax(46px,1fr)) 18px" }}>
               {design.lineColumns.map(id => <button type="button" className="nx-print-field-chip" key={id} disabled={disabled} aria-pressed={column === id}
                 aria-label={salesOrderColumns[id]}
