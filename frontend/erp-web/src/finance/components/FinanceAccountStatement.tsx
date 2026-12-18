@@ -1,5 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { RefreshCw, X } from "lucide-react";
+import { matchesShortcut, MORE_MENU_SHORTCUT, parseShortcut } from "../../commands/shortcuts";
+import { useWindowKeyDown } from "../../record-form/recordFormKeys";
+import { ActionsMenu } from "../../action-bar/ActionBar";
+import { PageDialog } from "../../custom-page/PageDialog";
+import { PagedTableFooter } from "../../custom-page/PagedTableFooter";
 import type { BankStatement, FinancialAccount, FinancialAccountDetail, FinancialMovement } from "../../erp-types";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
 import { DetailContext, DetailInfoGrid, DetailKeyValues, DetailLinesHead, DetailTabs, DetailTiles } from "../../document-detail/DocumentDetailLayout";
@@ -17,6 +22,8 @@ type CashFlowCategory = NonNullable<FinancialMovement["cashFlowCategory"]>;
 const amount = (value: number) => value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (value: string) => value.slice(0, 10).split("-").reverse().join(".");
 const isManualMovement = (item: FinancialMovement) => item.sourceType === "Manuel hareket" && !item.reversalOfId;
+const keepStatementQuery = () => {};
+const moreShortcut = parseShortcut(MORE_MENU_SHORTCUT);
 const isTransferMovement = (item: FinancialMovement) => item.sourceType === "Hesap transferi" && !item.reversalOfId;
 
 type Props = {
@@ -26,6 +33,10 @@ type Props = {
   accounts: FinancialAccount[];
   role: string;
   busy: boolean;
+  loading?: boolean;
+  returnFocus?: HTMLElement | null;
+  drawerOpen?: boolean;
+  onCloseDrawer?: () => void;
   error: string;
   notice: string;
   onDismissError: () => void;
@@ -59,6 +70,10 @@ export function FinanceAccountStatement({
   accounts,
   role,
   busy,
+  loading = false,
+  returnFocus,
+  drawerOpen,
+  onCloseDrawer,
   error,
   notice,
   onDismissError,
@@ -78,6 +93,8 @@ export function FinanceAccountStatement({
   statements = [],
   onOpenStatement,
 }: Props) {
+  const dialogId = useId();
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [section, setSection] = useState<"account" | "movements">("movements");
   const kindLabel = detail.type === "Cash" ? "Kasa" : "Banka";
@@ -137,7 +154,122 @@ export function FinanceAccountStatement({
     save: { disabledReason: "Hesap ekstresi salt okunurdur" },
     delete: { disabledReason: accountDeleteBlock(detail.transactionTotalCount) ?? busyReason, run: onDelete },
     more,
+    moreHidden: detail.type === "Cash" ? true : undefined,
   };
+
+  const movementTable = <table className="customer-table" aria-label={detail.type === "Cash" ? "Kasa hareketleri tablosu" : undefined}>
+                <thead>
+                  <tr>
+                    <th>Tarih</th>
+                    <th>Kaynak</th>
+                    <th>Açıklama</th>
+                    <th>Nakit akışı</th>
+                    <th>Referans</th>
+                    <th className="nx-num">Giriş</th>
+                    <th className="nx-num">Çıkış</th>
+                    <th>Durum</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((t) => (
+                    <tr
+                      key={t.id}
+                      className={t.id === selectedId ? "is-current" : undefined}
+                      aria-selected={t.id === selectedId}
+                      tabIndex={0}
+                      onClick={(event) => {
+                        if (loading || (event.target as HTMLElement).closest("select,button,input")) return;
+                        setSelectedId(t.id);
+                      }}
+                      onKeyDown={(event) => {
+                        if (loading || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                        event.preventDefault();
+                        setSelectedId(t.id);
+                      }}
+                    >
+                      <td>{date(t.transactionDate)}</td>
+                      <td>{t.sourceType ? `${t.sourceType} ${t.sourceCode || ""}` : "Manuel / ters kayıt"}</td>
+                      <td>{t.description}</td>
+                      <td>
+                        <select
+                          aria-label="Nakit akışı sınıfı"
+                          disabled={role !== "TenantAdmin" || busy || loading || t.cashFlowCategory === "InternalTransfer" || t.cashFlowCategory === "OpeningBalance"}
+                          value={t.cashFlowCategory || "Unclassified"}
+                          onChange={(e) => onCategoryChange(t, e.target.value as CashFlowCategory)}
+                        >
+                          <option value="Unclassified">Sınıflandırılmamış</option>
+                          <option value="Operating">İşletme</option>
+                          <option value="Investing">Yatırım</option>
+                          <option value="Financing">Finansman</option>
+                          {t.cashFlowCategory === "InternalTransfer" && <option value="InternalTransfer">İç transfer</option>}
+                          {t.cashFlowCategory === "OpeningBalance" && <option value="OpeningBalance">Açılış</option>}
+                        </select>
+                      </td>
+                      <td>{t.reference || "—"}</td>
+                      <td className="nx-num">{t.direction === "Inflow" ? amount(t.amount) : "—"}</td>
+                      <td className="nx-num">{t.direction === "Outflow" ? amount(t.amount) : "—"}</td>
+                      <td>{t.reversalOfId ? <StatusTag tone="warn">Ters kayıt</StatusTag> : null}</td>
+                    </tr>
+                  ))}
+                  {rows.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="table-empty">
+                        {detail.type === "Cash" ? <span className="embedded-grid-empty-text">Hesap hareketi yok.</span> : "Hesap hareketi yok."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>;
+  const cash = detail.type === "Cash";
+  useWindowKeyDown(cash && !drawerOpen, event => {
+    if (event.defaultPrevented || !(event.target instanceof Element) || !event.target.closest(".fin-cash-statement")
+      || !matchesShortcut(event, moreShortcut)) return;
+    event.preventDefault();
+    setActionsOpen(open => !open);
+  });
+  if (cash) return <>
+    <PageCommandsSlot commands={commands} />
+    <PageDialog id={dialogId} open presentation="dialog" size="xl" trapFocus hideCloseFooter
+      className="fin-acc-statement fin-cash-statement" title="Kasa ekstresi"
+      returnFocus={returnFocus ?? null}
+      onClose={() => { if (drawerOpen) onCloseDrawer?.(); else onClose(); }}
+      status={null} ids={["statement"]} renderOwned={() => <>
+        <div className="fin-cash-summary" aria-busy={loading}>
+          <div className="fin-cash-identity">
+            <strong>{detail.name}</strong>
+            <span>{detail.code} · {detail.currencyCode} · <StatusTag tone={detail.isActive ? "ok" : "off"}>{detail.isActive ? "Aktif" : "Pasif"}</StatusTag></span>
+          </div>
+          <dl className="fin-cash-figures">
+            <div><dt>Güncel bakiye</dt><dd>{accountMoney(detail.balance, detail.currencyCode)}</dd></div>
+            <div><dt>Hareket</dt><dd>{detail.transactionTotalCount.toLocaleString("tr-TR")}</dd></div>
+            <div><dt>Giriş (bu sayfa)</dt><dd>{accountMoney(inflow, detail.currencyCode)}</dd></div>
+            <div><dt>Çıkış (bu sayfa)</dt><dd>{accountMoney(outflow, detail.currencyCode)}</dd></div>
+          </dl>
+        </div>
+        {error && <div className="alert inline-alert" role="alert">{error}<button type="button" aria-label="Hatayı kapat" onClick={onDismissError}><X size={15} /></button></div>}
+        {notice && <div className="notice" role="status">{notice}<button type="button" aria-label="Bildirimi kapat" onClick={onDismissNotice}><X size={15} /></button></div>}
+        <section className="fin-cash-grid tenant-page-data-grid tenant-page-data-grid--single-frame tenant-page-embedded-grid" aria-label="Kasa hareketleri" aria-busy={loading} inert={drawerOpen || undefined}>
+          <FinanceStudioGrid token={token} screenKey="finance-account-transactions" defaults={financeGridDefaults["finance-account-transactions"]}
+            enableRowSelection={false} hideSearch hideExport statement={{
+              label: "Kasa hareketleri ızgarası",
+              serverData: { page: detail.transactionPage, pageSize: detail.transactionPageSize, total: detail.transactionTotalCount,
+                supported: { filters: false, sorting: false }, loading, hideFooter: true, onQueryChange: keepStatementQuery },
+              toolbar: <div className="fin-cash-grid-commands">
+                <button type="button" className="secondary fin-cash-refresh" disabled={loading || busy} onClick={() => onPage(detail.transactionPage)}>
+                  <RefreshCw size={15} aria-hidden="true" /> Yenile
+                </button>
+                <ActionsMenu items={[...more,
+                  { id: "cash-statement-new", label: "Yeni kasa", disabledReason: busyReason, run: onCreateAccount },
+                  { id: "cash-statement-delete", label: "Kasayı sil", disabledReason: accountDeleteBlock(detail.transactionTotalCount) ?? busyReason, run: onDelete, danger: true },
+                ]} locale="tr" open={actionsOpen} onOpenChange={setActionsOpen} hints={false} />
+              </div>,
+            }}>{movementTable}</FinanceStudioGrid>
+          <PagedTableFooter workspace page={detail.transactionPage} pageSize={detail.transactionPageSize}
+            total={detail.transactionTotalCount} meta={[]} loading={loading || busy} onPage={onPage} />
+        </section>
+        {drawer}
+      </>} />
+  </>;
 
   return (
     <>
@@ -220,69 +352,7 @@ export function FinanceAccountStatement({
               externalPagination
               embedded
             >
-              <table className="customer-table">
-                <thead>
-                  <tr>
-                    <th>Tarih</th>
-                    <th>Kaynak</th>
-                    <th>Açıklama</th>
-                    <th>Nakit akışı</th>
-                    <th>Referans</th>
-                    <th className="nx-num">Giriş</th>
-                    <th className="nx-num">Çıkış</th>
-                    <th>Durum</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((t) => (
-                    <tr
-                      key={t.id}
-                      className={t.id === selectedId ? "is-current" : undefined}
-                      aria-selected={t.id === selectedId}
-                      tabIndex={0}
-                      onClick={(event) => {
-                        if ((event.target as HTMLElement).closest("select,button,input")) return;
-                        setSelectedId(t.id);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-                        event.preventDefault();
-                        setSelectedId(t.id);
-                      }}
-                    >
-                      <td>{date(t.transactionDate)}</td>
-                      <td>{t.sourceType ? `${t.sourceType} ${t.sourceCode || ""}` : "Manuel / ters kayıt"}</td>
-                      <td>{t.description}</td>
-                      <td>
-                        <select
-                          aria-label="Nakit akışı sınıfı"
-                          disabled={role !== "TenantAdmin" || busy || t.cashFlowCategory === "InternalTransfer" || t.cashFlowCategory === "OpeningBalance"}
-                          value={t.cashFlowCategory || "Unclassified"}
-                          onChange={(e) => onCategoryChange(t, e.target.value as CashFlowCategory)}
-                        >
-                          <option value="Unclassified">Sınıflandırılmamış</option>
-                          <option value="Operating">İşletme</option>
-                          <option value="Investing">Yatırım</option>
-                          <option value="Financing">Finansman</option>
-                          {t.cashFlowCategory === "InternalTransfer" && <option value="InternalTransfer">İç transfer</option>}
-                          {t.cashFlowCategory === "OpeningBalance" && <option value="OpeningBalance">Açılış</option>}
-                        </select>
-                      </td>
-                      <td>{t.reference || "—"}</td>
-                      <td className="nx-num">{t.direction === "Inflow" ? amount(t.amount) : "—"}</td>
-                      <td className="nx-num">{t.direction === "Outflow" ? amount(t.amount) : "—"}</td>
-                      <td>{t.reversalOfId ? <StatusTag tone="warn">Ters kayıt</StatusTag> : null}</td>
-                    </tr>
-                  ))}
-                  {rows.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className="table-empty">
-                        Hesap hareketi yok.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+              {movementTable}
             </FinanceStudioGrid>
           </div>
           <div className="fin-acc-pager">

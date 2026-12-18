@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
   type CSSProperties,
+  type ComponentProps,
   type MutableRefObject,
   type ReactElement,
   type ReactNode,
@@ -42,6 +43,7 @@ export function FinanceStudioGrid({
   hideColumnChooser = false,
   exportActionsRef,
   pageToolsRef,
+  statement,
   children,
 }: {
   token: string;
@@ -63,6 +65,8 @@ export function FinanceStudioGrid({
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
   pageToolsRef?: MutableRefObject<GridPageTools | null>;
+  /** Account statement owns remote paging and renders its only toolbar/footer. */
+  statement?: { label: string; serverData: NonNullable<ComponentProps<typeof AdvancedDataGrid>["serverData"]>; toolbar: ReactNode };
   children: ReactNode;
 }) {
   const [fields, setFields] = useState<BuiltInScreenLayoutField[]>(
@@ -90,7 +94,11 @@ export function FinanceStudioGrid({
     };
   }, [screenKey, token]);
 
-  const workspaceProps = embedded ? {
+  const workspaceProps = statement ? {
+    embedded: true, workspaceSettings: true, fillColumns: true, stretchDocumentColumns: true,
+    hideFilters: true, hidePivot: true, hideExportCommand: true, hideFooter: true,
+    serverData: statement.serverData, toolbarLeading: statement.toolbar, "aria-label": statement.label,
+  } : embedded ? {
     embedded: true,
     workspaceSettings: true,
     fillColumns: true,

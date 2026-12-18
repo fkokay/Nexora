@@ -123,6 +123,7 @@ function FinancePage({
   const accountKind = section === "finance-banks" ? "Bank" : "Cash";
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]),
     [detail, setDetail] = useState<FinancialAccountDetail | null>(null),
+    [detailLoading, setDetailLoading] = useState(false),
     [accountQuery, setAccountQuery] = useState(""),
     [accountQueryDraft, setAccountQueryDraft] = useState(""),
     [accountStateFilter, setAccountStateFilter] = useState<
@@ -435,23 +436,39 @@ function FinancePage({
     } catch (e) { setError((e as Error).message); return false; }
     finally { setBusy(false); }
   }
+  const detailOpener = useRef<HTMLElement | null>(null);
+  const cashReadPending = useRef(false);
+  const cashReadVersion = useRef(0);
   /** Loads the statement; resolves false when it could not be loaded (the error is shown). */
   async function showDetail(account: { id: string }, page = 1): Promise<boolean> {
+    const cash = section === "finance-accounts";
+    if (cash && cashReadPending.current) return false;
+    const readVersion = cash ? ++cashReadVersion.current : 0;
+    if (cash) {
+      cashReadPending.current = true;
+      if (!detail) detailOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDetailLoading(true);
+      setError("");
+    }
     try {
       const params = new URLSearchParams({
         page: String(page),
         pageSize: "50",
       });
-      setDetail(
-        await api<FinancialAccountDetail>(
-          `/api/finance/accounts/${account.id}?${params}`,
-          token,
-        ),
+      const loaded = await api<FinancialAccountDetail>(
+        `/api/finance/accounts/${account.id}?${params}`, token,
       );
+      if (cash && readVersion !== cashReadVersion.current) return false;
+      setDetail(loaded);
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      if (!cash || readVersion === cashReadVersion.current) setError((e as Error).message);
       return false;
+    } finally {
+      if (cash && readVersion === cashReadVersion.current) {
+        cashReadPending.current = false;
+        setDetailLoading(false);
+      }
     }
   }
   async function toggle(account: FinancialAccount) {
@@ -1140,13 +1157,14 @@ function FinancePage({
         />
       )}
       {isAccountsPage && !accountCreateOpen && (
+        <div className="fin-acc-list-host" inert={accountKind === "Cash" && Boolean(detail) || undefined}>
         <FinanceAccountsList
           kind={accountKind}
           title={financePageTitles[section]}
           description={financePageDescriptions[section]}
           active={!detail}
           loading={loading}
-          busy={busy}
+          busy={busy || (accountKind === "Cash" && detailLoading)}
           allAccounts={accounts}
           accounts={visibleAccounts}
           fields={visibleAccountFields.filter((field) => field.key !== "actions")}
@@ -1183,6 +1201,7 @@ function FinancePage({
             })
           }
         />
+        </div>
       )}
       {section === "finance-statements" && (
         <BankStatementList
@@ -1408,6 +1427,10 @@ function FinancePage({
       </dialog>
       {isAccountsPage && detail && (
         <FinanceAccountStatement
+          loading={detailLoading}
+          returnFocus={detailOpener.current}
+          drawerOpen={movementOpen || transferOpen}
+          onCloseDrawer={() => { setMovementOpen(false); setTransferOpen(false); }}
           token={token}
           detail={detail}
           accounts={accounts}
@@ -1421,6 +1444,14 @@ function FinancePage({
             setDetail(null);
             setMovementOpen(false);
             setTransferOpen(false);
+            if (accountKind === "Cash") {
+              cashReadVersion.current++;
+              cashReadPending.current = false;
+              setDetailLoading(false);
+              if (!detailOpener.current?.isConnected) window.requestAnimationFrame(() => {
+                document.querySelector<HTMLElement>('[data-command="cash-account-statement"]')?.focus();
+              });
+            }
           }}
           onPage={(page) => void showDetail(detail, page)}
           onCreateAccount={() => {
