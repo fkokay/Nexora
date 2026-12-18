@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { authenticatedFetch } from "./authApi";
-import { ArrowRight, Database, Play, Plus, Search, X } from "lucide-react";
+import { Database, Play, Plus, Search, X } from "lucide-react";
 import { ActionBarSlot, useSlotBreadcrumb } from "./action-bar/ActionBarSlot";
 import { usePageCommands } from "./commands/CommandProvider";
 import type { MenuCommand } from "./commands/types";
@@ -22,6 +22,7 @@ import { localDateString } from "./dateUtils";
 import "./reports.css";
 import { ReportFilters, operatorLabel } from "./reports/components/ReportFilters";
 import { ReportResults } from "./reports/components/ReportResults";
+import { ReportSqlSchemaDialog } from "./reports/components/ReportSqlSchemaDialog";
 import { SavedReportsPanel } from "./reports/components/SavedReportsPanel";
 import type {
   Source,
@@ -68,7 +69,6 @@ export default function ReportsPage({
   const [sources, setSources] = useState<Source[]>([]);
   const [companies, setCompanies] = useState<SqlCompany[]>([]);
   const [sqlSchemaTables, setSqlSchemaTables] = useState<SqlSchemaTable[]>([]);
-  const [schemaSearch, setSchemaSearch] = useState("");
   const [sqlSchemaOpen, setSqlSchemaOpen] = useState(false);
   const [saved, setSaved] = useState<SavedReport[]>([]);
   const [history, setHistory] = useState<SavedReportRevision[]>([]);
@@ -86,6 +86,7 @@ export default function ReportsPage({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const sqlQueryRef = useRef<HTMLTextAreaElement | null>(null);
+  const sqlSchemaOpener = useRef<HTMLButtonElement | null>(null);
   const mounted = useRef(false);
   const loadGeneration = useRef(0);
   const queryGeneration = useRef(0);
@@ -108,18 +109,6 @@ export default function ReportsPage({
       !query || `${localizedCatalogLabel(column.label)} ${column.code}`.toLocaleLowerCase(english ? "en" : "tr").includes(query),
     );
   }, [columns, english, fieldSearch]);
-  const matchingSqlSchema = useMemo(() => {
-    const query = schemaSearch.trim().toLocaleLowerCase(english ? "en" : "tr");
-    return sqlSchemaTables
-      .map((table) => ({
-        ...table,
-        columns: table.columns.filter((column) =>
-          !query || `${table.schema}.${table.name} ${column.name}`.toLocaleLowerCase(english ? "en" : "tr").includes(query),
-        ),
-      }))
-      .filter((table) => table.columns.length > 0)
-      .slice(0, 20);
-  }, [english, schemaSearch, sqlSchemaTables]);
   const groupingFields =
     definition.groupByFields ??
     (definition.groupBy ? [definition.groupBy] : []);
@@ -1018,58 +1007,16 @@ export default function ReportsPage({
               <small>{tx("Sorgu seçtiğiniz firmalarda ayrı ayrı çalıştırılır; sonuçlarda Firma sütunu bulunur. En fazla 500 satır döndürülür.", "The query runs separately for each selected company; results include a Company column and are capped at 500 rows.")}</small>
               <button
                 type="button"
-                className="report-sql-schema-open secondary"
+                className="report-sql-schema-open secondary" ref={sqlSchemaOpener}
+                disabled={!canDesign} aria-haspopup="dialog"
                 onClick={() => setSqlSchemaOpen(true)}
               >
                 <Database size={16} />
                 {tx("Tablo ve alanları görüntüle", "Browse tables and fields")}
                 <span>{sqlSchemaTables.length} {tx("tablo", "tables")}</span>
               </button>
-              {sqlSchemaOpen && (
-                <div className="report-sql-schema-backdrop" onMouseDown={(event) => {
-                  if (event.target === event.currentTarget) setSqlSchemaOpen(false);
-                }}>
-                  <section className="report-sql-schema-dialog" role="dialog" aria-modal="true" aria-labelledby="report-sql-schema-title">
-                    <header>
-                      <div className="report-sql-schema-heading-icon"><Database size={19} /></div>
-                      <div>
-                        <p className="eyebrow">{tx("SORGUNUZ İÇİN", "FOR YOUR QUERY")}</p>
-                        <h2 id="report-sql-schema-title">{tx("Tablo ve alanlar", "Tables and fields")}</h2>
-                        <p>{tx("Bir tablo veya alan seçin; sorgu alanına eklenir.", "Select a table or field to insert it into the query.")}</p>
-                      </div>
-                      <button type="button" className="report-sql-schema-close" aria-label={tx("Kapat", "Close")} onClick={() => setSqlSchemaOpen(false)}><X size={18} /></button>
-                    </header>
-                    <label className="report-sql-schema-search">
-                      <Search size={16} />
-                      <input
-                        autoFocus
-                        type="search"
-                        aria-label={tx("Tablo ve alan ara", "Search tables and fields")}
-                        placeholder={tx("Tablo, alan veya veri türü ara…", "Search table, field, or data type…")}
-                        value={schemaSearch}
-                        onChange={(event) => setSchemaSearch(event.target.value)}
-                      />
-                      <span>{matchingSqlSchema.length} / {sqlSchemaTables.length}</span>
-                    </label>
-                    <div className="report-sql-schema-results">
-                      {matchingSqlSchema.map((table) => (
-                        <section key={`${table.schema}.${table.name}`}>
-                          <button type="button" className="report-sql-schema-table" onClick={() => insertSqlToken(`[${table.schema}].[${table.name}]`)}>
-                            <span><small>{table.schema}</small><b>{table.name}</b></span><ArrowRight size={15} />
-                          </button>
-                          {table.columns.map((column) => (
-                            <button type="button" className="report-sql-schema-column" key={column.name} onClick={() => insertSqlToken(`[${column.name}]`)}>
-                              <span>{column.name}</span><small>{column.dataType}</small>
-                            </button>
-                          ))}
-                        </section>
-                      ))}
-                      {matchingSqlSchema.length === 0 && <div className="report-sql-schema-empty">{tx("Eşleşen tablo veya alan yok.", "No matching tables or fields.")}</div>}
-                    </div>
-                    <footer><span>{tx("Tablo adı eklemek için tablo satırını, alan eklemek için alan adını seçin.", "Choose a table row to insert its name, or a field to insert its column name.")}</span><button className="secondary" type="button" onClick={() => setSqlSchemaOpen(false)}>{tx("Tamam", "Done")}</button></footer>
-                  </section>
-                </div>
-              )}
+              {sqlSchemaOpen && canDesign && <ReportSqlSchemaDialog tables={sqlSchemaTables} english={english}
+                opener={sqlSchemaOpener} onClose={() => setSqlSchemaOpen(false)} onInsert={insertSqlToken} />}
             </div>
           ) : (
             <div className="report-query-bar">

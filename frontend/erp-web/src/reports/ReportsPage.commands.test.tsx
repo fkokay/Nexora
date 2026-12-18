@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
 import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
@@ -17,6 +17,7 @@ const catalog = [
     ],
     aggregates: [{ code: 'count', label: 'Kayıt sayısı' }],
   },
+  { code: 'customSql', label: 'SQL sorgusu', columns: [], aggregates: [] },
 ];
 const savedReport = {
   id: 'r1',
@@ -38,6 +39,10 @@ function respond(body: unknown, status = 200) {
 
 beforeEach(() => {
   calls = [];
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  }
   // The result grid measures its rows.
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -46,7 +51,11 @@ beforeEach(() => {
     calls.push({ url, method });
     if (url === '/api/reports/catalog') return respond(catalog);
     if (url.startsWith('/api/reports/?kind=')) return respond([savedReport]);
-    if (url === '/api/reports/companies' || url === '/api/reports/sql-schema') return respond([]);
+    if (url === '/api/reports/companies') return respond([]);
+    if (url === '/api/reports/sql-schema') return respond([
+      { schema: 'dbo', name: 'CustomerAccounts', columns: [{ name: 'Code', dataType: 'text' }] },
+      { schema: 'dbo', name: 'SalesInvoices', columns: [{ name: 'Code', dataType: 'text' }, { name: 'Total]', dataType: 'decimal' }] },
+    ]);
     if (url.endsWith('/history')) return respond([]);
     if (url.endsWith('/run')) return respond(runResult);
     if (url === '/api/reports/' && method === 'POST') return respond({ ...savedReport, id: 'r2', name: 'Yeni rapor' });
@@ -79,6 +88,60 @@ const isDisabled = (el: HTMLElement) => el.getAttribute('aria-disabled') === 'tr
 const loaded = () => waitFor(() => expect(screen.getByText(/1 kayıtlı rapor/)).toBeTruthy());
 
 describe('ReportsPage action bar', () => {
+  it('previews an authorized SQL table without insertion or execution, then inserts only the exact field identifier', async () => {
+    setup('TenantDeveloper');
+    await loaded();
+    fireEvent.change(screen.getByLabelText('Veri kaynağı'), { target: { value: 'customSql' } });
+    const editor = screen.getByLabelText<HTMLTextAreaElement>('SQL sorgusu (salt okunur SELECT)');
+    fireEvent.change(editor, { target: { value: 'SELECT hello FROM x' } });
+    editor.setSelectionRange(7, 12);
+    const opener = screen.getByRole('button', { name: /Tablo ve alanları görüntüle/ });
+    fireEvent.click(opener);
+    const modal = screen.getByRole('dialog', { name: 'Tablo ve alanlar' });
+    const search = within(modal).getByRole('searchbox', { name: 'Tablo veya alan ara' });
+    expect(document.activeElement).toBe(search);
+    fireEvent.click(within(modal).getByRole('button', { name: /SalesInvoices/ }));
+    expect(editor.value).toBe('SELECT hello FROM x');
+    expect(within(modal).getByRole('table', { name: 'SalesInvoices alanları' })).toBeTruthy();
+    fireEvent.keyDown(search, { key: 'F9' });
+    expect(calls.some(call => call.url.endsWith('/run'))).toBe(false);
+    fireEvent.change(search, { target: { value: 'decimal' } });
+    expect(within(modal).getByText('Eşleşen tablo veya alan yok.')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'Total]' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Total] alanını ekle' }));
+    expect(screen.queryByRole('dialog', { name: 'Tablo ve alanlar' })).toBeNull();
+    expect(editor.value).toBe('SELECT [Total]]] FROM x');
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+    expect(editor.selectionStart).toBe('SELECT [Total]]]'.length);
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+  });
+
+  it('returns keyboard focus on dismissal; unauthorized report viewers cannot open the selector', async () => {
+    setup();
+    await loaded();
+    fireEvent.change(screen.getByLabelText('Veri kaynağı'), { target: { value: 'customSql' } });
+    const opener = screen.getByRole('button', { name: /Tablo ve alanları görüntüle/ });
+    fireEvent.click(opener);
+    const modal = screen.getByRole('dialog', { name: 'Tablo ve alanlar' });
+    const first = within(modal).getByRole('button', { name: /CustomerAccounts/ });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(within(modal).getByRole('button', { name: /SalesInvoices/ }));
+    fireEvent(modal, new Event('cancel', { cancelable: true }));
+    expect(document.activeElement).toBe(opener);
+    fireEvent.click(opener);
+    const reopened = screen.getByRole('dialog', { name: 'Tablo ve alanlar' });
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Tabloyu ekle' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>('SQL sorgusu (salt okunur SELECT)').value).toBe('[dbo].[CustomerAccounts]');
+    cleanup();
+    setup('TenantUser');
+    await loaded();
+    fireEvent.change(screen.getByLabelText('Veri kaynağı'), { target: { value: 'customSql' } });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Tablo ve alanları görüntüle/ }).disabled).toBe(true);
+    expect(screen.queryByRole('dialog', { name: 'Tablo ve alanlar' })).toBeNull();
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+  });
+
   it('sits under the report title and the header no longer repeats the commands', async () => {
     setup();
     await loaded();
