@@ -43,7 +43,7 @@ import { commerceDocumentDialogOpen, useCommerceDocumentWidgetsHidden, useCustom
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
-import { ReportTemplate } from "./page-templates/ReportTemplate";
+import { DepreciationReportExcel, ReportTemplate } from "./page-templates/ReportTemplate";
 import { DepreciationBookControl, DepreciationCategoryControl, DepreciationMonthControl, reportMonth } from "./page-templates/DepreciationReportInputs";
 import { depreciationRunReasonLabel, depreciationRunReasonLabels } from "./system-pages/depreciationRunReasons";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
@@ -390,6 +390,7 @@ type PageRuntime = {
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void; state: InventoryCategoryTreeState };
   depreciationRunPreview?: boolean;
   depreciationRunWorkspace?: boolean;
+  depreciationReportGrid?: { id: string; refresh: ShellAction; notes: ReactNode; exportReady: boolean };
   dockGridExcel?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
@@ -2411,6 +2412,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           || component.id === "gecmisTablosu" && depreciationQuery === "duranVarlik.amortisman.topluGecmis"
         );
         const depreciationDetail = runtime.depreciationRunWorkspace && component.id === "detayTablosu" && depreciationQuery === "duranVarlik.amortisman.topluDetay";
+        const reportGrid = runtime.depreciationReportGrid?.id === component.id ? runtime.depreciationReportGrid : undefined;
         const depreciationGrid = runtime.depreciationRunWorkspace && (depreciationSingleFrame || depreciationDetail);
         const skippedReasonLabels = depreciationSingleFrame && depreciationQuery === "duranVarlik.amortisman.topluAtlanan"
           ? depreciationRunReasonLabels(state.rows) : undefined;
@@ -2465,12 +2467,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
               newButton={unitAdd && renderComponent({ ...unitAdd, props: { ...unitAdd.props, text: "Yeni", icon: "plus" } }, forms, token, pageCode, runtime)} /> : undefined,
           } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
           recordGridFrame={!workbench && (runtime.recordGridFrame || depreciationGrid)}
-          singleOuterFrame={depreciationSingleFrame || depreciationDetail}
+          singleOuterFrame={depreciationSingleFrame || depreciationDetail || !!reportGrid}
+          reportWorkspace={reportGrid ? { refresh: reportGrid.refresh, toolbar: <DepreciationReportExcel ready={reportGrid.exportReady} />, notes: reportGrid.notes } : undefined}
           workspaceTable={depreciationGrid ? depreciationDetail ? "detail" : "result" : undefined}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
             : null : undefined}
-          gridSettingsOwner={workbench || embeddedStockTitle || embeddedGridRefresh || dockedWorkplace ? sessionPreferenceOwner(token) : undefined}
+          gridSettingsOwner={workbench || embeddedStockTitle || embeddedGridRefresh || dockedWorkplace || reportGrid ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : cashGridRefresh ? CASH_STATEMENT_WIDTHS : documentWidths}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
@@ -2497,7 +2500,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
             ? (read) => runtime.registerVisibleGridColumns(component.id, read) : undefined}
           optionalColumnsRollout={idList(props.optionalColumnsRollout, 20)}
-          valueLabels={{ ...parseValueLabels(props.valueLabels), ...(skippedReasonLabels ? { reason: skippedReasonLabels } : undefined) }} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={dockedWorkplace ? { ...NO_GRID_TOOLS, columns: true } : stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          valueLabels={{ ...parseValueLabels(props.valueLabels), ...(skippedReasonLabels ? { reason: skippedReasonLabels } : undefined) }} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={dockedWorkplace ? { ...NO_GRID_TOOLS, columns: true } : stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : reportGrid ? { ...NO_GRID_TOOLS, columns: true } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (!foreignTradeList && tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -6016,13 +6019,28 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         ? { ...inlineReport.run, props: { ...inlineReport.run.props, disabledWhen: "1 == 1", disabledReason: periodHint } }
         : inlineReport.run;
       const reportFilterKey = JSON.stringify([...inlineReport.fields, ...(inlineReport.toggle ? [inlineReport.toggle] : [])].map((item) => runtime.inputValues[item.id]));
+      const reportQuery = inlineReport.query;
+      // A pager is purely client-side; only an explicitly applied, still-matching read can refresh.
+      const appliedReport = !!state?.ranWith && !invalidRange && !missingPeriod &&
+        Object.entries(resolveQueryParameters(reportQuery, runtime.scope)).every(([key, value]) => Object.is(value, state.ranWith?.[key]));
+      const canRefreshReport = depreciation && runtime.rights.view === true && runtime.queryAllowed(reportQuery.id)
+        && !!state?.ran && !state.error && !state.loading && appliedReport;
+      const refreshReport: ShellAction = { id: "depreciation-report-refresh", kind: "normal", label: "Yenile",
+        disabled: !canRefreshReport, disabledReason: "Önce geçerli filtrelerle raporu getirin.",
+        run: () => { if (canRefreshReport) runtime.rerun([reportQuery.id]); } };
+      const showReportGrid = depreciation && appliedReport && !!tableState?.rows.length && !state?.error;
+      const reportNotes = inlineReport.notes.map(renderSlot);
+      const resultTable = { ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } };
+      const depreciationGridRuntime = showReportGrid ? { ...runtime, depreciationReportGrid: {
+        id: resultTable.id, refresh: refreshReport, notes: reportNotes, exportReady: reportState === "results",
+      } } : runtime;
       const report = <ReportTemplate
         fields={inlineReport.fields.map((component) => ({ id: component.id, element: input(component) }))}
         toggle={inlineReport.toggle ? input(inlineReport.toggle) : undefined} dateHelp={dateHelp}
         run={depreciation ? <div key={reportFilterKey}>{renderSlot(reportAction)}</div> : renderSlot(inlineReport.run)}
-        result={renderSlot({ ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } })}
-        notes={inlineReport.notes.map(renderSlot)}
-        state={reportState} depreciation={depreciation ? { onReset: resetReport, invalidRange, periodHint, rowCount: reportState === "results" ? tableState?.rows.length ?? 0 : 0 } : undefined} />;
+        result={renderComponent(resultTable, page.forms ?? [], token, page.code, depreciationGridRuntime)}
+        notes={reportNotes}
+        state={reportState} depreciation={depreciation ? { onReset: resetReport, invalidRange, periodHint, showGrid: showReportGrid, refresh: refreshReport } : undefined} />;
       return <div className={depreciation ? "free-template-page is-depreciation-report-page" : "free-template-page"} ref={contentRef}>
         {templateCommands(runtime, { exportRequiresRows: true })}
         <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={[]} reportBody={report}

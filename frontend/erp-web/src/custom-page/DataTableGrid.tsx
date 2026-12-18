@@ -13,6 +13,7 @@ import type { QueryState } from "./usePageQueries";
 import type { ActionStatus } from "./PageDialog";
 import type { RowAction, TablePaging } from "../TenantCustomPage";
 import { ListGridExcelContext, ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, cardFields, visibleColumns } from "../page-templates/listResponsive";
+import type { ShellAction } from "../page-templates/PageShell";
 import { RowActionsMenu } from "../page-templates/RowActionsMenu";
 import "./data-table-grid.css";
 
@@ -95,6 +96,8 @@ export type DataTableGridProps = {
   recordGridFrame?: boolean;
   /** Shared grid presentation for bound result/detail tables without an extra tool strip. */
   workspaceTable?: "result" | "detail";
+  /** Read-only report: native toolbar and footer around the same applied result. */
+  reportWorkspace?: { refresh: ShellAction; toolbar: ReactNode; notes?: ReactNode };
   singleOuterFrame?: boolean;
   /** A dedicated row-menu column is not a user-configurable data column; its header scrolls vertically. */
   dedicatedRowMenuColumn?: boolean;
@@ -141,7 +144,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [], registerVisibleColumns, positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, hideExportCommand, dockWorkspaceExcel, viewportEmptyMessage, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, workspaceTable, singleOuterFrame = false, dedicatedRowMenuColumn = false, showRowActionsHeading = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [], registerVisibleColumns, positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, hideExportCommand, dockWorkspaceExcel, viewportEmptyMessage, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, workspaceTable, reportWorkspace, singleOuterFrame = false, dedicatedRowMenuColumn = false, showRowActionsHeading = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const panelRef = useRecordPanelHeight(embedded?.fillViewport);
   const preferredMode = useContext(ListModeContext);
@@ -339,6 +342,14 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
   const totalColumns = visible.filter((column) => totals.includes(column.code));
   const totalLabel = paging ? `Sayfa toplamı · ${drawn.length} kayıt`
     : state.truncated ? `Toplam · ilk ${drawn.length} satır` : `Toplam · ${drawn.length} kayıt`;
+  const gridTotals = totalColumns.length > 0 && drawn.length > 0 && <dl className="tenant-page-grid-totals" aria-label="Toplamlar">
+    <dt className="tenant-page-total-label">{totalLabel}</dt>
+    {totalColumns.map((column) => {
+      const total = columnTotal(drawn, column.code);
+      return <div key={column.code}><dt>{column.label || column.code}</dt>
+        <dd className="num">{total !== null ? formatCell(total, formats[column.code] === "money" ? "money" : "number") : "—"}</dd></div>;
+    })}
+  </dl>;
   // Sonuç varken yenileme ızgarayı kaldırmaz: kullanıcının filtre ve sıralaması korunur.
   const numericCodes = new Set(allVisible.filter((column) => isRightAligned(formats[column.code], column.dataType)).map((column) => column.code));
   const fields = cardFields(visible.map((column) => column.code), numericCodes);
@@ -380,8 +391,8 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
     </div>}
   </div> : grid;
 
-  return <section ref={panelRef} className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded?.fillViewport ? " nx-record-grid-fill" : ""}${embedded || workspaceTable ? " tenant-page-embedded-grid" : recordGridFrame ? " nx-record-grid-frame" : ""}${singleOuterFrame ? " tenant-page-data-grid--single-frame" : ""} ${state.error ? "is-error" : ""}`} style={style} data-workspace-table={workspaceTable}>
-    {title && !workspaceTable && !embedded?.hideHeading && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
+  return <section ref={panelRef} className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded?.fillViewport ? " nx-record-grid-fill" : ""}${embedded || workspaceTable || reportWorkspace ? " tenant-page-embedded-grid" : recordGridFrame ? " nx-record-grid-frame" : ""}${singleOuterFrame ? " tenant-page-data-grid--single-frame" : ""} ${state.error ? "is-error" : ""}`} style={style} data-workspace-table={workspaceTable}>
+    {title && !workspaceTable && !reportWorkspace && !embedded?.hideHeading && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
     {description && <p>{description}</p>}
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
@@ -392,7 +403,7 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
           {Array.from({ length: 8 }, (_, index) => <div key={index} className="list-skeleton-row" aria-hidden="true" />)}</div>
           : <div className="tenant-report-state" role="status">Yükleniyor…</div>)
           : <>
-            {state.loading && !listWorkspace && <div className="tenant-report-state" role="status">Yükleniyor…</div>}
+            {state.loading && !listWorkspace && !reportWorkspace && <div className="tenant-report-state" role="status">Yükleniyor…</div>}
             {workspaceBusy && <span className="page-shell-sr-title" role="status">Kayıtlar yükleniyor…</span>}
             {renderWorkspaceRows(mode === "cards" ? (rowsSummary ? <div className="list-workspace-summary-cards" tabIndex={0}
               role="region" aria-label={title || "Kayıtlar"}>{cards}{rowsSummary}</div> : cards) : <div ref={wrapRef} inert={workspaceBusy || undefined} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
@@ -404,10 +415,11 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
                 dockedExcel={workspaceExcelHost && tools.export && dockWorkspaceExcel?.allowed ? {
                   container: workspaceExcelHost, disabled: workspaceBusy || dockWorkspaceExcel.pending,
                 } : undefined}
-                embedded={!!embedded || workspaceTable === "detail"} toolbarLeading={typeof embedded?.leading === "function" ? embedded.leading(exportRef) : embedded?.leading} hideExportCommand={hideExportCommand || !!dockWorkspaceExcel || !!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace || !!workspaceTable} settingsContainer={settingsHost}
-                clientWorkspaceFooter={!paging && (listWorkspace || embedded || workspaceTable === "result") ? {
-                  refresh: embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh, disabled: state.loading } : workspaceRefresh,
-                  loading: embedded ? state.loading : workspaceBusy,
+                embedded={!!embedded || workspaceTable === "detail"} toolbarLeading={reportWorkspace?.toolbar ?? (typeof embedded?.leading === "function" ? embedded.leading(exportRef) : embedded?.leading)} retainWorkspaceToolbar={!!reportWorkspace} hideExportCommand={hideExportCommand || !!dockWorkspaceExcel || !!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace || !!workspaceTable || !!reportWorkspace} settingsContainer={settingsHost}
+                clientWorkspaceFooter={!paging && (listWorkspace || embedded || workspaceTable === "result" || reportWorkspace) ? {
+                  refresh: reportWorkspace?.refresh ?? (embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh, disabled: state.loading } : workspaceRefresh),
+                  loading: embedded || reportWorkspace ? state.loading : workspaceBusy,
+                  summary: reportWorkspace ? <div className="nx-report-grid-summary">{gridTotals}{reportWorkspace.notes}</div> : undefined,
                 } : undefined}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
                 onSelectionChange={onSelectedRowsChange || onBulkSelectionChange ? (keys) => {
@@ -460,14 +472,7 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
                 </tbody>
               </AdvancedDataGrid>
             </div>)}
-            {totalColumns.length > 0 && drawn.length > 0 && <dl className="tenant-page-grid-totals" aria-label="Toplamlar">
-              <dt className="tenant-page-total-label">{totalLabel}</dt>
-              {totalColumns.map((column) => {
-                const total = columnTotal(drawn, column.code);
-                return <div key={column.code}><dt>{column.label || column.code}</dt>
-                  <dd className="num">{total !== null ? formatCell(total, formats[column.code] === "money" ? "money" : "number") : "—"}</dd></div>;
-              })}
-            </dl>}
+            {!reportWorkspace && gridTotals}
           </>}
     {status && <p className={`tenant-page-action-feedback is-${status.tone}`} role={status.tone === "error" ? "alert" : "status"}>{status.text}</p>}
     {!paging && !state.loading && !state.error && state.truncated && <p className="tenant-page-truncated" role="status">İlk 5.000 satır gösteriliyor.</p>}

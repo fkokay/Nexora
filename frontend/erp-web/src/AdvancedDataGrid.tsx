@@ -115,7 +115,7 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   settingsContainer?: HTMLElement | null;
   /** Optional existing view tools to dock in the workspace settings menu instead of a second toolbar. */
   workspaceAppearanceActions?: ReactNode;
-  clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[] };
+  clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[]; summary?: ReactNode };
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
   hideSearch?: boolean;
@@ -3196,6 +3196,7 @@ export default function AdvancedDataGrid({
           )}
         </section>
       )}
+      {clientWorkspaceFooter?.summary}
       {clientWorkspaceFooter && !fullscreen && !hideFooter && !serverData && !externalPagination &&
         <PagedTableFooter workspace page={currentPage} pageSize={pageSize} total={totalRows} meta={clientWorkspaceFooter.meta ?? []} onPage={goPage}
           onPageSize={fixedPageSize ? undefined : updatePageSize} refresh={clientWorkspaceFooter.refresh} loading={clientWorkspaceFooter.loading}

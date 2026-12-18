@@ -226,7 +226,6 @@ html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(
   flex: 0 0 auto; margin: 0; border-inline: 0 !important; border-radius: 0 !important; box-shadow: none;
 }
 .is-depreciation-report .nx-report-results > .tenant-page-text { flex: 0 0 auto; margin: 0; padding: 9px 16px; }
-.nx-depreciation-result-count { flex: 0 0 auto; margin-top: auto; padding: 10px 16px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; }
 @container nx-report (max-width: 1030px) {
   .is-depreciation-report .nx-report-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .is-depreciation-report .nx-report-toggle { grid-column: 1 / span 2; margin-block-start: 0; }
@@ -259,4 +258,45 @@ html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(
 }
 @container nx-report (max-width: 335px) {
   .is-depreciation-report .nx-report-filters { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Exact report results: one shared toolbar and one native paging/settings footer. */
+#root .is-depreciation-report .nx-report-grid .advanced-grid-toolbar {
+  display: flex; min-height: 40px; padding: 4px 9px; justify-content: flex-start; align-items: center;
+  gap: 6px; border-bottom: 1px solid var(--nx-line); background: var(--nx-surface);
+}
+#root .is-depreciation-report .nx-report-grid .advanced-grid-toolbar .advanced-grid-count { display: none; }
+#root .is-depreciation-report .nx-report-grid .advanced-grid-toolbar .nx-report-export { margin-inline-end: auto; flex: none; }
+#root .is-depreciation-report .nx-report-empty-toolbar {
+  flex: 0 0 auto; min-height: 40px; padding: 4px 9px; background: var(--nx-surface); border-bottom: 1px solid var(--nx-line);
+}
+#root .is-depreciation-report .nx-report-results > .list-workspace-pager,
+#root .is-depreciation-report .nx-report-grid .list-workspace-pager {
+  flex: 0 0 auto; box-sizing: border-box; min-width: 0; width: 100%; margin: 0; padding: 4px 8px;
+  border: 0; border-top: 1px solid var(--nx-line); border-radius: 0; background: var(--nx-surface);
+}
+#root .is-depreciation-report .nx-report-grid-summary {
+  flex: 0 0 auto; min-width: 0; max-width: 100%; border-top: 1px solid var(--nx-line);
+}
+#root .is-depreciation-report .nx-report-grid-summary .tenant-page-text {
+  margin: 0; padding: 5px 10px !important; border-top: 1px solid var(--nx-line);
+  color: var(--nx-muted); font-size: 12px;
+}
+#root .is-depreciation-report .nx-report-results > .list-workspace-pager { margin-top: auto; }
+@container nx-report (max-width: 640px) {
+  #root .is-depreciation-report .nx-report-results > .list-workspace-pager,
+  #root .is-depreciation-report .nx-report-grid .list-workspace-pager {
+    display: grid; grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: "navigation settings" "range size"; gap: 2px 6px;
+  }
+  #root .is-depreciation-report .nx-report-grid .list-workspace-pager .tenant-page-pager-range {
+    margin-inline-start: 0; justify-self: start;
+  }
+}
+
+/* The phone shell docks navigation at the bottom; keep the native footer above that rail. */
+@media (max-width: 760px) {
+  .is-depreciation-report .nx-report-results {
+    block-size: max(320px, calc(var(--list-workspace-height, calc(100dvh - 325px)) - 68px - env(safe-area-inset-bottom, 0px)));
+  }
 }
