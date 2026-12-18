@@ -1,12 +1,12 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Pencil, X } from "lucide-react";
+import { FileSpreadsheet, Filter, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { ViewActiveContext } from "./commands/CommandProvider";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
 import { api } from "./erpApi";
-import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListToolbar } from "./list-page/ListToolbar";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
+import { FilterResetButton } from "./list-page/FilterResetButton";
 import { activeBooleanCell } from "./list-page/BooleanCell";
 import "./list-page/list-page-v2.css";
 import "./manufacturing-setup-families.css";
@@ -18,7 +18,6 @@ type Confirmation = "discard" | "delete" | null;
 
 const empty: Draft = { code: "", name: "" };
 const endpoint = "/api/manufacturing/setup-families";
-const retainAllRows = () => {};
 const codePattern = /^[A-Z0-9][A-Z0-9._-]{0,47}$/;
 const familyInUse = (family: Family) => !!(family.recipeOperationCount || family.ruleCount || family.openOrderSnapshotCount);
 
@@ -129,6 +128,7 @@ function FamilyDialog({ editor, draft, dirty, busy, error, opener, fallbackFocus
 export default function ManufacturingSetupFamiliesPage({ token }: { token: string }) {
   const [rows, setRows] = useState<Family[]>([]);
   const [query, setQuery] = useState("");
+  const [searchRevision, setSearchRevision] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [draft, setDraft] = useState<Draft>(empty);
   const [loading, setLoading] = useState(true);
@@ -159,6 +159,8 @@ export default function ManufacturingSetupFamiliesPage({ token }: { token: strin
   }, [token]);
   useEffect(() => { void load(); return () => currentLoad.current?.abort(); }, [load]);
   const fallbackFocus = useCallback(() => root.current?.querySelector<HTMLInputElement>('input[type="search"]') ?? null, []);
+  const focusSearch = () => { const search = fallbackFocus(); search?.focus(); search?.select(); };
+  const applySearch = (value: string) => { setQuery(value); setSearchRevision(revision => revision + 1); };
   const normalizedQuery = query.trim().toLocaleLowerCase("tr-TR");
   const visible = useMemo(() => rows.filter(row =>
     [row.code, row.name].some(value => value.toLocaleLowerCase("tr-TR").includes(normalizedQuery)
@@ -224,8 +226,10 @@ export default function ManufacturingSetupFamiliesPage({ token }: { token: strin
     });
   }
   const commands: PageCommands = {
-    new: { run: () => open({ mode: "new" }), primary: true, disabledReason: loading ? "Kurulum aileleri yükleniyor" : undefined },
-    refresh: { run: load, disabledReason: loading || editor ? "Şu anda yenilenemez" : undefined },
+    shell: true,
+    new: { run: () => open({ mode: "new" }), primary: true, disabledReason: loading || !!editor ? "Şu anda kayıt açılamıyor" : undefined },
+    refresh: { run: load, disabledReason: loading || !!editor ? "Şu anda yenilenemez" : undefined },
+    filter: { run: focusSearch },
     export: { disabledReason: !visible.length ? "Dışa aktarılacak kayıt yok" : undefined, run: async () => {
       const XLSX = await import("xlsx");
       const sheet = XLSX.utils.json_to_sheet(visible.map(x => ({ Kod: x.code, Ad: x.name, "Kullanıldığı reçete operasyonu": x.recipeOperationCount, "Kural sayısı": x.ruleCount, Durum: x.isActive ? "Aktif" : "Pasif" })));
@@ -237,27 +241,43 @@ export default function ManufacturingSetupFamiliesPage({ token }: { token: strin
 
   return <main className="manufacturing-setup-families-page list-v2" ref={root}>
     <PageCommandsSlot commands={commands} />
-    <ListPageHeader title="Kurulum aileleri" description="Reçete rotalarında ve iş merkezi geçiş kurallarında kullanılan aile kodlarını tanımlayın."
-      count={visible.length} countLabel="aile" />
-    <ListToolbar search={query} onSearchChange={setQuery} searchLabel="Kurulum ailesi ara" searchPlaceholder="Kod veya ad" onRefresh={load}
-      filterReset={query ? { enabled: true, run: () => setQuery("") } : undefined} />
-    {listError && <div className="alert inline-alert" role="alert">{listError}</div>}
-    {notice && <div className="notice" role="status">{notice}</div>}
-    <AdvancedDataGrid gridId="manufacturing-setup-families" aria-label="Kurulum aileleri" initialColumnWidths={[135, 305, 140, 90, 103, 110]}
-      minimumColumnWidths={[100, 190, 120, 68, 88, 98]} fillColumns hideSearch hideFilters hidePivot hideExport hideExportCommand enableRowSelection={false}
-      serverData={{ page: 1, pageSize: Math.max(1, visible.length), total: visible.length, loading, hideFooter: true, supported: { filters: false, sorting: false }, onQueryChange: retainAllRows }}>
-      <thead><tr><th>Kod</th><th>Ad</th><th>Reçete op.</th><th>Kural</th><th>Durum</th><th>İşlem</th></tr></thead>
-      <tbody>
-        {visible.map(row => <tr key={row.id}>
-          <td className="setup-family-code">{row.code}</td><td>{row.name}</td>
-          <td className="nx-num">{row.recipeOperationCount}</td><td className="nx-num">{row.ruleCount}</td><td>{activeBooleanCell(row.isActive)}</td>
-          <td><button type="button" className="secondary small-button setup-family-edit" aria-label={`${row.code} düzenle`} disabled={loading}
-            onClick={event => open({ mode: "edit", family: row }, event.currentTarget)}><Pencil size={14} aria-hidden="true" /> Düzenle</button></td>
-        </tr>)}
-      </tbody>
-    </AdvancedDataGrid>
-    {!loading && !listError && !rows.length && <button className="secondary small-button setup-family-start" type="button"
-      onClick={event => open({ mode: "new" }, event.currentTarget)}>Kurulum ailesi ekle</button>}
+    <NativeListWorkspace title="Kurulum aileleri" description="Reçete rotalarında ve iş merkezi geçiş kurallarında kullanılan aile kodlarını tanımlayın."
+      notices={<>{listError && <div className="alert inline-alert" role="alert">{listError}</div>}
+        {notice && <div className="notice" role="status">{notice}</div>}</>}
+      commands={<div className="page-shell-bar setup-family-toolbar" role="toolbar" aria-label="Kurulum aileleri işlemleri">
+        <div className="page-shell-bar-left">
+          <button className="page-shell-action page-shell-action--normal" type="button" disabled={!!commands.new?.disabledReason}
+            onClick={event => open({ mode: "new" }, event.currentTarget)}><Plus size={15} aria-hidden="true" /> Yeni</button>
+          <button className="page-shell-action page-shell-action--normal" type="button" disabled={!!commands.refresh?.disabledReason}
+            onClick={() => void load()}><RefreshCw size={15} aria-hidden="true" /> Yenile</button>
+          <button className="page-shell-action page-shell-action--normal" type="button" onClick={focusSearch}><Filter size={15} aria-hidden="true" /> Filtre</button>
+          <button className="page-shell-action page-shell-action--normal" type="button" disabled={!!commands.export?.disabledReason}
+            onClick={() => void commands.export?.run?.()}><FileSpreadsheet size={15} aria-hidden="true" /> Excel</button>
+        </div>
+        <div className="setup-family-toolbar-search">
+          <NativeListSearch label="Kurulum ailesi ara" placeholder="Kod veya ad" value={query} onChange={applySearch} />
+          {query && <FilterResetButton enabled run={() => { applySearch(""); fallbackFocus()?.focus(); }} />}
+        </div>
+      </div>}>
+      <div className="tenant-page-data-grid" aria-busy={loading}>
+        <AdvancedDataGrid gridId="manufacturing-setup-families" aria-label="Kurulum aileleri" initialColumnWidths={[135, 305, 140, 90, 103, 110]}
+          minimumColumnWidths={[100, 190, 120, 68, 88, 98]} fillColumns workspaceSettings hideSearch hideFilters hidePivot hideExport hideExportCommand
+          enableRowSelection={false} selectionResetKey={searchRevision} clientWorkspaceFooter={{ loading }}>
+          <thead><tr><th>Kod</th><th>Ad</th><th className="nx-num">Reçete op.</th><th className="nx-num">Kural</th><th>Durum</th><th>İşlem</th></tr></thead>
+          <tbody>
+            {!loading && !listError && !visible.length && <tr><td colSpan={6} className="advanced-grid-empty">
+              {rows.length ? "Filtrelerle eşleşen kayıt yok." : "Henüz kurulum ailesi yok."}
+            </td></tr>}
+            {visible.map(row => <tr key={row.id}>
+              <td className="setup-family-code">{row.code}</td><td>{row.name}</td>
+              <td className="nx-num">{row.recipeOperationCount}</td><td className="nx-num">{row.ruleCount}</td><td>{activeBooleanCell(row.isActive)}</td>
+              <td><button type="button" className="secondary small-button setup-family-edit" aria-label={`${row.code} düzenle`} disabled={loading}
+                onClick={event => open({ mode: "edit", family: row }, event.currentTarget)}><Pencil size={14} aria-hidden="true" /> Düzenle</button></td>
+            </tr>)}
+          </tbody>
+        </AdvancedDataGrid>
+      </div>
+    </NativeListWorkspace>
     {viewActive && editor && <FamilyDialog editor={editor} draft={draft} dirty={dirty} busy={busy} error={editorError} opener={opener.current}
       fallbackFocus={fallbackFocus} onDraft={setDraft} onClose={close} onSave={save} onToggle={toggle} onDelete={remove} />}
   </main>;

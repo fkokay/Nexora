@@ -257,6 +257,7 @@ satinalma.malKabul.sayfaliListe
 satinalma.malKabul.siparisSatirlari
 satinalma.malKabul.siparissizKaydet
 satinalma.malKabul.siparissizOlustur
+satinalma.malKabul.tedarikciler
 satinalma.siparis.belge
 satinalma.siparis.doldur
 satinalma.siparis.getir

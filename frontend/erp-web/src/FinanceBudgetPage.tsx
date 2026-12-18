@@ -13,6 +13,7 @@ import {
 } from "./finance-budget/BudgetPageChrome";
 import BudgetPlanList from "./finance-budget/BudgetPlanList";
 import BudgetEditor from "./finance-budget/BudgetEditor";
+import BudgetDraftForm from "./finance-budget/BudgetDraftForm";
 import BudgetDetail from "./finance-budget/BudgetDetail";
 import type {
   Account,
@@ -315,13 +316,15 @@ export default function FinanceBudgetPage({
   const currencyMismatch = Boolean(
     selected && baseCurrency && selected.plan.currencyCode !== baseCurrency,
   );
+  const newDraft = admin && editing && !selected;
+  const BudgetForm = newDraft ? BudgetDraftForm : BudgetEditor;
   const visibleBudgetFields = budgetFields
     .filter((field) => field.visible)
     .sort((a, b) => a.position - b.position);
   return (
     <div className="finance-page finance-budget-page list-v2 fh-page cf-page fin-budget-page">
       <BudgetPageChrome
-        showHeader={admin && editing}
+        showHeader={admin && editing && !newDraft}
         plans={plans}
         loading={loading}
         error={selected && !(admin && editing) ? "" : error}
@@ -351,7 +354,7 @@ export default function FinanceBudgetPage({
         />
       )}
       {admin && editing && (
-        <BudgetEditor
+        <BudgetForm
           selected={selected}
           name={name}
           year={year}
@@ -417,7 +420,7 @@ export default function FinanceBudgetPage({
           money={money}
         />
       )}
-      <BudgetBoundaryNote baseCurrency={baseCurrency} />
+      {!newDraft && <BudgetBoundaryNote baseCurrency={baseCurrency} />}
     </div>
   );
 }

@@ -202,3 +202,5 @@ html[data-theme='dark'] .record-form .rf-form .fin-rf-field-hint > svg { color: 
 .fin-rf-context dl>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--nx-border-subtle)}
 .fin-rf-context dt{color:var(--nx-text-muted)}.fin-rf-context dd{margin:0;text-align:right}
 .fin-rf-link{margin-top:10px;padding:0;border:0;background:transparent;color:var(--nx-link);text-decoration:underline;cursor:pointer}
+
+.record-form.pi-create-form .pi-manual-toggle { width: fit-content; min-height: 32px; font-size: 13px; }

@@ -4,6 +4,11 @@ import { commerceDocumentDialogOpen, workspacePageUsesWidgets } from "./workspac
 const id = "22222222-0000-0000-0000-000000000001";
 
 describe("workspace widgets", () => {
+  it("hides the shell rail only on the general ledger overview", () => {
+    expect(workspacePageUsesWidgets("finance-ledger", {})).toBe(false);
+    expect(workspacePageUsesWidgets("finance-ledger-chart", {})).toBe(true);
+    expect(workspacePageUsesWidgets("finance-ledger-mappings", {})).toBe(true);
+  });
   it.each([
     "customer-create", "customer-edit", "inventory-stock-create", "crm-opportunity-create",
     "fixed-asset-create", "foreign-trade-case", "hr-employee-create", "finance-account-create",
@@ -19,6 +24,12 @@ describe("workspace widgets", () => {
     "fixed-asset-card", "sales-orders", "sales-purchase-invoice-entry", "finance-journal-ledger", "projects",
   ])("keeps widgets in the %s workspace", (route) => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
+  });
+
+  it("gives the approved cash flow report the full workspace without changing other finance reports", () => {
+    expect(workspacePageUsesWidgets("finance-cash-flow", {})).toBe(false);
+    expect(workspacePageUsesWidgets("finance-exposure", {})).toBe(true);
+    expect(workspacePageUsesWidgets("finance-maturities", {})).toBe(true);
   });
 
   it("keeps the foreign trade cases full width without changing the reports rail", () => {
@@ -61,8 +72,15 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("customer-card", { customerId: id, mode: "view" }, overview)).toBe(true);
   });
 
+  it("gives the approved quality register the full workspace without changing other manufacturing lists", () => {
+    expect(workspacePageUsesWidgets("manufacturing-quality", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-operations", {})).toBe(true);
+  });
+
   it("does not mount widgets on the redesigned work center list", () => {
     expect(workspacePageUsesWidgets("manufacturing-work-centers", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-oee", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-orders", {})).toBe(true);
     expect(workspacePageUsesWidgets("manufacturing-recipes", {})).toBe(true);
   });
 

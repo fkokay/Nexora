@@ -1,0 +1,111 @@
+.production-completions-page {
+  min-inline-size: 0;
+}
+
+.production-completions-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 10px 0 8px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+}
+
+.production-completions-metrics > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  min-inline-size: 0;
+  padding: 10px 14px;
+}
+
+.production-completions-metrics > div:not(:first-child) { border-inline-start: 1px solid var(--nx-line); }
+.production-completions-metrics svg { grid-row: span 2; color: var(--nx-muted); }
+.production-completions-metrics dt { min-inline-size: 0; color: var(--nx-muted); font-size: 12px; }
+.production-completions-metrics dd { margin: 0; color: var(--nx-text); font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.production-completions-tabs { margin-block-end: 10px; }
+.production-completions-panel { min-inline-size: 0; }
+
+.production-completions-filters {
+  display: grid;
+  gap: 12px;
+}
+
+.production-completions-filters > label:not(.production-completions-check) {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.production-completions-filters .erp-date-input { inline-size: 100%; min-inline-size: 0; }
+.production-completions-filters .production-completions-check { display: flex; align-items: center; gap: 7px; }
+.production-completions-applied { margin: 0; color: var(--nx-muted); font-size: 12px; overflow-wrap: anywhere; }
+
+.production-completions-workspace .list-workspace-commands { flex-wrap: wrap; }
+.production-completions-workspace .list-workspace-commands > .list-workspace-search {
+  flex: 1 1 260px;
+  max-inline-size: 390px;
+  min-inline-size: 100px;
+}
+.production-completions-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+.production-completions-refresh { display: inline-flex; align-items: center; gap: 6px; min-block-size: 33px; white-space: nowrap; }
+
+#root .app-shell .production-completions-grid-tools .advanced-grid-toolbar {
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.production-completions-order {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--nx-primary-strong);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.production-completions-product-code, .production-completions-product-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.production-completions-product-name { color: var(--nx-muted); }
+.production-completions-workspace .nx-list-footer,
+.production-completions-workspace .nx-list-pagination { padding: 5px 10px; border-block-start: 1px solid var(--nx-line); }
+
+@media (max-width: 700px) {
+  .production-completions-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .production-completions-metrics > div:nth-child(3) { border-inline-start: 0; }
+  .production-completions-metrics > div:nth-child(n + 3) { border-block-start: 1px solid var(--nx-line); }
+  .production-completions-metrics > div { padding: 7px 9px; gap: 2px 7px; }
+  .production-completions-metrics dd { font-size: 18px; }
+  .production-completions-workspace .list-workspace-commands > .list-workspace-search { flex-basis: 180px; }
+  .production-completions-tools { margin-inline-start: 0; padding-inline: 6px; }
+}
+
+#root .app-shell .production-completions-page.page-shell { gap: 0; }
+
+@container nx-list-workspace (max-width: 780px) {
+  .production-completions-workspace .list-workspace {
+    height: auto;
+    min-height: 0;
+  }
+  .production-completions-workspace .list-workspace-filters { max-height: none; }
+  .production-completions-workspace .list-workspace-results { min-height: 360px; }
+  .production-completions-workspace .list-workspace-commands {
+    block-size: auto;
+    padding-block: 5px;
+  }
+  .production-completions-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .production-completions-check,
+  .production-completions-applied { grid-column: 1 / -1; }
+}

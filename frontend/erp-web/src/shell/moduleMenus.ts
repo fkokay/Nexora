@@ -39,6 +39,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "sales-invoice-document": "sales-invoices",
   "sales-delivery-document": "sales-deliveries",
   "sales-delivery-create": "sales-deliveries",
+  "finance-instrument-create": "finance-instruments",
   "finance-account-create": "finance-accounts",
   "finance-credit-facility-create": "finance-credit-facilities",
   "finance-credit-schedule-create": "finance-credit-facilities",
@@ -115,7 +116,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "finance",
     title: ["Finans", "Finance"],
-    pages: [...Object.keys(financePageTitles), "finance-account-create", "finance-journal-voucher-document"],
+    pages: [...Object.keys(financePageTitles), "finance-account-create", "finance-journal-voucher-document", "finance-instrument-create"],
   },
   {
     railId: "manufacturing",
@@ -125,7 +126,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "human-resources",
     title: ["İnsan Kaynakları", "Human resources"],
-    pages: ["hr-employees", "hr-employee-create", "hr-employee-view", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary", "human-resources"],
+    pages: ["hr-employees", "hr-employee-create", "hr-employee-view", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary", "human-resources", "hr-payroll-rule-sets"],
   },
   { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run", "fixed-asset-assignments", "fixed-asset-depreciation-report", "fixed-asset-categories"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case", "foreign-trade-reports"] },
@@ -144,7 +145,7 @@ export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>):
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
 export type WorkCenterRail = "manufacturing" | "modules";
-export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | "modules";
+export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | "human-resources" | "manufacturing" | "modules";
 export type WorkspaceMenuRail = WorkCenterRail | SharedDefinitionRail;
 
 export function isWorkCenterPage(page: string): boolean {
@@ -162,6 +163,8 @@ const sharedDefinitionSources = new Map<string, Exclude<SharedDefinitionRail, "m
   ["inventory-units", "inventory"],
   ["inventory-vat-rates", "inventory"],
   ["fixed-asset-categories", "fixed-assets"],
+  ["hr-workplace-calendar", "human-resources"],
+  ["manufacturing-setup-families", "manufacturing"],
 ]);
 
 export function sharedDefinitionRailForPage(page: string, rail?: string): SharedDefinitionRail | undefined {

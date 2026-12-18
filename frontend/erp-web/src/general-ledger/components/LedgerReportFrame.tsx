@@ -88,7 +88,7 @@ export function LedgerReportFrame({
           ],
         }}
       />
-      <ListPageHeader title={title} description={description} count={count} countLabel={countLabel} />
+      <ListPageHeader listTitle={false} title={title} description={description} count={count} countLabel={countLabel} />
       <div className={`glrp-frame${paramsOpen ? "" : " is-params-hidden"}`}>
         {paramsOpen && (
           <aside className="glrp-params nx-filter-panel" aria-label="Parametreler">

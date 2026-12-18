@@ -53,7 +53,8 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-const h = salesHarness(KEY, api, catalog, respond);
+const withEdit = { operations: [...catalog.operations, { name: 'satis.siparis.guncelle', allowed: true }] };
+const h = salesHarness(KEY, api, withEdit, respond);
 beforeEach(() => { api.mockReset(); localStorage.clear(); h.listen(); });
 afterEach(() => { h.reset(); cleanup(); setPageParams(KEY, {}); });
 
@@ -84,16 +85,88 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     expect(screen.getAllByText('Onaylı').length).toBeGreaterThan(0);
   });
 
-  it('opens the order from the orderId page param (openParam), even when it is not on the loaded page', async () => {
+  it('opens the orderId page parameter in a separate read-only page, even outside the loaded list', async () => {
     setPageParams(KEY, { orderId: O9 });
     h.setup();
-    const opened = await h.dialog(/Satış siparişi · S-9/);
-    expect(h.gets(`/api/sales/orders/${O9}`).length).toBeGreaterThan(0);
-    expect(opened.textContent).toContain('S-9 · Acme');
+    await waitFor(() => expect(h.state.navigations).toContainEqual(expect.objectContaining({
+      page: 'sales-order-document', params: { id: O9, mode: 'view' }, replace: false, from: KEY,
+    })), T);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('detail: lines, delivery history with its invoice link, and the chain to the source quote', async () => {
+  const orderRow = async (code: string) => (await screen.findByText(code, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T)).closest('tr')!;
+
+  it('uses the native row menu and opens the clicked order rather than the previously selected row', async () => {
     h.setup();
+    await h.selectRow('S-1');
+    const row = await orderRow('S-2');
+    const trigger = within(row).getByRole('button', { name: 'Satır işlemleri' });
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    const view = within(menu).getByRole('menuitem', { name: 'Görüntüle' });
+    const edit = within(menu).getByRole('menuitem', { name: 'Düzenle' });
+    expect(document.activeElement).toBe(view);
+    edit.focus();
+    expect(document.activeElement).toBe(edit);
+    fireEvent.keyDown(edit, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Görüntüle' }));
+    await waitFor(() => expect(h.state.navigations).toContainEqual(expect.objectContaining({
+      page: 'sales-order-document', params: { id: O2, mode: 'view' }, replace: false, from: KEY,
+    })), T);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await orderRow('S-1')).toBeTruthy();
+    fireEvent.click(within(await orderRow('S-2')).getByRole('button', { name: 'Satır işlemleri' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Düzenle' }));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({
+      page: 'sales-order-document', params: { id: O2 }, replace: false,
+    }), T);
+    expect(h.state.navigations.at(-1)?.params).not.toHaveProperty('mode');
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('the authorized view toolbar, order number and keyboard open the same full page without a modal', async () => {
+    h.setup();
+    await h.selectRow('S-1');
+    await waitFor(() => expect(h.command('view').getAttribute('aria-disabled')).not.toBe('true'), T);
+    expect(h.command('open').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(h.command('view'));
+    await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
+    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-order-document', params: { id: O1, mode: 'view' }, replace: false });
+    const row = await orderRow('S-3');
+    fireEvent.keyDown(row, { key: 'Enter' });
+    await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
+    expect(h.state.navigations[1]).toMatchObject({ page: 'sales-order-document', params: { id: O3, mode: 'view' }, replace: false });
+    fireEvent.click(within(await orderRow('S-2')).getByRole('button', { name: 'S-2' }));
+    await waitFor(() => expect(h.state.navigations).toHaveLength(3), T);
+    expect(h.state.navigations[2]).toMatchObject({ page: 'sales-order-document', params: { id: O2, mode: 'view' }, replace: false });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('does not expose editing for finalized orders or when the update operation is denied', async () => {
+    const deniedCatalog = { operations: [...catalog.operations, { name: 'satis.siparis.guncelle', allowed: false }] };
+    const denied = salesHarness(KEY, api, deniedCatalog, respond);
+    denied.setup();
+    denied.listen();
+    try {
+      for (const code of ['S-1', 'S-2', 'S-3']) {
+        fireEvent.click(within(await orderRow(code)).getByRole('button', { name: 'Satır işlemleri' }));
+        const menu = screen.getByRole('menu');
+        expect(within(menu).getByRole('menuitem', { name: 'Görüntüle' })).toBeTruthy();
+        expect(within(menu).queryByRole('menuitem', { name: 'Düzenle' })).toBeNull();
+        expect(within(menu).queryByRole('menuitem', { name: /Sil|Onayla|İptal|İrsaliye oluştur/ })).toBeNull();
+        fireEvent.keyDown(menu, { key: 'Escape' });
+      }
+      expect(denied.writes()).toEqual([]);
+    } finally { denied.reset(); }
+  });
+
+
+  it('detail: lines, delivery history with its invoice link, and the chain to the source quote', async () => {
+    h.setup('TenantAdmin', h.standard.definition);
     const opened = await openOrder('S-1');
     expect(opened.textContent).toContain('20.11.2026');
     const bodyButtons = [...opened.querySelectorAll<HTMLButtonElement>('.tenant-page-dialog-body .tenant-page-button')];
@@ -117,7 +190,7 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     await h.selectRow('S-1');
     fireEvent.click(await h.menuItem(/İrsaliye oluştur/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: KEY, params: { orderId: O1 }, legacy: true });
+    expect(h.state.navigations[0]).toMatchObject({ page: KEY, params: { orderId: O1, legacyDelivery: '1' }, legacy: true });
     await h.selectRow('S-2');
     expect((await h.menuAfter(`/api/sales/orders/${O2}`)).some((item) => /İrsaliye oluştur/.test(item))).toBe(false);
     fireEvent.click(await h.menuItem(/Görüntüle/));
@@ -127,14 +200,14 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
   });
 
   it('hides deletion for a cancelled order', async () => {
-    h.setup();
+    h.setup('TenantAdmin', h.standard.definition);
     const opened = await openOrder('S-3');
     expect(within(opened).queryByRole('button', { name: 'Sil' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sil' })).toBeNull();
   });
 
   it('Teslim tarihini kaydet PUTs the date; a TenantUser sees no Sil or Rezervasyonu bırak', async () => {
-    h.setup('TenantUser');
+    h.setup('TenantUser', h.standard.definition);
     const opened = await openOrder('S-1');
     await waitFor(() => expect(within(opened).getByRole('button', { name: 'Teslim tarihini kaydet' })).toBeTruthy(), T);
     expect(within(opened).queryByRole('button', { name: 'Sil' })).toBeNull();

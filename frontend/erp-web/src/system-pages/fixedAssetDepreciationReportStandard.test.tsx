@@ -91,6 +91,10 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(run);
     await screen.findByText('Makine', {}, { timeout: 10000 });
+    const results = screen.getByRole('heading', { name: 'Sonuçlar', level: 2 }).closest('.nx-report-results');
+    expect(results?.querySelectorAll('.advanced-grid-scroll')).toHaveLength(1);
+    expect(results?.querySelector('.nx-report-grid .tenant-page-grid-totals')).toBeTruthy();
+    expect(results?.querySelector('.nx-depreciation-result-count')?.textContent).toBe('2 kayıt');
     expect(urls.at(-1)).toContain('/api/fixed-assets/depreciation-report/rows?');
     const params = new URL(urls.at(-1)!, 'http://fixture.invalid').searchParams;
     expect(Object.fromEntries(params)).toMatchObject({ from: '2026-01-01', to: '2026-02-01', book: 'tax', category: 'Makine', includeDisposed: 'true' });

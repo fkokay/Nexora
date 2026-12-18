@@ -10,11 +10,15 @@ import { finishRequestCreate, notifyRequestCreated, requestCreatePages } from ".
 import { dropPageParam, usePageParams } from "../pageNavigation";
 import type { SalesRequestDetail } from "../sales-customer-requests/types";
 import { useRequestEntryPolicy } from "./requestEntryPolicy";
+import { estimatedLineAmount, formatEstimateAmount } from "./estimateAmounts";
+import { COUNTER_PURCHASE_SOURCE_PARAM, counterPurchaseMessage } from "../page-templates/counterPurchaseDraft";
+import { useCounterPurchasePrefill } from "../page-templates/useCounterPurchasePrefill";
 
 type Choice = { id: string; code: string; name: string; currencyCode?: string };
 type Page<T> = { items: T[]; totalCount?: number };
 type Line = { key: string; stockItemId: string; stockLabel: string; baseUnit: string; unitCode: string; quantity: string; estimatedUnitPrice?: string };
-type Draft = { code: string; date: string; due: string; description: string; party: Choice | null; project: Choice | null; lines: Line[]; custom: Record<string, string> };
+type Draft = { code: string; date: string; due: string; description: string; party: Choice | null; project: Choice | null; lines: Line[]; custom: Record<string, string>;
+  estimateInputBasis?: "single-currency" };
 type Props = { kind: "sales" | "purchase"; token: string; tenantId: string; locale: Locale; onDirty: (dirty: boolean) => void; editing?: SalesRequestDetail; onEditClose?: (saved?: boolean) => void };
 
 const newLine = (): Line => ({ key: crypto.randomUUID(), stockItemId: "", stockLabel: "", baseUnit: "", unitCode: "", quantity: "1", estimatedUnitPrice: "" });
@@ -62,6 +66,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
   const projectRequired = !sales && policy?.purchaseProjectRequired === true;
   const priceRequired = sales ? policy?.salesEstimatedUnitPriceRequired : policy?.purchaseEstimatedUnitPriceRequired;
   const actionCustomerId = usePageParams(sales && !editing ? requestCreatePages.sales : undefined).customerId;
+  const counterSourceId = usePageParams(!sales && !editing ? requestCreatePages.purchase : undefined)[COUNTER_PURCHASE_SOURCE_PARAM];
   const [draft, setDraft] = useState(() => editing ? fromRequest(editing) : readDraft(storageKey));
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(draft));
   const [customers, setCustomers] = useState<Choice[]>(() => editing && draft.party ? [draft.party] : []);
@@ -110,10 +115,26 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     return () => controller.abort();
   }, [actionCustomerId, allowed, draftOccupied, draft.party?.id, en, token]);
 
+  useCounterPurchasePrefill({ sourceId: counterSourceId, token, page: requestCreatePages.purchase, allowed: !sales && !editing && allowed,
+    ready: !lookupLoading, occupied: draftOccupied || !!draft.project, maxLines: 100,
+    onNotice: (text, failed) => failed ? setError(text) : setNotice(text), onApply: (seed) => {
+      setDraft(current => ({ ...current, description: seed.note, lines: seed.lines.map(line => ({ key: crypto.randomUUID(),
+        stockItemId: line.stockItemId, stockLabel: [line.stockCode, line.stockName].filter(Boolean).join(" · "),
+        baseUnit: line.unitCode, unitCode: line.unitCode, quantity: String(line.quantity), estimatedUnitPrice: "",
+      })) }));
+      setNotice(counterPurchaseMessage(seed));
+    } });
+
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
-  const patchLine = (index: number, patch: Partial<Line>) => setDraft((current) => ({
-    ...current, lines: current.lines.map((line, idx) => idx === index ? { ...line, ...patch } : line),
-  }));
+  const patchLine = (index: number, patch: Partial<Line>) => setDraft((current) => {
+    const lines = current.lines.map((line, idx) => idx === index ? { ...line, ...patch } : line);
+    if (sales || patch.estimatedUnitPrice === undefined) return { ...current, lines };
+    // Older drafts did not establish that their numeric estimates share a currency.
+    const hasPrice = ({ estimatedUnitPrice }: Line) => !!estimatedUnitPrice?.trim();
+    const estimateInputBasis = !lines.some(hasPrice) ? undefined
+      : current.lines.some(hasPrice) ? current.estimateInputBasis : "single-currency";
+    return { ...current, lines, estimateInputBasis };
+  });
   function getParties(term = "") {
     const q = term ? `&q=${encodeURIComponent(term)}` : "";
     return Promise.all([sales ? "Customer" : "Supplier", "Both"].map(type => api<Page<Choice>>(`/api/customers/?type=${type}&status=Active&page=1&pageSize=${term ? 50 : 100}${q}`, token)))
@@ -245,6 +266,11 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     finally { locked.current = false; setBusy(false); }
   }
 
+  const estimates = sales ? [] : draft.lines.map(estimatedLineAmount);
+  const priced = estimates.filter((amount) => amount !== null);
+  const priorEstimates = !sales && draft.estimateInputBasis !== "single-currency" && draft.lines.some((line) => line.estimatedUnitPrice?.trim());
+  const estimatedTotal = priced.length && !priorEstimates ? priced.reduce((sum, amount) => sum + amount, 0n) : null;
+
   return <CreateSurface title={editing ? tr("Satış talebini düzenle", "Edit sales request") + " · " + editing.code : sales ? tr("Yeni satış talebi", "New sales request") : tr("Yeni satınalma talebi", "New purchase request")}
     locale={locale} busy={busy} blocked={lookupLoading || !allowed || !policy} dirty={dirty} error={error || operations.error || (operations.operations && !allowed ? editing ? tr("Bu talebi düzenleme yetkiniz yok.", "You do not have permission to edit this request.") : tr("Bu talebi oluşturma yetkiniz yok.", "You do not have permission to create this request.") : "")} clearError={() => setError("")}
     notice={notice} primary={editing ? tr("Talebi kaydet", "Save request") : tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => editing ? onEditClose?.() : finishRequestCreate(kind)} onDraft={allowed && !editing ? saveDraft : undefined} onClear={allowed && !editing ? () => reset() : undefined}>
@@ -270,6 +296,19 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
       </div>}
     </div>
     <RequestLinesGrid title={sales ? tr("Talep kalemleri", "Request lines") : tr("İstenen kalemler", "Requested lines")} locale={locale} busy={busy} priceRequired={priceRequired} lines={draft.lines}
+      salesEdit={sales && !!editing}
+      estimateSummary={!sales && <div className="nx-request-estimate-summary">
+        <div className="nx-request-estimate-note" id="purchase-request-estimate-basis">
+          {priorEstimates
+            ? tr("Bu taslaktaki önceki fiyatların para birimi bilinmediği için toplam gösterilmez.", "This draft is not totalled because its earlier prices have no recorded currency.")
+            : tr("Tüm fiyatları aynı para biriminde girin. Para birimi talebe kaydedilmez.", "Enter all prices in the same currency. The request does not store the currency.")}
+          {estimatedTotal !== null && priced.length < draft.lines.length && <span>{tr(
+            `Yalnızca tutarı hesaplanabilen ${priced.length}/${draft.lines.length} kalem toplamda.`,
+            `The total includes only the ${priced.length} of ${draft.lines.length} lines with a calculable amount.`)}</span>}
+        </div>
+        <div className="nx-request-estimate-total"><span id="purchase-request-estimate-total">{tr("Tahmini toplam", "Estimated total")}</span>
+          <output aria-labelledby="purchase-request-estimate-total">{estimatedTotal === null ? "—" : formatEstimateAmount(estimatedTotal, locale)}</output></div>
+      </div>}
       onAdd={() => setDraft((current) => current.lines.length < 100 ? { ...current, lines: [...current.lines, newLine()] } : current)}
       onRemove={(index) => setDraft((current) => ({ ...current, lines: current.lines.filter((_, i) => i !== index) }))}
       cells={(index) => {
@@ -281,7 +320,13 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
             required disabled={busy} title={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`} placeholder={tr("Stok veya hizmet seçin", "Select stock or service")} searchPlaceholder={tr("Stok kodu veya adıyla ara", "Search stock code or name")} emptyMessage={tr("Eşleşen aktif kart bulunamadı.", "No matching active item.")}
             onSelect={(id) => {
               const item = stocks.find((entry) => entry.id === id);
-              if (item) patchLine(index, { stockItemId: item.id, stockLabel: stockOption(item).label, baseUnit: item.unitCode, unitCode: item.unitCode, ...(item.id !== line.stockItemId ? { estimatedUnitPrice: "" } : {}) });
+              if (item) {
+                const sameItem = item.id === line.stockItemId;
+                // Re-selecting the same card must not reinterpret a selected pack's price as a base-unit price.
+                const nextUnit = !sales && sameItem ? line.unitCode || item.unitCode : item.unitCode;
+                patchLine(index, { stockItemId: item.id, stockLabel: stockOption(item).label, baseUnit: item.unitCode, unitCode: nextUnit,
+                  ...(!sameItem ? { estimatedUnitPrice: "" } : {}) });
+              }
             }}
             onSearchChange={(value) => search(`stock:${line.key}`, value, getStock, (found) => setStocks((items) => merge(items, found)))} /></td>
           <td><select disabled={busy || !line.stockItemId} value={line.unitCode} aria-label={`${lineName}: ${tr("Birim", "Unit")}`} onChange={(e) => patchLine(index, { unitCode: e.target.value, estimatedUnitPrice: "" })}>
@@ -290,7 +335,8 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
             {conversions.filter((unit) => unit.unitCode !== line.baseUnit).map((unit) => <option key={unit.id} value={unit.unitCode}>{unit.unitCode} (×{unit.factorToBase})</option>)}
           </select></td>
           <td className="dd-num"><input disabled={busy} type="number" min="0.0001" step="0.0001" required value={line.quantity} aria-label={`${lineName}: ${tr("Miktar", "Quantity")}`} onChange={(e) => patchLine(index, { quantity: e.target.value })} /></td>
-          <td className="dd-num dd-request-price"><input disabled={busy || !line.stockItemId} type="number" min="0" step="0.0001" required={priceRequired} value={line.estimatedUnitPrice ?? ""} aria-label={`${lineName}: ${tr("Tahmini birim fiyat", "Estimated unit price")}`} onChange={(e) => patchLine(index, { estimatedUnitPrice: e.target.value })} /></td>
+          <td className="dd-num dd-request-price"><input disabled={busy || !line.stockItemId} type="number" min="0" step="0.0001" required={priceRequired} value={line.estimatedUnitPrice ?? ""} aria-label={`${lineName}: ${tr("Tahmini birim fiyat", "Estimated unit price")}`} aria-describedby={!sales ? "purchase-request-estimate-basis" : undefined} onChange={(e) => patchLine(index, { estimatedUnitPrice: e.target.value })} /></td>
+          {!sales && <td className="dd-num dd-request-amount">{estimates[index] === null ? "—" : formatEstimateAmount(estimates[index], locale)}</td>}
         </>;
       }} />
     {!sales && fields.length > 0 && <section className="nx-create-custom"><h2>{tr("Talep özel alanları", "Request custom fields")}</h2><div className="nx-create-fields nx-create-purchase">

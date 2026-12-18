@@ -3574,7 +3574,7 @@ salesQuotes.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revis
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
-salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, DateOnly? dateFrom, DateOnly? dateTo, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
+salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, bool? awaitingResponse, DateOnly? dateFrom, DateOnly? dateTo, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -3583,6 +3583,7 @@ salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, DateOnly? da
     var query = db.SalesQuotes.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.sales-quotes.read", "erp.sales-quotes", query, x => x.Status, x => x.CustomerId ?? Guid.Empty) ?? query;
     if (status is not null) query = query.Where(x => x.Status == status.Value);
+    query = SalesQuoteResponseFilter.Apply(query, awaitingResponse);
     if (dateFrom is not null) query = query.Where(x => x.QuoteDate >= dateFrom.Value);
     if (dateTo is not null) query = query.Where(x => x.QuoteDate <= dateTo.Value);
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || (x.Customer != null && (x.Customer.Name.Contains(term) || x.Customer.Code.Contains(term))) || (x.ProspectCustomerName != null && x.ProspectCustomerName.Contains(term))); }
@@ -6929,22 +6930,7 @@ purchaseOrders.MapPost("/{id:guid}/receipts", async (Guid id, PurchaseReceiptWri
         .WithPricing(receipt.CurrencyCode ?? order.CurrencyCode, DeliveryPricingViews.Summary(receipt.Lines)));
 });
 var purchaseReceipts = app.MapGroup("/api/purchasing/receipts").RequireAuthorization();
-purchaseReceipts.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50) =>
-{
-    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
-    var query = db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId);
-    var total = await query.CountAsync();
-    var rows = await query.OrderByDescending(x => x.ReceiptDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-        .Select(x => new PurchaseReceiptSummary(x.Id, x.Code, x.PurchaseOrderId, x.PurchaseOrder.Code, x.WarehouseId, x.Warehouse.Name,
-            x.ReceiptDate, x.Status, x.Lines.Count, x.CreatedAt, null, null, null, x.CurrencyCode ?? x.PurchaseOrder.CurrencyCode,
-            null, null, null, null, null, null, x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name))
-        .ToListAsync();
-    var receiptPricing = await DeliveryPricingViews.PurchaseReceiptsAsync(db, tenantId, rows.Select(x => x.Id).ToList());
-    rows = rows.Select(x => receiptPricing[x.Id] is var p ? x with { PricedNetTotal = p.PricedNetTotal, PricedVatTotal = p.PricedVatTotal,
-        PricedGrandTotal = p.PricedGrandTotal, FreeLineCount = p.FreeLineCount, UnpricedLineCount = p.UnpricedLineCount, PricingState = p.PricingState } : x).ToList();
-    return Results.Ok(new PurchaseReceiptPage(rows, page, pageSize, total));
-});
+purchaseReceipts.MapPurchaseReceiptListEndpoints();
 purchaseReceipts.MapGet("/{id:guid}/landed-costs", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();

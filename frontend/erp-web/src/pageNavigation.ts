@@ -86,6 +86,11 @@ export function forgetOpener(page: string) { openers.delete(page); }
 
 /** Parametreleri hedef sekmeye yazar, sonra çalışma alanından sekmeyi açmasını ister (useWorkspaceTabs dinler). */
 export function openWorkspacePage(request: WorkspaceOpenRequest) {
+  // Historic purchase order, supplier delivery and stock movement links target the list with a receipt ID.
+  if (request.page === "sales-purchase-receipts" && !request.keepParams) {
+    const { receiptId, id, ...params } = request.params;
+    if (receiptId || id) request = { ...request, page: "purchase-receipt-view", legacy: false, params: { ...params, id: receiptId || id } };
+  }
   // Linked sales requests from older standards still point to the list with a record parameter.
   if (request.page === "sales-customer-requests" && !request.keepParams) {
     const { requestId, id, ...params } = request.params;

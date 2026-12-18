@@ -1,3 +1,4 @@
+import { PAYMENT_INSTRUMENT_CREATE } from "./payment-instruments/paymentInstrumentCreateNavigation";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
@@ -6,8 +7,9 @@ import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type * as AppTypes from "./erp-types";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { canBeSystemPage, canBeSystemPageAlias, HR_EMPLOYEE_VIEW_TAB } from "./system-pages/systemPageKeys";
+import { manufacturingSalesDraftId } from "./manufacturing/manufacturingSalesDraft";
 import { projectIdFromPage } from "./operational-projects/projectWorkspace";
-import { requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
+import { recordIdOf, requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
 import { useEffect } from "react";
 import { LegacyScreenBar } from "./system-pages/LegacyScreenBar";
 import { systemPreviewFor } from "./workspace-storage";
@@ -51,6 +53,7 @@ const ManufacturingWorkCenterCreatePage = lazy(
 );
 const ManufacturingOrdersPage = lazy(() => import("./ManufacturingOrdersPage"));
 const ManufacturingOrderCreatePage = lazy(() => import("./ManufacturingOrderCreatePage"));
+const ManufacturingSalesDraftPage = lazy(() => import("./manufacturing/ManufacturingSalesDraftPage"));
 const ManufacturingMrpPage = lazy(() => import("./ManufacturingMrpPage"));
 const ManufacturingCapacityPage = lazy(() => import("./ManufacturingCapacityPage"));
 const ManufacturingOperationsPage = lazy(() => import("./ManufacturingOperationsPage"));
@@ -68,6 +71,7 @@ const TenantOperationalSettingsPage = lazy(
 );
 const TenantLicensePage = lazy(() => import("./TenantLicensePage"));
 const PaymentInstrumentsPage = lazy(() => import("./PaymentInstrumentsPage"));
+const PaymentInstrumentCreatePage = lazy(() => import("./payment-instruments/PaymentInstrumentCreatePage"));
 const ForeignTradePage = lazy(() => import("./ForeignTradePage"));
 const ForeignTradeReportsPage = lazy(() => import("./ForeignTradeReportsPage"));
 const WarehouseLocationsPage = lazy(() => import("./WarehouseLocationsPage"));
@@ -104,6 +108,7 @@ const SalesDeliveriesScreenPage = lazy(
 const SupplierOrdersPage = lazy(() => import("./SupplierOrdersPage"));
 const PurchaseInvoicesPage = lazy(() => import("./PurchaseInvoicesPage"));
 const PurchaseInvoiceViewPage = lazy(() => import("./purchasing/PurchaseInvoiceViewPage"));
+const PurchaseReceiptViewPage = lazy(() => import("./purchasing/PurchaseReceiptViewPage"));
 const SalesInvoiceViewPage = lazy(() => import("./sales/SalesInvoiceViewPage"));
 const PurchaseReceiptsPage = lazy(() => import("./PurchaseReceiptsPage"));
 const SalesReturnsPage = lazy(() => import("./SalesReturnsPage"));
@@ -154,9 +159,11 @@ const AuditLogPage = lazy(() =>
   import("./AuditLogPage").then((module) => ({ default: module.AuditLogPage })),
 );
 
+
 type ApiRequest = typeof import("./erpApi").api;
 type Props = {
   page: string;
+  employeeEditorOpen?: boolean;
   token: string;
   tenant: AppTypes.Tenant;
   locale: Locale;
@@ -192,6 +199,7 @@ type RouterProps = Props & {
 const nonBuiltInPrefixes = ["custom-page:", "custom-page-preview:", "module:"];
 const isBuiltInPageKey = (key: string) => !nonBuiltInPrefixes.some((prefix) => key.startsWith(prefix));
 
+const EmployeeProfileView = lazy(() => import("./human-resources/EmployeeProfileView"));
 const SupplierPaymentViewPage = lazy(() => import("./customers/components/SupplierPaymentViewPage"));
 
 export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
@@ -201,10 +209,15 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   // with the alias tab's page params. Without the required param (a tab restored after reload) it stays on the legacy screen.
   const aliasMap = systemPages && canBeSystemPageAlias(key) ? systemPages : undefined;
   const aliasParams = usePageParams(aliasMap ? key : undefined);
+  const manufacturingSalesOrder = manufacturingSalesDraftId(key);
+  if (manufacturingSalesOrder) return <ManufacturingSalesDraftPage key={props.tenant.id + ":" + key} token={props.token} orderId={manufacturingSalesOrder} tabKey={key} />;
   if (key === SALES_REQUEST_VIEW_PAGE || key === SALES_REQUEST_EDIT_PAGE)
     return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
       token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
+  if (key === PAYMENT_INSTRUMENT_CREATE) return <PaymentInstrumentCreatePage token={props.token} tenantId={props.tenant.id}
+    role={props.tenant.role} onDirty={dirty => props.onFormDirty?.(key, dirty)} />;
   if (key === "supplier-payment-view") return <SupplierPaymentViewPage key={props.tenant.id} token={props.token} />;
+  if (key === "purchase-receipt-view") return <PurchaseReceiptViewPage key={props.tenant.id} token={props.token} />;
   if (key === "purchase-invoice-view") return <PurchaseInvoiceViewPage token={props.token} />;
   if (key === "sales-invoice-view") return <SalesInvoiceViewPage token={props.token} role={props.tenant.role} />;
   if (key === "customer-account-closing") return <AccountClosingPage key={props.tenant.id} token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
@@ -221,9 +234,13 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
     if (aliasMap?.status === "loading") return <WorkspacePageLoading locale={props.locale} />;
     const alias = aliasMap?.aliases[key];
     if (alias?.screenKey !== "hr-employee-create" || alias.param !== "employeeId" || !aliasMap?.screens[alias.screenKey]
-      || aliasMap.legacy.has(alias.screenKey) || !aliasParams.employeeId || aliasParams.mode !== "view")
+      || aliasMap.legacy.has(alias.screenKey) || !recordIdOf(aliasParams.employeeId) || aliasParams.mode !== "view")
       return <div className="panel" role="status">Personel kartını görüntülemek için Personel listesinden bir kayıt açın.</div>;
-    return <TenantCustomPage token={props.token} systemScreenKey={alias.screenKey} tabKey={key} />;
+    // Keep tenant overrides on their own existing read-only surface.
+    if (aliasMap.screens[alias.screenKey].mode !== "standard") return <TenantCustomPage token={props.token} systemScreenKey={alias.screenKey} tabKey={key} />;
+    return <EmployeeProfileView key={props.tenant.id + ":" + aliasParams.employeeId} employeeId={aliasParams.employeeId}
+      token={props.token} locale={props.locale} editorOpen={props.employeeEditorOpen === true}
+      leavePageEnabled={aliasMap.screens["hr-leave-requests"]?.mode === "standard" && !aliasMap.legacy.has("hr-leave-requests")} />;
   }
   if (aliasMap) {
     if (aliasMap.status === "loading")
@@ -397,10 +414,13 @@ function LegacyPageRouter({
         recordParamPage={page === "fixed-asset-card" ? page : undefined}
       />
     );
-  if (page === "human-resources")
-    return (
-      <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="rules" onNavigate={onNavigate} />
-    );
+  if (page === "hr-payroll-rule-sets")
+    return <HumanResourcesPage key={page} token={token} role={tenant.role} locale={locale} rulesOnly />;
+  if (page === "human-resources") {
+    const payrollLink = new URLSearchParams(window.location.search);
+    const initialSection = payrollLink.get("page") === page && payrollLink.get("section") === "runs" ? "runs" : "compensation";
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection={initialSection} onNavigate={onNavigate} />;
+  }
   // The hr-* system page keys have no legacy screen of their own: they open the matching tab of the HR screen.
   if (page === "hr-employees" || page === "hr-employee-create")
     return (
@@ -571,7 +591,7 @@ function LegacyPageRouter({
   if (page === "finance-instruments")
     return (
       <div className="finance-embedded-workbench">
-        <PaymentInstrumentsPage token={token} role={tenant.role} />
+        <PaymentInstrumentsPage token={token} role={tenant.role} tenantId={tenant.id} />
       </div>
     );
   if (page === "finance-budget")

@@ -20,7 +20,7 @@ const nativeEditors = new Set([
   "customer-account-closing",
   "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create",
   "sales-order-create", "sales-quote-create", "sales-delivery-create", "sales-invoice-create", "sales-purchase-order-create",
-  "finance-journal-vouchers", "finance-credit-facility-create", "finance-credit-schedule-create",
+  "finance-instrument-create", "finance-journal-vouchers", "finance-credit-facility-create", "finance-credit-schedule-create",
   "finance-credit-movement-create", "finance-credit-repayment-create", "finance-credit-security-create",
 ]);
 
@@ -32,7 +32,7 @@ const documentRoutes = new Set(["inventory-transfer-document", "finance-journal-
 const commerceDocumentRoutes = new Set([
   "sales-order-document", "sales-quote-document", "sales-delivery-document", "sales-invoice-document",
   "purchase-order-document", "purchase-invoice-document", "purchase-invoice-view", "sales-invoice-view",
-  "sales-customer-request-view", "sales-customer-request-edit",
+  "sales-customer-request-view", "sales-customer-request-edit", "purchase-receipt-view",
 ]);
 
 // These built-in list dialogs open the whole record, not a row preview or an auxiliary command.
@@ -56,6 +56,7 @@ export function commerceDocumentDialogOpen(page: string | undefined, dialogs: Re
 
 export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
   | { kind: "customer-overview"; id: string }
+  | { kind: "employee-overview"; id: string }
   | { kind: "purchase-invoice-detail"; id: string }
   | { kind: "sales-invoice-detail"; id: string }
   | { kind: "published-page" }
@@ -64,12 +65,17 @@ export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
   // Settings categories (including old direct links) own their entire workspace.
   if (settingsCategoryForRoute(page) || page === "inventory-stock-card" || page === "manufacturing-work-centers" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
-  if (page === "fixed-asset-depreciation-run" || page === "foreign-trade") return false;
+  if (page === "fixed-asset-depreciation-run" || page === "foreign-trade" || page === "manufacturing-oee") return false;
+  if (page === "manufacturing-quality") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
   if (page === "fixed-asset-depreciation-report") return false;
+  if (page === "finance-ledger") return false;
+  if (page === "finance-cash-flow") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
     && signal?.kind === "customer-overview" && params.customerId === signal.id) return false;
+  if (page === "hr-employee-view" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
+    && signal?.kind === "employee-overview" && params.employeeId === signal.id) return false;
   if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   if (nativeEditors.has(page) || requestCreateKind(page) || projectIdFromPage(page)) return false;
   const readOnlyDocument = !!params.id && signal?.kind === "read-only-document" && params.id === signal.id;
@@ -96,6 +102,13 @@ export function useCustomerOverviewWidgetsHidden(customerId: string | null) {
   const viewKey = useContext(ViewKeyContext);
   useLayoutEffect(() => customerId && register ? register(viewKey, { kind: "customer-overview", id: customerId }) : undefined,
     [customerId, register, viewKey]);
+}
+
+export function useEmployeeOverviewWidgetsHidden(employeeId: string) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => employeeId && register ? register(viewKey, { kind: "employee-overview", id: employeeId }) : undefined,
+    [employeeId, register, viewKey]);
 }
 
 export function useSalesInvoiceDetailWidgetsHidden(invoiceId: string) {

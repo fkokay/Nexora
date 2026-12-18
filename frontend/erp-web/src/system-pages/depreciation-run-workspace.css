@@ -58,30 +58,46 @@
   opacity: .85;
 }
 #root .app-shell .depreciation-run-workspace .tenant-page-tabpanel { padding: 12px 0 0 !important; min-width: 0; }
-#root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid {
-  padding: 0;
+/* One perimeter, standard grid rows and footers, and a neutral scroll viewport. */
+#root .app-shell .tenant-custom-page .tenant-page-data-grid[data-workspace-table] {
+  margin: 0;
+  padding: 0 !important;
   overflow: hidden;
-  min-block-size: max(320px, calc(100dvh - 292px));
-  display: flex;
-  flex-direction: column;
+  border: 1px solid var(--dg-border-color, var(--nx-line));
+  border-radius: var(--nx-radius-card);
+  background: var(--dg-row-bg, var(--nx-surface));
 }
-.depreciation-run-grid .tenant-page-data-grid > h3,
-.depreciation-run-grid .advanced-grid-toolbar { display: none; }
-#root .app-shell .depreciation-run-workspace .depreciation-run-grid :is(.tenant-page-data-grid-wrap, .advanced-grid) {
-  flex: 1 1 auto;
+#root .app-shell .tenant-custom-page .tenant-page-data-grid[data-workspace-table].is-error { border-color: var(--nx-bad); }
+#root .app-shell .tenant-custom-page .tenant-page-data-grid[data-workspace-table] .advanced-grid-toolbar { display: none; }
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid [data-workspace-table="result"] {
   display: flex;
   flex-direction: column;
+  block-size: max(325px, calc(100dvh - 300px));
+}
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid [data-workspace-table="result"] :is(.tenant-page-data-grid-wrap, .advanced-grid) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   min-inline-size: 0;
+  min-block-size: 0;
 }
-#root .app-shell .depreciation-run-workspace .depreciation-run-grid .advanced-grid > .advanced-grid-scroll {
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid [data-workspace-table="result"] .advanced-grid > .advanced-grid-scroll {
   flex: 1 1 auto;
-  min-block-size: max(260px, calc(100dvh - 345px));
-  max-block-size: none !important;
+  min-block-size: 0;
+  max-block-size: none;
 }
-#root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid .table-empty {
-  block-size: max(235px, calc(100dvh - 395px)) !important;
-  text-align: center;
+#root .app-shell .tenant-custom-page [data-workspace-table] .advanced-grid-table td.table-empty {
+  block-size: 49px !important;
+  background: var(--dg-row-bg, var(--nx-surface)) !important;
 }
+#root .app-shell .tenant-custom-page [data-workspace-table] :is(.list-workspace-pager, .tenant-page-grid-totals) {
+  margin: 0;
+  flex: 0 0 auto;
+  border: 0;
+  border-block-start: 1px solid var(--dg-border-color, var(--nx-line));
+  border-radius: 0;
+}
+
 @media (max-width: 650px) {
   .depreciation-run-workspace .depreciation-run-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .depreciation-run-summary > div { justify-content: space-between; padding: 8px; }
@@ -89,18 +105,7 @@
   .depreciation-run-summary > div:nth-child(n + 3) { border-block-start: 1px solid var(--dg-border-color, var(--nx-line)); }
   #root .app-shell .depreciation-run-workspace .tenant-page-tablist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #root .app-shell .depreciation-run-workspace .tenant-page-tab { white-space: normal; }
-  #root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid { min-block-size: 325px; }
-  #root .app-shell .depreciation-run-workspace .depreciation-run-grid .advanced-grid > .advanced-grid-scroll { min-block-size: 275px; }
-  #root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid .table-empty {
-    block-size: 220px !important;
-    text-align: start !important;
-  }
-  .depreciation-run-grid .embedded-grid-empty-text {
-    position: sticky;
-    inset-inline-start: 12px;
-    display: inline-block;
-    width: min(20rem, calc(100vw - 84px));
-    text-align: center;
-    white-space: normal;
+  #root .app-shell .depreciation-run-workspace .depreciation-run-grid [data-workspace-table="result"] {
+    block-size: max(325px, calc(100dvh - 400px));
   }
 }

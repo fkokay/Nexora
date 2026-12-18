@@ -488,7 +488,7 @@ export default function CustomFormsPage({
         </div>
         <div>
           <p className="eyebrow">TENANT İŞ AKIŞLARI</p>
-          <h1>Özel Formlar</h1>
+          <h1 className={mode === "catalog" ? "nx-list-screen-title" : undefined}>Özel Formlar</h1>
           <p>
             İş süreçleri için form tasarlayın, yayımlayın ve yanıtları yönetin.
           </p>

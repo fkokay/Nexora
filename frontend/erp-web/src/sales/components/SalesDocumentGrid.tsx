@@ -40,6 +40,8 @@ type SalesDocumentGridProps<T extends { id: string }> = {
   /** Legacy selection (without `selection`): row click / Enter / Space. */
   onSelect?: (id: string) => void;
   renderCell: (field: BuiltInScreenLayoutField, item: T) => ReactNode;
+  /** Fixed right-side row actions (not a data column). */
+  renderRowActions?: (item: T) => ReactNode;
   /** Tablonun erişilebilir adı; varsayılan "Satış belgesi kayıtları". */
   ariaLabel?: string;
   /** Hides the grid's XLSX/CSV header buttons; the action bar's Excel command still exports. */
@@ -72,6 +74,7 @@ export default function SalesDocumentGrid<T extends { id: string }>({
   toolbarContainer,
   onSelect,
   renderCell,
+  renderRowActions,
   ariaLabel = "Satış belgesi kayıtları",
   hideExport,
   exportActionsRef,
@@ -86,6 +89,10 @@ export default function SalesDocumentGrid<T extends { id: string }>({
   const cellClass = (field: BuiltInScreenLayoutField) =>
     numberFields?.has(field.key) ? "nx-num" : codeFields?.has(field.key) ? "nx-code" : undefined;
   const defaults = screenViewGridDefaults(fields, columnWidths ? (field) => columnWidths[field.key] : undefined);
+  const columnCount = fields.length + (renderRowActions ? 1 : 0);
+  const actionCell = (item: T) => renderRowActions
+    ? <td className="tenant-page-row-actions">{renderRowActions(item)}</td>
+    : null;
 
   return (
     <>
@@ -95,6 +102,7 @@ export default function SalesDocumentGrid<T extends { id: string }>({
           className="customer-table quote-table"
           gridId={gridId}
           {...defaults}
+          initialColumnWidths={renderRowActions ? [...defaults.initialColumnWidths, 54] : defaults.initialColumnWidths}
           externalPagination={!workspace}
           fillColumns={!!workspace}
           hideSearch
@@ -121,25 +129,26 @@ export default function SalesDocumentGrid<T extends { id: string }>({
             : {})}
         >
           <thead>
-            <ScreenViewGroupHeader fields={fields} />
+            <ScreenViewGroupHeader fields={fields} trailingUtilityColumn={!!renderRowActions} />
             <tr>
               {fields.map((field) => (
                 <th key={field.key} className={numberFields?.has(field.key) ? "nx-num" : undefined}>
                   {field.label}
                 </th>
               ))}
+              {renderRowActions && <th className="tenant-page-row-actions" data-grid-utility="menu" aria-label="İşlemler" />}
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={fields.length} className="table-empty">
+                <td colSpan={columnCount} className="table-empty">
                   {loadingMessage}
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={fields.length} className="table-empty">
+                <td colSpan={columnCount} className="table-empty">
                   {noRowsMessage}
                 </td>
               </tr>
@@ -170,6 +179,7 @@ export default function SalesDocumentGrid<T extends { id: string }>({
                       {renderCell(field, item)}
                     </td>
                   ))}
+                  {actionCell(item)}
                 </tr>
               ))
             ) : (
@@ -195,6 +205,7 @@ export default function SalesDocumentGrid<T extends { id: string }>({
                       {renderCell(field, item)}
                     </td>
                   ))}
+                  {actionCell(item)}
                 </tr>
               ))
             )}

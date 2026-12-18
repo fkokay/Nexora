@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
+import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import { ConfirmDialogHost } from '../confirmDialog';
@@ -51,11 +52,28 @@ const seedWorkCenters = [
   { id: 'wc2', code: 'WC-02', name: 'Yedek dolum', capacityMinutesPerDay: 480, laborCostPerHourBase: 90, overheadCostPerHourBase: 40, workingDaysMask: 31, isActive: true, shiftStartMinuteOfDay: 480, shiftEndMinuteOfDay: 960 },
 ];
 let workCenters = [...seedWorkCenters];
+const mrpId = 'm1';
+const mrpDate = '2026-12-18';
+const mrpLine = { stockItemId: 'st1', stockCode: 'MAM-01', stockName: 'Domates salçası 830 g', unitCode: 'AD', level: 0,
+  grossRequirement: 12, onHand: 2, reserved: 0, fromOnHand: 2, fromOpenPurchaseOrders: 4, fromOpenManufacturingOrders: 0,
+  netRequirement: 6, recommendation: 'Satın al', issue: null, sources: [], requiredByDate: mrpDate, recommendedOrderDate: '2026-12-17' };
+const mockMrpPlan = () => ({ planId: mrpId, warehouseId: 'w1', plannedAt: `${mrpDate}T10:24:00+03:00`, includesOpenSalesOrders: true,
+  supplyCaveat: 'Hedef depo ve ihtiyaç tarihi dikkate alınır.', convertedLineIndexes: [] as number[],
+  lines: [mrpLine, ...Array.from({ length: 26 }, (_, i) => ({ ...mrpLine, stockItemId: `component-${i}`, stockCode: `HMD-${i + 20}`, stockName: 'Sentetik bileşen', recommendation: 'Karşılandı' }))] });
+let mrpPlanWritten = false;
+let mrpPlanConverted = false;
 
 function respond(url: string): unknown {
   const path = url.split('?')[0];
   if (path === '/api/manufacturing/setup-families') return ['A', 'B', 'C'].map(code => ({ code, name: code, isActive: true }));
-  if (path === '/api/manufacturing/orders/') return { items: orders, page: 1, pageSize: 25, totalCount: orders.length, openOrderCount: 23 };
+  if (path === '/api/manufacturing/orders/') {
+    const { searchParams } = new URL(url, 'http://fixture.invalid');
+    const status = searchParams.get('status');
+    const completed = searchParams.get('completed');
+    const items = orders.filter(order => (!status || order.status === status)
+      && (completed === null || (order.status === 'Completed') === (completed === 'true')));
+    return { items, page: Number(searchParams.get('page') || '1'), pageSize: 25, totalCount: items.length, openOrderCount: 23 };
+  }
   if (path === '/api/manufacturing/boms/')
     return [
       bom('b1', 'RC-014', true, 2),
@@ -89,7 +107,10 @@ function respond(url: string): unknown {
   if (path === '/api/warehouses/') return [{ id: 'w1', code: 'D03', name: 'Üretim Deposu', isActive: true }];
   if (path === '/api/hr/employees/') return [];
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
-  if (path === '/api/manufacturing/mrp/plans') return [];
+  if (path === '/api/manufacturing/mrp/plans') return mrpPlanWritten ? [{ id: mrpId, warehouseId: 'w1', planDate: mrpDate,
+    createdAt: `${mrpDate}T10:24:00+03:00`, includesOpenSalesOrders: true }] : [];
+  if (path === '/api/manufacturing/mrp/plan' || path === `/api/manufacturing/mrp/plans/${mrpId}`) return { ...mockMrpPlan(), convertedLineIndexes: mrpPlanConverted ? [0] : [] };
+  if (path === `/api/manufacturing/mrp/plans/${mrpId}/convert`) return { created: [{ resourceType: 'PurchaseRequest', code: 'QA-001' }] };
   if (path.startsWith('/api/stock/items'))
     return {
       items: [
@@ -109,6 +130,8 @@ vi.mock('../authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authApi')>()),
   authenticatedFetch: vi.fn(async (url: string, _token: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
+    if (method === 'POST' && url === '/api/manufacturing/mrp/plan') mrpPlanWritten = true;
+    if (method === 'POST' && url.endsWith('/convert')) mrpPlanConverted = true;
     if (method === 'POST' && url.includes('/work-centers/')) {
       const inactive = url.endsWith('/deactivate'); const active = url.endsWith('/activate');
       const id = url.split('/').at(-2);
@@ -132,6 +155,8 @@ afterEach(() => {
   cleanup();
   writes.length = 0;
   workCenters = [...seedWorkCenters];
+  mrpPlanWritten = false;
+  mrpPlanConverted = false;
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -159,6 +184,68 @@ function openMenu() {
 const row = (text: string) => screen.getByText(text).closest('tr')!;
 
 describe('Üretim emirleri list', () => {
+  it('keeps the native actions column last and opens the exact row with the keyboard', async () => {
+    renderScreen(<ManufacturingOrdersPage token="t" onNavigate={() => {}} />);
+    await screen.findByText('UE-o1');
+    const table = screen.getByRole('table', { name: 'Üretim emri kayıtları' });
+    expect(within(table).getAllByRole('columnheader').at(-1)?.getAttribute('aria-label')).toBe('İşlemler');
+    fireEvent.click(row('UE-o1'));
+    const other = within(row('UE-o3')).getByRole('button', { name: 'UE-o3 satır işlemleri' });
+    other.focus();
+    fireEvent.click(other, { detail: 0 });
+    const menu = screen.getByRole('menu', { name: 'UE-o3 satır işlemleri' });
+    const view = within(menu).getByRole('menuitem', { name: 'Görüntüle' });
+    expect(document.activeElement).toBe(view);
+    expect(within(menu).queryByRole('menuitem', { name: 'İptal et' })).toBeNull();
+    fireEvent.keyDown(view, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'UE-o3 satır işlemleri' })).toBeNull();
+    expect(document.activeElement).toBe(other);
+    fireEvent.click(other, { detail: 0 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Görüntüle' }));
+    await waitFor(() => expect(document.querySelector('.mfg-ld')?.textContent).toContain('UE-o3'));
+    expect(writes).toEqual([]);
+  });
+
+  it('reuses the eligible row cancellation after explicit confirmation, never the previously selected ID', async () => {
+    renderScreen(<ManufacturingOrdersPage token="t" onNavigate={() => {}} />);
+    await screen.findByText('UE-o1');
+    fireEvent.click(row('UE-o1'));
+    const trigger = within(row('UE-o2')).getByRole('button', { name: 'UE-o2 satır işlemleri' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'UE-o2 satır işlemleri' });
+    expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Görüntüle', 'İptal et']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'İptal et' }));
+    let dialog = await screen.findByRole('alertdialog', { name: 'Üretim emri iptal edilsin mi?' });
+    expect(dialog.textContent).toContain('UE-o2');
+    expect(writes).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(writes).toEqual([]);
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'İptal et' }));
+    dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'İptal et' }));
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: '/api/manufacturing/orders/o2/cancel', body: {} }]));
+  });
+
+  it('filters completed and non-completed records from the first page and resets to all', async () => {
+    renderScreen(<ManufacturingOrdersPage token="t" onNavigate={vi.fn()} />);
+    await screen.findByText('UE-o1');
+    const completed = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tamamlanan kayıtlar' });
+    expect(Array.from(completed.options).map(option => option.text)).toEqual(['Tümü', 'Evet', 'Hayır']);
+    fireEvent.change(completed, { target: { value: 'true' } });
+    await waitFor(() => expect(screen.queryByText('UE-o1')).toBeNull());
+    expect(screen.getByText('UE-o3')).toBeTruthy();
+    fireEvent.change(completed, { target: { value: 'false' } });
+    await screen.findByText('UE-o1');
+    expect(screen.queryByText('UE-o3')).toBeNull();
+    expect(screen.getByText('UE-o4')).toBeTruthy();
+    fireEvent.change(completed, { target: { value: '' } });
+    await screen.findByText('UE-o3');
+    expect(screen.getByText('UE-o1')).toBeTruthy();
+    expect(writes).toEqual([]);
+  });
+
   it('shows status tags, summary cards and no current row until the user picks one', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingOrdersPage token="t" onNavigate={onNavigate} />);
@@ -275,6 +362,30 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(header.querySelector('.list-v2-count')).toBeNull();
   });
 
+  it('uses one workspace toolbar and keeps the applied work-center filters when the shared rail is closed', async () => {
+    render(<CommandProvider><ActionBarSlotProvider><ActionBar locale="tr" /><KeepAliveViews activeKey="v" openKeys={['v']}>
+      <ManufacturingWorkCentersPage token="token" onNavigate={vi.fn()} />
+    </KeepAliveViews><ConfirmDialogHost /></ActionBarSlotProvider></CommandProvider>);
+    const table = await screen.findByRole('table', { name: 'İş merkezi kayıtları' });
+    await within(table).findByText('Dolum hattı');
+    const rail = screen.getByRole('complementary', { name: 'Filtreler' });
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    const workspaceCommands = toggle.closest<HTMLElement>('.list-workspace-commands')!;
+    expect(workspaceCommands).toBeTruthy();
+    expect(within(workspaceCommands).getByRole('toolbar', { name: 'İşlemler çubuğu' })).toBe(bar());
+    expect(document.querySelectorAll('.work-center-workspace .advanced-grid')).toHaveLength(1);
+    const search = within(workspaceCommands).getByRole('searchbox', { name: 'İş merkezi ara' }) as HTMLInputElement;
+    expect(within(rail).queryByRole('searchbox')).toBeNull();
+    fireEvent.change(search, { target: { value: 'WC-01' } });
+    await waitFor(() => expect(within(table).queryByText('Yedek dolum')).toBeNull());
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(rail.hidden).toBe(true);
+    expect(within(table).getByText('Dolum hattı')).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(search.value).toBe('WC-01');
+  });
+
   it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
@@ -361,7 +472,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
     const title = await screen.findByRole("heading", { name: "İş merkezleri" });
     const rail = screen.getByRole("complementary", { name: "Filtreler" });
-    const search = within(rail).getByRole("searchbox", { name: "İş merkezi ara" });
+    const search = screen.getByRole("searchbox", { name: "İş merkezi ara" });
     expect(await screen.findByText("Dolum hattı")).toBeTruthy();
     expect(command("export")?.textContent).toContain("Excel");
     expect(command("filter")).toBeNull();
@@ -489,10 +600,45 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     });
   });
 
-  it('Malzeme planlama: plan history is in İşlemler', async () => {
+  it('Malzeme planlama: plan history is in the result toolbar, not the page actions', async () => {
     renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Malzeme planlama' });
-    await waitFor(() => expect(openMenu()).toEqual(['Plan geçmişi']));
+    const toolbar = document.querySelector('.mrp-grid-controls')! as HTMLElement;
+    fireEvent.click(within(toolbar).getByText('İşlemler', { selector: 'summary' }));
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Plan geçmişi' }));
+    expect(writes).toEqual([]);
+    expect(command('refresh')).toBeTruthy();
+  }, 30000);
+
+  it('Malzeme planlama keeps the plan payload, all grid rows, history and separated conversion', async () => {
+    renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Planlama deposu' }));
+    fireEvent.click(await screen.findByRole('option', { name: /D03.*Üretim Deposu/ }));
+    const stock = await screen.findByRole('button', { name: 'Stok kartı' });
+    fireEvent.click(stock);
+    const item = await screen.findByRole('option', { name: /MAM-01.*Domates salçası/ });
+    fireEvent.click(item);
+    const qty = screen.getByRole('spinbutton', { name: 'Miktar' });
+    fireEvent.change(qty, { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Plan tarihi'), { target: { value: mrpDate } });
+    fireEvent.change(screen.getByLabelText('İhtiyaç tarihi'), { target: { value: mrpDate } });
+    const compute = screen.getByRole('button', { name: 'Planı hesapla ve kaydet' });
+    await waitFor(() => expect(compute.hasAttribute('disabled')).toBe(false));
+    fireEvent.submit(compute.closest('form')!);
+    const table = await screen.findByRole('table', { name: 'Malzeme ihtiyaçları' });
+    expect(within(table).getByText('HMD-45')).toBeTruthy();
+    expect(writes).toEqual([{ method: 'POST', path: '/api/manufacturing/mrp/plan', body: {
+      warehouseId: 'w1', planDate: mrpDate, demand: [{ stockItemId: 'st1', quantity: 12, requiredByDate: mrpDate }], includeOpenSalesOrders: true,
+    } }]);
+    expect((screen.getByRole('combobox', { name: 'Kaydedilmiş planlar' }) as HTMLSelectElement).value).toBe(mrpId);
+    const convert = screen.getByRole('button', { name: 'Seçili önerileri dönüştür' });
+    expect(convert.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Önerileri uygulamaya hazırla' }));
+    await waitFor(() => expect(convert.hasAttribute('disabled')).toBe(false));
+    expect(writes).toHaveLength(1);
+    fireEvent.click(convert);
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toMatchObject({ method: 'POST', path: `/api/manufacturing/mrp/plans/${mrpId}/convert`, body: { confirm: true, lines: [{ lineIndex: 0, billOfMaterialId: null }] } });
   }, 30000);
 });
 

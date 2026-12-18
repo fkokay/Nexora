@@ -13,6 +13,8 @@ const TENANT = 'customer-groups-menu-test'
 const CUSTOMERS = 'customers'
 const STOCK = 'inventory-stock'
 const FIXED_ASSETS = 'fixed-assets'
+const HR = 'hr-employees'
+const PRODUCTION = 'manufacturing-orders'
 const DEFINITIONS = 'address-definitions'
 const noOp = () => {}
 
@@ -36,6 +38,8 @@ function MenuAndTabs({ definition, rename }: { definition: string; rename?: stri
     <button onClick={() => workspace.setPage(CUSTOMERS)}>Open customers</button>
     <button onClick={() => workspace.setPage(STOCK)}>Open stock</button>
     <button onClick={() => workspace.setPage(FIXED_ASSETS)}>Open fixed assets</button>
+    <button onClick={() => workspace.setPage(HR)}>Open human resources</button>
+    <button onClick={() => workspace.setPage(PRODUCTION)}>Open production</button>
     <button onClick={() => workspace.setPage(DEFINITIONS)}>Open definitions</button>
     {workspace.moduleTabs.filter(tab => tab.id === definition).map(tab => (
       <button key={tab.id} role="tab" aria-selected={workspace.page === tab.id} onClick={() => workspace.setPage(tab.id)}>{tab.label}</button>
@@ -87,6 +91,8 @@ describe.each([
   ['inventory-units', '\u00d6l\u00e7\u00fc birimleri', 'inventory', 'Stok', 'Stok', 'Open stock', STOCK],
   ['inventory-vat-rates', 'KDV oranlar\u0131', 'inventory', 'Stok', 'Stok', 'Open stock', STOCK],
   ['fixed-asset-categories', 'Kategoriler', 'fixed-assets', 'Duran Varl\u0131klar', 'Duran varl\u0131klar', 'Open fixed assets', FIXED_ASSETS],
+  ['hr-workplace-calendar', '\u0130\u015fyeri ve takvim', 'human-resources', '\u0130nsan Kaynaklar\u0131', '\u0130\u015fyeri ve takvim', 'Open human resources', HR],
+  ['manufacturing-setup-families', 'Kurulum aileleri', 'manufacturing', '\u00dcretim', '\u00dcretim', 'Open production', PRODUCTION],
 ] as const)('%s submenu origin', (definition, label, sourceRail, sourceMenu, accordion, openSource, sourcePage) => {
   it('highlights the entry in the originating menu, keeps one tab and restores its last explicit origin', () => {
     const first = render(<MenuAndTabs definition={definition} />)
@@ -124,7 +130,7 @@ describe.each([
     expect(result.current.page).toBe(definition)
     expect(result.current.sharedDefinitionRail).toBeUndefined()
     expect(moduleForPage(definition)?.railId).toBe('modules')
-    expect(workspaceMenuRailForPage(definition, 'manufacturing')).toBeUndefined()
+    expect(workspaceMenuRailForPage(definition, 'sales')).toBeUndefined()
     act(() => { result.current.setPage('inventory-units', undefined, 'customers') })
     expect(result.current.sharedDefinitionRail).toBeUndefined()
     expect(moduleForPage(result.current.page)?.railId).toBe('modules')

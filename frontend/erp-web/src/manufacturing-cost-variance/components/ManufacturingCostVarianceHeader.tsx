@@ -8,7 +8,7 @@ export function ManufacturingCostVarianceHeader({
   total: number | null;
 }) {
   return (
-    <ListPageHeader
+    <ListPageHeader listTitle={false}
       title="Üretim maliyet analizi"
       description="Üretim emirlerinin planlanan ve kaydedilmiş fiilî maliyetlerini karşılaştırın."
       count={total}

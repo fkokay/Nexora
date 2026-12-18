@@ -11,12 +11,12 @@ const platformCustomizationPages=['modules','custom-forms','workflows','business
 export const workspaceStorageKey=(tenantId:string)=>`aierp.workspace.${tenantId}`
 const workspacePreferencesKey=()=>`aierp.workspace-preferences.${encodeURIComponent((localStorage.getItem('aierp.user')||'user').trim().toLocaleLowerCase('tr-TR'))}`
 export function readWorkspacePreferences(){try{return JSON.parse(localStorage.getItem(workspacePreferencesKey())||'{}') as {defaultPage?:string;rememberTabs?:boolean;restoreTabs?:boolean;confirmTabClose?:boolean}}catch{return {}}}
-const persistablePages=new Set(['projects','foreign-trade','integrations','erp-assistant','screen-views','custom-lists','custom-menus','business-rules','reports','workflows','custom-forms','customers','customer-create','customer-edit','customer-ledger','customer-card','customer-balance-report','customer-aging-report','customer-groups','crm-opportunities','crm-opportunity-create','fixed-assets','fixed-asset-create','fixed-asset-card','human-resources','modules','inventory-tracking','inventory-stock-movements','inventory-locations','inventory-stock','inventory-stock-create','inventory-services','inventory-stock-card','inventory-categories','inventory-units','inventory-vat-rates','customer-payment-terms','inventory-cost','inventory-warehouses','inventory-transfers','commercial-contracts','sales-requests','sales-purchase-quotes','sales-quotes','sales-quote-create','sales-orders','sales-order-create','sales-invoices','sales-invoice-document','sales-deliveries','sales-promotions','sales-campaign-performance','sales-distribution','sales-purchasing','sales-purchase-invoices','sales-purchase-receipts','sales-returns','sales-purchase-returns','sales-customer-requests','sales-purchase-delivery-notes','sales-purchase-invoice-drafts','manufacturing-order-create','finance-accounts','finance-banks','finance-statements','finance-cash-flow','finance-fx','finance-ledger','finance-ledger-chart','finance-ledger-mappings','finance-journal-voucher-document','finance-trial-balance','finance-balance-sheet','finance-journal-ledger','finance-transfer-sources','finance-budget','finance-cash-budget','finance-exposure','finance-maturities','finance-instruments','finance-credit-facilities','finance-credit-facility-create','finance-credit-schedule-create','finance-credit-movement-create','finance-credit-repayment-create','finance-credit-security-create','ai-settings','audit','access','company-settings','license-settings','settings','hr-employees','hr-employee-create','hr-leave-requests','hr-attendance','hr-period-summary','foreign-trade-case'])
+const persistablePages=new Set(['projects','foreign-trade','integrations','erp-assistant','screen-views','custom-lists','custom-menus','business-rules','reports','workflows','custom-forms','customers','customer-create','customer-edit','customer-ledger','customer-card','customer-balance-report','customer-aging-report','customer-groups','crm-opportunities','crm-opportunity-create','fixed-assets','fixed-asset-create','fixed-asset-card','human-resources','modules','inventory-tracking','inventory-stock-movements','inventory-locations','inventory-stock','inventory-stock-create','inventory-services','inventory-stock-card','inventory-categories','inventory-units','inventory-vat-rates','customer-payment-terms','inventory-cost','inventory-warehouses','inventory-transfers','commercial-contracts','sales-requests','sales-purchase-quotes','sales-quotes','sales-quote-create','sales-orders','sales-order-create','sales-invoices','sales-invoice-document','sales-deliveries','sales-promotions','sales-campaign-performance','sales-distribution','sales-purchasing','sales-purchase-invoices','sales-purchase-receipts','sales-returns','sales-purchase-returns','sales-customer-requests','sales-purchase-delivery-notes','sales-purchase-invoice-drafts','manufacturing-order-create','finance-accounts','finance-banks','finance-statements','finance-cash-flow','finance-fx','finance-ledger','finance-ledger-chart','finance-ledger-mappings','finance-journal-voucher-document','finance-trial-balance','finance-balance-sheet','finance-journal-ledger','finance-transfer-sources','finance-budget','finance-cash-budget','finance-exposure','finance-maturities','finance-instruments','finance-instrument-create','finance-credit-facilities','finance-credit-facility-create','finance-credit-schedule-create','finance-credit-movement-create','finance-credit-repayment-create','finance-credit-security-create','ai-settings','audit','access','company-settings','license-settings','settings','hr-employees','hr-employee-create','hr-leave-requests','hr-attendance','hr-period-summary','foreign-trade-case'])
 // Native routes have no published system-page definition but are still normal workspace tabs.
 const nativeReportAndSettingsPages = new Set([
   'inventory-stock-balance-report', 'inventory-stock-movement-report', 'warehouse-location-report', 'warehouse-transfer-report',
   'inventory-stock-count', 'sales-quick-sale', 'ready-reports', 'foreign-trade-reports', 'sales-purchase-invoice-entry',
-  'settings-series', 'settings-members', 'settings-e-transactions', 'settings-notifications', 'settings-storage', 'settings-system',
+  'hr-payroll-rule-sets', 'settings-series', 'settings-members', 'settings-e-transactions', 'settings-notifications', 'settings-storage', 'settings-system',
 ])
 // Old entry links dispatch to a real document tab. Do not restore the redirect itself as a saved tab.
 const directEntryPages = new Set([
@@ -44,6 +44,14 @@ export function systemPreviewFor(screenKey:string):string|undefined{
 }
 /** Tests: forget the preview captured at load. */
 export function resetSystemPreviewForTests(){initialSystemPreview=undefined}
+// A bare legacy bookmark always used to display rules. Do not repurpose links carrying
+// payroll context or change the in-app identity of open/restored Payroll and Pay tabs.
+export function workspaceDirectPage(query: URLSearchParams): string | null {
+  const page = query.get('page')
+  if (page === 'human-resources' && [...query.keys()].every(key => key === 'page' || key === 'section')
+      && (query.size === 1 || (query.size === 2 && query.get('section') === 'rules'))) return 'hr-payroll-rule-sets'
+  return page
+}
 export function getInitialPage(standaloneStudio:boolean,embeddedStudioTool=false){
   if(!embeddedStudioTool&&localStorage.getItem(platformSessionKey)==='true')return 'platform-tenants'
   if(standaloneStudio)return 'studio'
@@ -55,7 +63,7 @@ export function getInitialPage(standaloneStudio:boolean,embeddedStudioTool=false
   const requestedPlatformTool=query.get('platformTool')
   if(requestedPlatformTool&&platformCustomizationPages.includes(requestedPlatformTool))return requestedPlatformTool
   // ?page=<key> opens a built-in screen directly (e.g. a system page link); anything else is ignored.
-  const requestedPage=query.get('page')
+  const requestedPage=workspaceDirectPage(query)
   if(requestedPage&&/^[a-z0-9-]{1,39}$/.test(requestedPage)&&(isPersistablePage(requestedPage)||directEntryPages.has(requestedPage)||requestCreateKind(requestedPage)))return requestedPage
   try{const activeTenant=JSON.parse(localStorage.getItem(activeTenantKey)||'null') as Tenant|null;if(!localStorage.getItem(tokenKey)||!activeTenant?.id)return 'launcher';const workspace=JSON.parse(sessionStorage.getItem(workspaceStorageKey(activeTenant.id))||'null') as {activePage?:unknown}|null;const preferences=readWorkspacePreferences();if(preferences.restoreTabs===false)return 'launcher';return typeof workspace?.activePage==='string'&&isPersistablePage(workspace.activePage)?workspace.activePage:'launcher'}catch{return 'launcher'}
 }

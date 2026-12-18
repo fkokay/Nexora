@@ -198,7 +198,9 @@ describe('Banka Ekstreleri (list and statement surface)', () => {
     // Yeni opens today's import form (no request until it is submitted).
     fireEvent.click(bar().querySelector<HTMLElement>('[data-command="new"]')!);
     await settle(50);
-    expect(document.querySelector('dialog[open]')?.textContent ?? '').toContain('Ekstre Kimliği');
+    const dialog = screen.getByRole('dialog', { name: 'Banka ekstresi içe aktar' });
+    expect(within(dialog).getByRole('group', { name: 'Ekstre kimliği' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Ekstreyi aktar' }).closest('.rf-modal-footer-actions')).toBeTruthy();
     expect(apiMock.mock.calls.some(([url]) => /\/api\/finance\/accounts\/[^/]+\/statements$/.test(String(url)))).toBe(false);
     fireEvent.click(screen.getAllByRole('button', { name: /Vazgeç/ })[0]);
     await settle(50);
@@ -257,7 +259,11 @@ describe('Banka ekstresi CSV aktarımı', () => {
     }
     const dialog = download.closest('dialog')!;
     fireEvent.change(dialog.querySelector<HTMLInputElement>('input[type=file]')!, { target: { files: [file] } });
-    expect(await screen.findByText(/banka-ekstresi-ornek\.csv.*2 satır okundu/)).toBeTruthy();
+    expect(await screen.findByText('banka-ekstresi-ornek.csv')).toBeTruthy();
+    expect(await screen.findByText('2 satır okundu')).toBeTruthy();
+    expect(within(dialog).getByRole('heading', { name: 'İçe alınacak satırlar' })).toBeTruthy();
+    expect(within(dialog).getByText('Net', { exact: false, selector: '.bank-import-totals > span' }).textContent).toContain('1.225,00');
+    expect(calls('/api/finance/accounts/b1/statements')).toHaveLength(0);
     fireEvent.change(screen.getByRole('combobox', { name: 'Banka hesabı' }), { target: { value: account.id } });
     fireEvent.change(screen.getByLabelText(/Dönem başlangıcı/), { target: { value: '2026-10-01' } });
     fireEvent.change(screen.getByLabelText(/Dönem bitişi/), { target: { value: '2026-10-02' } });
@@ -277,5 +283,39 @@ describe('Banka ekstresi CSV aktarımı', () => {
       },
     });
     await act(async () => {});
+  });
+
+  it('never keeps a previous preview while replacing or rejecting the CSV and clears it on cancel', async () => {
+    renderScreen(<BankStatementsPage token="t" role="TenantAdmin" />);
+    await settle();
+    const add = () => fireEvent.click(bar().querySelector<HTMLElement>('[data-command="new"]')!);
+    add();
+    const dialog = await screen.findByRole('dialog', { name: 'Banka ekstresi içe aktar' });
+    const input = within(dialog).getByLabelText('CSV dosyası');
+    const submit = within(dialog).getByRole('button', { name: 'Ekstreyi aktar' });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Banka hesabı' }), { target: { value: account.id } });
+    function csv(name: string, text: () => Promise<string>) {
+      const file = new File([''], name, { type: 'text/csv' });
+      Object.defineProperty(file, 'text', { value: text });
+      return file;
+    }
+    const valid = 'date,amount,description\n2026-10-01,8,Synthetic line';
+    let resolveSlow!: (text: string) => void;
+    const slow = new Promise<string>(resolve => { resolveSlow = resolve; });
+    fireEvent.change(input, { target: { files: [csv('once.csv', async () => valid)] } });
+    expect(await within(dialog).findByText('Synthetic line')).toBeTruthy();
+    fireEvent.change(input, { target: { files: [csv('slow.csv', () => slow)] } });
+    expect(within(dialog).queryByText('Synthetic line')).toBeNull();
+    expect(submit.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(input, { target: { files: [csv('header-only.csv', async () => 'date,amount,description')] } });
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('hareket satırı bulunamadı');
+    await act(async () => resolveSlow(valid));
+    expect(within(dialog).queryByText('Synthetic line')).toBeNull();
+    expect(submit.hasAttribute('disabled')).toBe(true);
+    expect(calls('/api/finance/accounts/b1/statements')).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    add();
+    expect(await screen.findByText('Dosya seçilmedi')).toBeTruthy();
+    expect(calls('/api/finance/accounts/b1/statements')).toHaveLength(0);
   });
 });

@@ -87,3 +87,22 @@
 }
 #root .manufacturing-page.list-v2 .mfg-ld .actual-time-entry :is(.is-wide, button) { grid-column: 1 / -1; }
 #root .manufacturing-page.list-v2 .mfg-ld .actual-time-entry button { justify-content: center; }
+
+.manufacturing-order-stack .manufacturing-completion-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+
+.manufacturing-order-stack .manufacturing-completion-filter select {
+  min-height: 32px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  padding-inline: 8px 22px;
+  font: inherit;
+  color: var(--nx-text);
+  background-color: var(--nx-surface);
+}

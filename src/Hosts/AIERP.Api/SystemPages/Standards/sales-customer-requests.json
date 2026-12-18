@@ -3,7 +3,7 @@
   "title": "Satış Talepleri",
   "description": "Müşteriden gelen ürün talepleri; talepten satış teklifi hazırlanır.",
   "module": "Satış & cari",
-  "version": 5,
+  "version": 6,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -464,7 +464,7 @@
         "type": "button",
         "name": "acDugmesi",
         "props": {
-          "text": "Aç",
+          "text": "Görüntüle",
           "actionType": "openDialog",
           "dialogId": "detayPenceresi",
           "disabledWhen": "liste.seciliSatir.id == null",
@@ -1394,6 +1394,7 @@
     {"id": "taslak-31", "label": "Aç komutu ve Kaydet ve Yeni", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "yeniPenceresi", "prop": "saveAndNew", "from": [null]}]},
     {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "talepler", "names": ["status", "dateFrom", "dateTo", "neededByFrom", "neededByTo"]}]},
     {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 4, "set": [{"component": "detayPenceresi", "prop": "contains", "from": [["talepBasligi", "satirTablosu", "teklifTablosu", "detayTeklifDugmesi", "detayDuzenleDugmesi", "detayIptalDugmesi"]]}, {"component": "satirTablosu", "prop": "showExport", "from": [null]}, {"component": "satirTablosu", "prop": "showPivot", "from": [null]}, {"component": "satirTablosu", "prop": "showCsv", "from": [null]}, {"component": "satirTablosu", "prop": "showSelectedExport", "from": [null]}, {"component": "teklifTablosu", "prop": "showExport", "from": [null]}, {"component": "teklifTablosu", "prop": "showPivot", "from": [null]}, {"component": "teklifTablosu", "prop": "showCsv", "from": [null]}, {"component": "teklifTablosu", "prop": "showSelectedExport", "from": [null]}], "add": ["component:talepSekmeleri"]},
-    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":5,"append":[{"component":"liste","prop":"columns","values":["createdAt"]},{"component":"liste","prop":"optionalColumns","values":["createdAt"]},{"component":"liste","prop":"columnLabels","values":["createdAt=Oluşturulma"]},{"component":"liste","prop":"columnFormats","values":["createdAt=date"]},{"component":"liste","prop":"optionalColumnsRollout","values":["createdAt"]}]}
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":5,"append":[{"component":"liste","prop":"columns","values":["createdAt"]},{"component":"liste","prop":"optionalColumns","values":["createdAt"]},{"component":"liste","prop":"columnLabels","values":["createdAt=Oluşturulma"]},{"component":"liste","prop":"columnFormats","values":["createdAt=date"]},{"component":"liste","prop":"optionalColumnsRollout","values":["createdAt"]}]},
+    {"id":"view-row-label","label":"Satış talebi satırında Görüntüle","below":6,"set":[{"component":"acDugmesi","prop":"text","from":["Aç"]}]}
   ]
 }

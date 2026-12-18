@@ -53,15 +53,29 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     const groups = within(menu).getAllByRole('group');
     expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['Talep', 'Teklif', 'İptal ve silme', 'Bilgi']);
     expect(groups.map(group => within(group).getAllByRole('menuitem').map(item => item.textContent))).toEqual([
-      ['Aç', 'Düzenle'], ['Teklif hazırla'], ['Talebi iptal et', 'Sil'], ['Kayıt bilgileri'],
+      ['Görüntüle', 'Düzenle'], ['Teklif hazırla'], ['Talebi iptal et', 'Sil'], ['Kayıt bilgileri'],
     ]);
     expect(within(menu).getAllByRole('menuitem').every(item => item.querySelector('svg[aria-hidden="true"]'))).toBe(true);
     expect(groups[2].getAttribute('data-danger')).toBe('true');
-    const first = within(groups[0]).getByRole('menuitem', { name: 'Aç' });
+    const first = within(groups[0]).getByRole('menuitem', { name: 'Görüntüle' });
     expect(document.activeElement).toBe(first);
     fireEvent.keyDown(first, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(toggle);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('Görüntüle in the row menu opens that request in the existing read-only page without a write', async () => {
+    h.setup(respond);
+    await h.select('ST-0011');
+    const view = await rowAction('ST-0010', /^Görüntüle$/);
+    expect(view.querySelector('svg.lucide-eye[aria-hidden="true"]')).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Aç' })).toBeNull();
+    fireEvent.click(view);
+    await waitFor(() => expect(h.state.navigations).toContainEqual(expect.objectContaining({
+      page: 'sales-customer-request-view', params: { id: R2 }, replace: false,
+    })), T);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(h.writes()).toEqual([]);
   });
 

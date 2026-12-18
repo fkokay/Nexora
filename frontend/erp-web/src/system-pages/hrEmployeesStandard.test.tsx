@@ -1,7 +1,8 @@
-import { chooseListFilter, listRowAction } from './listRowMenu';
+import { chooseListFilter, listRowAction, openListRowMenu } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './hrEmployeesOperations.fixture.json';
+import formCatalog from './hrEmployeeCreateOperations.fixture.json';
 import { createHarness, T } from './purchasingStandardHarness';
 
 // "Personel" standart tanımı (hr-employees.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
@@ -11,7 +12,9 @@ vi.mock('../erpApi', () => ({ api: vi.fn() }));
 const KEY = 'hr-employees';
 const E1 = '44444444-0000-0000-0000-000000000001';
 const E2 = '44444444-0000-0000-0000-000000000002';
-const h = createHarness(KEY, catalog);
+const cardOps = formCatalog.operations.filter(({ name }) => ['ik.personel.getir', 'ik.personel.guncelle'].includes(name));
+const runtimeCatalog = { operations: [...catalog.operations, ...cardOps.map((operation) => ({ ...operation }))] };
+const h = createHarness(KEY, runtimeCatalog);
 
 const employee = (id: string, code: string, fullName: string, extra: Record<string, unknown> = {}) => ({
   id, personnelCode: code, fullName, department: 'Depo', jobTitle: 'Operatör', employmentCategory: 'Mavi yaka', workEmail: `${code.toLowerCase()}@firma.com.tr`,
@@ -25,12 +28,13 @@ const lists = () => h.gets('/api/hr/employees');
 
 beforeEach(() => {
   h.before();
+  runtimeCatalog.operations = [...catalog.operations, ...cardOps.map((operation) => ({ ...operation }))];
   items = [employee(E1, 'P-0001', 'Ayşe Yılmaz'), employee(E2, 'P-0002', 'Mehmet Kaya', { terminationDate: '2026-06-30', status: 'Terminated', department: 'Satış' })];
 });
 afterEach(() => h.after(['hr-employee-create', 'hr-employee-view', 'hr-leave-requests', 'hr-attendance']));
 
 describe('Personel standart tanımı', { timeout: 30000 }, () => {
-  it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
+  it('uses only operations from the catalog fixture', () => createHarness(KEY, catalog).usesOnlyCatalog());
 
   it('loads the first page of 50 with no status filter; status tags are Aktif / Ayrıldı; the count comes from totalCount', async () => {
     h.setup(respond);
@@ -184,6 +188,49 @@ describe('Personel standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(within(details).getByRole('button', { name: 'Puantaj' }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
     expect(h.state.navigations[1]).toMatchObject({ page: 'hr-attendance', params: { employeeId: E1 } });
+  });
+
+  it('groups the supported row actions with icons; each operates on the clicked row without writing', async () => {
+    h.setup(respond);
+    // Keep another row selected to catch accidental use of the outer list selection.
+    await h.select('Ayşe Yılmaz');
+    const targetRow = await h.row('Mehmet Kaya');
+    const menu = openListRowMenu(targetRow);
+    const record = within(menu.getByRole('group', { name: 'Personel kartı' }));
+    const view = record.getByRole('menuitem', { name: 'Görüntüle' });
+    const edit = record.getByRole('menuitem', { name: 'Düzenle' });
+    const facts = within(menu.getByRole('group', { name: 'Bilgi' })).getByRole('menuitem', { name: 'Kayıt bilgileri' });
+    expect(view.querySelector('svg.lucide-eye')).not.toBeNull();
+    expect(edit.querySelector('svg.lucide-square-pen')).not.toBeNull();
+    expect(facts.querySelector('svg.lucide-info')).not.toBeNull();
+    expect(menu.queryByRole('menuitem', { name: /Sil|Pasife al/ })).toBeNull();
+    fireEvent.click(view);
+    await waitFor(() => expect(h.state.navigations[0]).toMatchObject({
+      page: 'hr-employee-view', params: { employeeId: E2, mode: 'view' },
+    }), T);
+    fireEvent.click(listRowAction(targetRow, 'Düzenle'));
+    await waitFor(() => expect(h.state.navigations[1]).toMatchObject({
+      page: 'hr-employee-create', params: { employeeId: E2 },
+    }), T);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it.each(['TenantUser', 'TenantAdmin'])('keeps editing disabled without administrator access and the update operation (%s)', async (role) => {
+    items = [employee(E1, 'P-0001', 'Ayşe Yılmaz')];
+    if (role === 'TenantAdmin') runtimeCatalog.operations = runtimeCatalog.operations.map((op) =>
+      op.name === 'ik.personel.guncelle' ? { ...op, allowed: false } : op);
+    h.setup(respond, { role });
+    const menu = openListRowMenu(await h.row('Ayşe Yılmaz'));
+    const edit = menu.getByRole<HTMLButtonElement>('menuitem', { name: 'Düzenle' });
+    expect(edit.disabled).toBe(true);
+    expect(edit.title).not.toBe('');
+    fireEvent.click(edit);
+    expect(h.state.navigations).toEqual([]);
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Görüntüle' }));
+    await waitFor(() => expect(h.state.navigations[0]).toMatchObject({
+      page: 'hr-employee-view', params: { employeeId: E1, mode: 'view' },
+    }), T);
+    expect(h.writes()).toEqual([]);
   });
 
   it('İşlemler offers no delete', async () => {

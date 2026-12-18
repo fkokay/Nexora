@@ -1,0 +1,4 @@
+/* Keep the request summary and line table separate without wrapping either in another panel. */
+.sales-request-detail-information > .dd-box + .dd-box {
+  margin-block-start: var(--nx-section-gap, 12px);
+}

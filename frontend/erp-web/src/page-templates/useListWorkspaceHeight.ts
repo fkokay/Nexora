@@ -3,7 +3,7 @@ import { useLayoutEffect, type RefObject } from "react";
 const PAGE_GUTTER = 20;
 
 /** Give a docked list the space below its heading, independent of the number of rows. */
-export function useListWorkspaceHeight(ref: RefObject<HTMLDivElement | null>, enabled: boolean) {
+export function useListWorkspaceHeight(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useLayoutEffect(() => {
     const workspace = ref.current;
     if (!enabled || !workspace) return;

@@ -103,6 +103,12 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     expect(first.get('pageSize')).toBe('50');
     expect(input('baslangic').value).toBe(isoToDisplay(today()));
     expect(input('bitis').value).toBe(isoToDisplay(today()));
+    const filterPanel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    for (const label of ['Başlangıç', 'Bitiş']) {
+      const control = within(filterPanel).getByRole('textbox', { name: label });
+      expect(control.closest('.tenant-page-form-card-grid')?.classList.contains('is-cols-1')).toBe(true);
+      expect(control.closest('label')?.classList.contains('list-v2-filter')).toBe(false);
+    }
     await waitFor(() => expect(text()).toContain('2.500,00'), T);
     expect(text()).toContain('900,00');
     expect(text()).toContain('1.300,00');

@@ -132,21 +132,35 @@ public static class InventoryReportEndpoints
         var query = scope.Transfers(db).Where(x => x.Status == InventoryTransferStatus.Posted
             && x.TransferDate >= from && x.TransferDate <= to && (sourceWarehouseId == null || x.FromWarehouseId == sourceWarehouseId)
             && (targetWarehouseId == null || x.ToWarehouseId == targetWarehouseId));
+        // A transfer creates paired movements. Use only outgoing source movements,
+        // so a stock line appears once and quantities are never counted twice.
+        var lines = from transfer in query
+                    join movement in db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant)
+                        on (Guid?)transfer.Id equals movement.InventoryTransferId
+                    join stock in db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant)
+                        on movement.StockItemId equals stock.Id
+                    where movement.WarehouseId == transfer.FromWarehouseId && movement.Direction == InventoryDirection.Issue
+                    select new { Transfer = transfer, Movement = movement, Stock = stock };
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
-            query = query.Where(x => x.Code.Contains(term)
-                || db.Warehouses.Any(w => w.TenantId == tenant && w.Id == x.FromWarehouseId && (w.Code.Contains(term) || w.Name.Contains(term)))
-                || db.Warehouses.Any(w => w.TenantId == tenant && w.Id == x.ToWarehouseId && (w.Code.Contains(term) || w.Name.Contains(term))));
+            lines = lines.Where(x => x.Stock.Code.Contains(term) || x.Stock.Name.Contains(term)
+                || x.Transfer.Code.Contains(term)
+                || db.Warehouses.Any(w => w.TenantId == tenant && w.Id == x.Transfer.FromWarehouseId && (w.Code.Contains(term) || w.Name.Contains(term)))
+                || db.Warehouses.Any(w => w.TenantId == tenant && w.Id == x.Transfer.ToWarehouseId && (w.Code.Contains(term) || w.Name.Contains(term))));
         }
-        var transfers = await query.OrderByDescending(x => x.TransferDate).ThenBy(x => x.Code)
-            .Select(x => new { x.Id, x.Code, x.TransferDate, x.FromWarehouseId, x.ToWarehouseId }).ToListAsync(ct);
+        var transfers = await lines.OrderBy(x => x.Stock.Code).ThenByDescending(x => x.Transfer.TransferDate)
+            .ThenBy(x => x.Transfer.Code).ThenBy(x => x.Movement.Id)
+            .Select(x => new { x.Transfer.Id, x.Transfer.Code, x.Transfer.TransferDate, x.Transfer.FromWarehouseId, x.Transfer.ToWarehouseId,
+                LineId = x.Movement.Id, StockItemId = x.Stock.Id, StockCode = x.Stock.Code, StockName = x.Stock.Name, x.Stock.UnitCode,
+                x.Movement.Quantity, x.Movement.EnteredQuantity, x.Movement.EnteredUnitCode }).ToListAsync(ct);
         var whIds = transfers.SelectMany(x => new[] { x.FromWarehouseId, x.ToWarehouseId }).Distinct().ToArray();
         var warehouses = await scope.Warehouses(db).Where(x => whIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => new { x.Code, x.Name }, ct);
         var rows = transfers.Where(x => warehouses.ContainsKey(x.FromWarehouseId) && warehouses.ContainsKey(x.ToWarehouseId))
             .Select(x => new WarehouseTransferReportRow(x.Id, x.Code, x.TransferDate, warehouses[x.FromWarehouseId].Code, warehouses[x.FromWarehouseId].Name,
-                warehouses[x.ToWarehouseId].Code, warehouses[x.ToWarehouseId].Name)).ToList();
+                warehouses[x.ToWarehouseId].Code, warehouses[x.ToWarehouseId].Name, x.LineId, x.StockItemId, x.StockCode, x.StockName, x.Quantity, x.UnitCode,
+                x.EnteredQuantity, x.EnteredUnitCode)).ToList();
         return Results.Ok(new { rows, total = rows.Count, fromDate = from, toDate = to });
     }
 
@@ -165,4 +179,6 @@ public sealed record StockBalanceReportRow(Guid StockItemId, string StockCode, s
 }
 public sealed record StockMovementSummaryRow(Guid StockItemId, string StockCode, string StockName, decimal Opening, decimal InQuantity, decimal OutQuantity, decimal Closing, decimal Value);
 public sealed record StockLocationReportRow(string StockCode, string StockName, string WarehouseCode, string WarehouseName, string LocationCode, string LocationName, decimal Quantity, string UnitCode, decimal UnitCost, decimal Value);
-public sealed record WarehouseTransferReportRow(Guid Id, string Code, DateOnly TransferDate, string SourceWarehouseCode, string SourceWarehouseName, string TargetWarehouseCode, string TargetWarehouseName);
+public sealed record WarehouseTransferReportRow(Guid Id, string Code, DateOnly TransferDate, string SourceWarehouseCode, string SourceWarehouseName,
+    string TargetWarehouseCode, string TargetWarehouseName, Guid LineId, Guid StockItemId, string StockCode, string StockName,
+    decimal Quantity, string UnitCode, decimal? EnteredQuantity, string? EnteredUnitCode);

@@ -450,6 +450,11 @@ function AppContent() {
         description: locale === "en" ? "Human resources" : "İnsan Kaynakları",
       },
       {
+        page: "hr-payroll-rule-sets",
+        label: locale === "en" ? "Payroll Rule Sets" : "Bordro Kural Setleri",
+        description: locale === "en" ? "Human resources" : "İnsan Kaynakları",
+      },
+      {
         page: "fixed-assets",
         label: locale === "en" ? "Fixed assets" : "Duran Varlıklar",
         description: tx("finance"),
@@ -673,6 +678,7 @@ function AppContent() {
       customers: "Cari Hesaplar",
       "crm-opportunities": "CRM Fırsatları",
       "human-resources": "İnsan Kaynakları",
+      "hr-payroll-rule-sets": "Bordro Kural Setleri",
       "hr-employees": "Personel",
       "hr-employee-create": "Personel kartı",
       "hr-leave-requests": "İzin talepleri",

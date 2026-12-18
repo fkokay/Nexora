@@ -1,7 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Download, FileText, Table2 } from "lucide-react";
 import { useViewPageCommands } from "../commands/CommandProvider";
 import { CSV_EXPORT_COMMAND_ID } from "../custom-page/pageActions";
+import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
 import "./report-template.css";
 
 type ResultState = "waiting" | "loading" | "error" | "empty" | "results";
@@ -18,6 +19,8 @@ type Props = {
 
 /** A reusable body underneath the common FreeTemplate heading. All controls are supplied by the runtime. */
 export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, state, depreciation }: Props) {
+  const results = useRef<HTMLElement>(null);
+  useListWorkspaceHeight(results, !!depreciation);
   const commands = useViewPageCommands();
   const excel = commands?.export;
   const csv = commands?.more?.find((command) => command.id === CSV_EXPORT_COMMAND_ID);
@@ -33,7 +36,7 @@ export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, s
       </div> : <div className="nx-report-run">{run}</div>}
       {depreciation?.periodHint && <p className="nx-report-date-help nx-depreciation-period-help" role={depreciation.invalidRange ? "alert" : undefined}>{depreciation.periodHint}</p>}
     </div>
-    <section className="nx-report-results" aria-label="Sonuçlar" aria-busy={state === "loading"}>
+    <section ref={results} className="nx-report-results" aria-label="Sonuçlar" aria-busy={state === "loading"}>
       <header className="nx-report-results-heading">
         <h2>Sonuçlar</h2>
         {excel?.hidden !== true && <div className="nx-report-export">

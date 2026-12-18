@@ -332,3 +332,36 @@ describe('İK Bordro taslakları (list type)', () => {
     expect(screen.getByText(/Gösterilen/)).toBeTruthy();
   });
 });
+
+
+describe('dedicated payroll rule sets page', () => {
+  it('uses the existing grid and record editor without loading other HR sections', async () => {
+    renderScreen(<HumanResourcesPage token="t" role="TenantAdmin" rulesOnly />);
+    await screen.findByRole('heading', { name: 'Bordro Kural Setleri' });
+    await rowOf('2026', 'Kural seti kayıtları');
+    expect(screen.queryByRole('tablist', { name: 'İnsan kaynakları bölümleri' })).toBeNull();
+    expect(gets().sort()).toEqual(['/api/hr/payroll/rule-sets/', '/api/screen-views/hr-payroll-rule-sets/active']);
+    await formOf('Kaynaklı taslak oluştur');
+    expect(posts()).toEqual([]);
+  });
+
+  it('keeps the existing admin permission without making any data requests for other roles', async () => {
+    renderScreen(<HumanResourcesPage token="t" role="TenantUser" rulesOnly />);
+    await screen.findByText('Bordro kural setlerini yalnız firma yöneticileri yönetebilir.');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(gets()).toEqual([]);
+  });
+
+  it('opens the independent rules screen rather than attaching a grid to payroll drafts', async () => {
+    const navigate = vi.fn();
+    renderScreen(<HumanResourcesPage token="t" role="TenantAdmin" initialSection="compensation" onNavigate={navigate} />);
+    const drafts = await screen.findByRole('tab', { name: 'Bordro taslakları' });
+    fireEvent.click(drafts);
+    const action = screen.getByRole('button', { name: 'Bordro Kural Setleri' });
+    fireEvent.click(action);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('hr-payroll-rule-sets');
+    expect(drafts.getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('table', { name: 'Kural seti kayıtları' })).toBeNull();
+    expect(posts()).toEqual([]);
+  });
+});

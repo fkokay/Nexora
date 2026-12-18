@@ -4,9 +4,11 @@ type ScreenField = { key: string; label: string; section?: string | null };
 export default function ScreenViewGroupHeader({
   fields,
   generalLabel = "Genel",
+  trailingUtilityColumn = false,
 }: {
   fields: ScreenField[];
   generalLabel?: string;
+  trailingUtilityColumn?: boolean;
 }) {
   const groups = fields.reduce<{ label: string; count: number }[]>(
     (result, field) => {
@@ -27,6 +29,7 @@ export default function ScreenViewGroupHeader({
           {group.label}
         </th>
       ))}
+      {trailingUtilityColumn && <th aria-hidden="true" />}
     </tr>
   );
 }

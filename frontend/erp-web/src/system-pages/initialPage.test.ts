@@ -91,3 +91,31 @@ describe('readSystemPreview', () => {
     expect(readSystemPreview(query)).toBeNull();
   });
 });
+
+
+describe('payroll rules bookmarks and payroll tab identity', () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    setQuery('');
+  });
+  it.each([
+    ['?page=hr-payroll-rule-sets', 'hr-payroll-rule-sets'],
+    ['?page=human-resources', 'hr-payroll-rule-sets'],
+    ['?page=human-resources&section=rules', 'hr-payroll-rule-sets'],
+    ['?page=human-resources&section=runs&draftId=keep-this-context', 'human-resources'],
+    ['?page=human-resources&section=compensation', 'human-resources'],
+  ])('resolves %s to %s', (search, expected) => {
+    window.history.replaceState(null, '', '/' + search);
+    expect(getInitialPage(false)).toBe(expected);
+  });
+  it('does not remap restored payroll tabs', () => {
+    window.history.replaceState(null, '', '/');
+    localStorage.setItem(tokenKey, 't');
+    localStorage.setItem(activeTenantKey, JSON.stringify({ id: 'payroll' }));
+    const tabs = [{ id: 'human-resources', label: 'Bordro ve ücret' }, { id: 'hr-payroll-rule-sets', label: 'Bordro Kural Setleri' }];
+    sessionStorage.setItem(workspaceStorageKey('payroll'), JSON.stringify({ activePage: 'human-resources', tabs }));
+    expect(readWorkspaceTabs('payroll')).toEqual(tabs);
+    expect(getInitialPage(false)).toBe('human-resources');
+  });
+});

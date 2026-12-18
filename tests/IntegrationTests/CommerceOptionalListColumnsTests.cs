@@ -39,7 +39,10 @@ public sealed class CommerceOptionalListColumnsTests
         });
 
         var update = Assert.Single(standard.Updates, item => item.Id == "opt-cols");
-        Assert.Equal(standard.Version, update.Below);
+        // The separate v6 row label change must not reset the v5 optional-column rollout boundary.
+        Assert.Equal(screen == "sales-customer-requests" ? 5 : standard.Version, update.Below);
+        if (screen == "sales-customer-requests")
+            Assert.Equal(standard.Version, Assert.Single(standard.Updates, item => item.Id == "view-row-label").Below);
         var previous = definition.DeepClone().AsObject();
         var previousProps = SystemPageUpdates.Find(previous, "liste")!["props"]!.AsObject();
         Assert.Empty(update.Set);

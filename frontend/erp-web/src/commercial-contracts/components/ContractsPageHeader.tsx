@@ -25,7 +25,7 @@ export default function ContractsPageHeader({
 }: Props) {
   return (
     <PageHeadingFrame
-      identity={<PageHeadingIdentity title={tx("Ticari sözleşmeler")}
+      identity={<PageHeadingIdentity listTitle title={tx("Ticari sözleşmeler")}
         description={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")} />}
       actions={<div className="nx-native-heading-toolbar" role="toolbar" aria-label={tx("İşlemler")}>
         {canEdit && <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={onCreate}>

@@ -17,9 +17,6 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
 #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filter-header h2 {
   color: var(--trade-ink) !important;
 }
-#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .nx-page-heading__title h1 {
-  font-size: clamp(20px, 1.8vw, 29px) !important;
-}
 #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filters :is(.workspace-filter-select-trigger, .searchable-record-trigger--ellipsis) {
   box-sizing: border-box;
   height: var(--trade-control-height) !important;
@@ -41,16 +38,21 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
   border-color: var(--trade-accent) !important;
   color: var(--nx-brand-ink) !important;
 }
+/* Filter and New start the results toolbar. Keep the compact desktop action budget so
+   moving the controls does not also promote the existing More commands. */
 @media (min-width: 1050px) {
   #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands {
-    justify-content: flex-end;
-    gap: 8px;
-    padding-inline: 8px;
+    position: relative;
   }
-  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands .page-shell-bar {
-    flex: 0 1 auto;
-    width: auto;
-    column-gap: 8px;
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands > .page-shell-bar {
+    flex: 0 1 200px;
+    min-width: 0;
+  }
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands > .page-shell-bar > .page-shell-bar-right {
+    position: absolute;
+    inset-inline-end: 8px;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
   }
 }
 @media (max-width: 760px) {

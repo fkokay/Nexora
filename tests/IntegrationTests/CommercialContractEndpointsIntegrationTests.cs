@@ -16,6 +16,24 @@ namespace AIERP.Api.IntegrationTests;
 
 public sealed class CommercialContractEndpointsIntegrationTests
 {
+    [Theory]
+    [InlineData(CommercialContractEndpoints.CommercialContractSourceKind.SalesQuote)]
+    [InlineData(CommercialContractEndpoints.CommercialContractSourceKind.SalesOrder)]
+    [InlineData(CommercialContractEndpoints.CommercialContractSourceKind.PurchaseSupplierQuote)]
+    [InlineData(CommercialContractEndpoints.CommercialContractSourceKind.PurchaseOrder)]
+    public void Contract_source_search_order_and_paging_translate_on_sql_server(CommercialContractEndpoints.CommercialContractSourceKind kind)
+    {
+        // ToQueryString compiles the actual relational query without opening a SQL connection.
+        using var db = new TenantDbContext(new DbContextOptionsBuilder<TenantDbContext>()
+            .UseSqlServer("Server=(local);Database=TranslationOnly;Integrated Security=true;TrustServerCertificate=true").Options);
+        var source = CommercialContractEndpoints.SourcePageQuery(db, kind, Guid.NewGuid(), Guid.NewGuid(), "TRY", "REQ-012", 2, 10);
+        var pageSql = source.Page.ToQueryString();
+        Assert.Contains("ORDER BY", pageSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("OFFSET", pageSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("FETCH NEXT", pageSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("REQ-012", source.MatchingIds.ToQueryString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Contract_source_selector_pages_searches_and_filters_inside_admin_tenant_scope()
     {

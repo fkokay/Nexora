@@ -89,9 +89,9 @@ async function enterRate(code: string, date: string, value: string, source: stri
   }
   fireEvent.change(rateField(/^Döviz/), { target: { value: code } });
   fireEvent.change(rateField(/^Tarih/), { target: { value: date } });
-  fireEvent.change(rateField(/^1 .+ = \? TRY$/), { target: { value } });
+  fireEvent.change(rateField(/^1 .+ = \? TRY/), { target: { value } });
   fireEvent.change(rateField(/^Kaynak \/ not$/), { target: { value: source } });
-  fireEvent.submit(rateField(/^Kaynak \/ not$/).closest('form')!);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kuru kaydet' }));
   await settle();
 }
 async function pickRate(text: string) {
@@ -99,7 +99,7 @@ async function pickRate(text: string) {
   await settle(50);
 }
 async function escape() {
-  fireEvent.keyDown(window, { key: 'Escape' });
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   await settle(50);
 }
 async function importTcmb() {
@@ -116,9 +116,13 @@ async function createRevaluation(date: string) {
   fireEvent.click(barCommand('new'));
   await settle(50);
   fireEvent.change(screen.getByLabelText(/^Dönem sonu tarihi/), { target: { value: date } });
-  fireEvent.click(barCommand('save'));
+  const dialog = screen.getByRole('dialog', { name: 'Dönem sonu değerleme' });
+  expect(document.querySelector('.fx-workspace-tabpanel .nx-def.is-pane-open')).toBeNull();
+  expect(document.querySelector('.fx-workspace-tabpanel')?.hasAttribute('inert')).toBe(true);
+  expect(calls('/api/finance/fx-revaluations', 'POST')).toEqual([]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Değerleme fişi oluştur' }));
   await settle(50);
-  fireEvent.click(screen.getByRole('button', { name: /^Fişi oluştur/ }));
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Fişi oluştur/ }));
   await settle();
 }
 async function openVoucher(code: string) {
@@ -139,7 +143,12 @@ describe('Kur ve değerleme (characterization)', () => {
     const reset = within(filters).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
     expect(reset.disabled).toBe(true);
     expect(screen.queryByText('Arşiv banka kuru')).toBeNull();
-    fireEvent.click(within(filters).getByRole('button', { name: /^Tüm geçmiş/ }));
+    const filter = within(filters).getByRole<HTMLSelectElement>('combobox', { name: 'Kur geçmişi' });
+    expect(Array.from(filter.options, option => option.textContent)).toEqual(['Son kurlar (2)', 'Tüm geçmiş (3)', 'Elle girilen (2)']);
+    fireEvent.change(filter, { target: { value: 'manual' } });
+    expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
+    expect(screen.queryByText('TCMB satış')).toBeNull();
+    fireEvent.change(filter, { target: { value: 'all' } });
     const rateSearch = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' });
     fireEvent.change(rateSearch, { target: { value: 'Arşiv' } });
     expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
@@ -153,6 +162,7 @@ describe('Kur ve değerleme (characterization)', () => {
     expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
     fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre' })).getByRole('button', { name: 'Sıfırla' }));
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' }).value).toBe('');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Kur geçmişi' }).value).toBe('latest');
     expect(screen.queryByText('Arşiv banka kuru')).toBeNull();
     await showTab('Değerleme fişleri');
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Değerleme fişi ara' }).value).toBe('bulunamaz');
@@ -200,35 +210,43 @@ describe('Kur ve değerleme (characterization)', () => {
     expect(apiMock.mock.calls.some(([url]) => url === '/api/finance/fx-revaluations/v1')).toBe(true);
   });
 
-  it('asks before Yeni or a row replaces a typed rate', async () => {
+  it('keeps the full rate grid behind the popup and confirms before F2 replaces a typed rate', async () => {
     await openPage();
     fireEvent.click(barCommand('new'));
     await settle(50);
-    fireEvent.change(rateField(/^1 .+ = \? TRY$/), { target: { value: '35' } });
-    fireEvent.click(barCommand('new'));
+    const dialog = screen.getByRole('dialog', { name: 'Kur gir' });
+    const tabpanel = document.querySelector('.fx-workspace-tabpanel');
+    expect(tabpanel?.hasAttribute('inert')).toBe(true);
+    expect(tabpanel?.querySelector('.nx-def.is-pane-open')).toBeNull();
+    const value = rateField(/^1 .+ = \? TRY/);
+    fireEvent.change(value, { target: { value: '35' } });
+    fireEvent.keyDown(value, { key: 'Enter' });
+    expect(calls('/api/finance/exchange-rates', 'POST')).toEqual([]);
+    fireEvent.keyDown(value, { key: 'F2' });
+    const confirm = await screen.findByRole('alertdialog', { name: 'Yeni kayıt' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Vazgeç' }));
+    await settle(30);
+    expect(rateField(/^1 .+ = \? TRY/).value).toBe('35');
+    expect(dialog).toBeTruthy();
+    fireEvent.keyDown(value, { key: 'Escape' });
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Devam' }));
     await settle(50);
-    expect(screen.getByText('Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Vazgeç/ }).at(-1)!);
-    await settle(50);
-    expect(rateField(/^1 .+ = \? TRY$/).value).toBe('35');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tabpanel?.hasAttribute('inert')).toBe(false);
   });
 
-  it('a row does not replace a typed rate without asking', async () => {
+  it('opens the existing revision form for an authorized rate, not for a viewer', async () => {
     await openPage();
     await pickRate('Banka satış kuru');
-    expect(rateField(/^1 .+ = \? TRY$/).value).toBe('37.5');
-    fireEvent.change(rateField(/^1 .+ = \? TRY$/), { target: { value: '38' } });
-    await pickRate('USD');
-    expect(screen.getByText('Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Vazgeç/ }).at(-1)!);
-    await settle(50);
-    expect(rateField(/^1 .+ = \? TRY$/).value).toBe('38');
+    expect(screen.getByRole('dialog', { name: 'Kur düzeltmesi' })).toBeTruthy();
+    expect(rateField(/^1 .+ = \? TRY/).value).toBe('37.5');
+    expect(calls('/api/finance/exchange-rates', 'POST')).toEqual([]);
   });
 
   it('after a saved correction Esc closes without asking; a changed currency, date or source asks first', async () => {
     await openPage();
     await pickRate('Banka satış kuru');
-    fireEvent.change(rateField(/^1 .+ = \? TRY$/), { target: { value: '37.75' } });
+    fireEvent.change(rateField(/^1 .+ = \? TRY/), { target: { value: '37.75' } });
     fireEvent.submit(rateForm());
     await settle();
     expect(bodyOf(calls('/api/finance/exchange-rates', 'POST')[0])).toEqual({ currencyCode: 'EUR', rateDate: '2026-11-17', rate: 37.75, source: 'Banka satış kuru' });
@@ -252,6 +270,9 @@ describe('Kur ve değerleme (characterization)', () => {
     expect(screen.queryByLabelText(/^Kaynak \/ not$/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'TCMB’den çek' })).toBeNull();
     expect(screen.queryByLabelText(/^Dönem sonu tarihi/)).toBeNull();
+    fireEvent.click(barCommand('new'));
+    await pickRate('Banka satış kuru');
+    expect(screen.queryByRole('dialog')).toBeNull();
     // The rate list's CSV is in İşlemler (its XLSX is the bar's Excel).
     fireEvent.click(barCommand('more'));
     expect(document.querySelector('[role="menuitem"][data-item="export-csv"]')).not.toBeNull();

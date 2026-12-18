@@ -132,7 +132,7 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
     expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchasing', params: { purchaseOrderId: PO } });
     fireEvent.click(await rowAction('IRS-0001', /^Mal kabulü aç/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
-    expect(h.state.navigations[1]).toMatchObject({ page: 'sales-purchase-receipts', params: { receiptId: R1 }, legacy: true });
+    expect(h.state.navigations[1]).toMatchObject({ page: 'purchase-receipt-view', params: { id: R1 }, legacy: false });
   });
 
   it('Yeni irsaliye fills the order remaining lines; skipWhenZero and an edit shape the posted lines', async () => {

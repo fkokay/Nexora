@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertTriangle, CalendarDays, Clock3 } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { authenticatedFetch } from "./authApi";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
-import { ListSummaryCards } from "./list-page/ListSummaryCards";
-import type { SummaryCard } from "./list-page/ListSummaryCards";
+import SearchableRecordPicker, { type SearchableRecordOption } from "./SearchableRecordPicker";
 import { ManufacturingListGrid } from "./manufacturing/ManufacturingListGrid";
 import "./manufacturing-capacity.css";
 
@@ -33,9 +31,14 @@ function monthBounds(month: string) {
   return { from: first, to: localDate(lastDay), days: lastDay.getDate() };
 }
 const dayName = (date: string) => new Intl.DateTimeFormat("tr-TR", { weekday: "short" }).format(new Date(`${date}T12:00:00`));
-const dateLabel = (date: string) => new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit" }).format(new Date(`${date}T12:00:00`));
+const dateLabel = (date: string) => new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short" }).format(new Date(`${date}T12:00:00`));
 const timeLabel = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const number = (value: number) => value.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+const longDate = (date: string) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${date}T12:00:00`));
+const allCenters = { id: "", label: "Tümü" };
+const utilizationClass = (percent: number | null) => percent == null ? "is-closed"
+  : percent >= 100 ? "is-danger" : percent >= 70 ? "is-warning is-planned"
+    : percent > 0 ? "is-neutral is-planned" : "is-neutral";
 
 export default function ManufacturingCapacityPage({ token, onNavigate }: Props) {
   const [from, setFrom] = useState(today);
@@ -43,10 +46,12 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [centerId, setCenterId] = useState("");
   const [loaded, setLoaded] = useState<LoadedCapacity | null>(null);
+  const [centerCatalog, setCenterCatalog] = useState<{ token: string; options: SearchableRecordOption[] } | null>(null);
   const [selected, setSelected] = useState<Selection | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
+  const centerPickerId = useId();
   const bounds = mode === "month" ? monthBounds(month) : { from, to: endOfRange(from, mode), days: mode };
   const rangeFrom = bounds?.from ?? "";
   const to = bounds?.to ?? "";
@@ -73,6 +78,13 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
       const result = await response.json() as Payload;
       if (controller.signal.aborted) return;
       setLoaded({ from: rangeFrom, to, centerId, token, payload: result });
+      if (!centerId) {
+        setCenterCatalog({ token, options: result.workCenters.map((center) => ({
+          id: center.id,
+          label: `${center.code} · ${center.name}`,
+          description: center.isActive ? undefined : "Pasif",
+        })) });
+      }
       setSelected((current) => current && result.workCenters.some((center) =>
         center.id === current.centerId && center.days.some((day) => day.date === current.date)) ? current : null);
     } catch (e) { if (!controller.signal.aborted) setError((e as Error).message); }
@@ -98,24 +110,32 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
   const visibleSelection = selectedCenter ? selected : null;
   const selectedAllocations = visibleSelection ? (displayed?.allocations ?? []).filter((x) =>
     x.workCenterId === visibleSelection.centerId && x.date === visibleSelection.date) : [];
+  const centerOptions = centerCatalog?.token === token ? centerCatalog.options : [];
+  const isDefault = mode === 14 && from === today() && !centerId && !selected;
+  function resetFilters() {
+    const date = today();
+    setSelected(null);
+    setMode(14);
+    setFrom(date);
+    setMonth(date.slice(0, 7));
+    setCenterId("");
+  }
   const emptyDetail = loading ? "Tahsisler güncelleniyor…"
     : !displayed ? "Seçili aralığın kapasite verisi henüz gösterilemiyor."
     : visibleSelection ? "Seçili iş merkezi ve günde çizelgelenmiş operasyon yok."
       : displayed.allocations.length ? "Tahsisleri görmek için tablodan bir iş merkezi ve gün seçin."
         : "Bu tarih aralığında çizelgelenmiş operasyon yok.";
-  const cards: SummaryCard[] = [
-    { id: "available", label: "Kullanılabilir", value: displayed ? number(sums.available) : "—", icon: CalendarDays, hint: "dakika" },
-    { id: "allocated", label: "Tahsis", value: displayed ? number(sums.allocated) : "—", icon: Clock3, hint: "dakika" },
-    { id: "utilization", label: "Ortalama doluluk", value: displayed?.workCenters.length ? `%${number(sums.utilization)}` : "—", icon: Activity },
-    { id: "overloaded", label: "Aşırı yüklü gün", value: displayed ? number(sums.overloaded) : "—", icon: AlertTriangle, tone: sums.overloaded ? "bad" : "ok" },
+  const totals = [
+    ["Kullanılabilir", displayed ? `${number(sums.available)} dk` : "—"],
+    ["Tahsis", displayed ? `${number(sums.allocated)} dk` : "—"],
+    ["Ortalama doluluk", displayed?.workCenters.length ? `%${number(sums.utilization)}` : "—"],
+    ["Dolu / aşırı yüklü gün", displayed ? number(sums.overloaded) : "—"],
   ];
-  const utilizationClass = (percent: number | null) => percent == null ? "is-closed" : percent >= 100 ? "is-danger" : percent >= 70 ? "is-warning" : "is-neutral";
   return <div className="manufacturing-page manufacturing-workbench list-v2 manufacturing-capacity">
     <PageCommandsSlot commands={{ refresh: loading ? { disabledReason: "Yükleniyor" } : { run: () => void load() } }} />
-    <ListPageHeader title="Kapasite yükleme" count={displayed?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || rangeDays} gün`} />
-    <ListSummaryCards cards={cards}/>
+    <ListPageHeader listTitle={false} title="Kapasite yükleme" count={displayed?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || rangeDays} gün`} />
     <div className="mcap-toolbar nx-filter-panel" role="group" aria-label="Kapasite süzgeçleri">
-      <label className="mcap-filter">Aralık <select aria-label="Tarih aralığı" value={mode} onChange={(e) => {
+      <label className="mcap-filter"><span>Aralık</span><select aria-label="Tarih aralığı" value={mode} onChange={(e) => {
         const value = e.target.value;
         if (value === "month") {
           setMonth(from.slice(0, 7) || today().slice(0, 7));
@@ -125,20 +145,32 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
         }
       }}>{[7,14,28].map((n)=><option key={n} value={n}>{n} gün</option>)}<option value="month">Takvim ayı</option></select></label>
       {mode === "month"
-        ? <label className="mcap-filter">Ay <input aria-label="Takvim ayı" type="month" min="0001-01" max="9999-12" value={month} onChange={(e) => setMonth(e.target.value)}/></label>
-        : <label className="mcap-filter">Başlangıç <input aria-label="Başlangıç tarihi" type="date" value={from} onChange={(e) => setFrom(e.target.value)}/></label>}
-      <label className="mcap-filter">İş merkezi <select aria-label="İş merkezi" value={centerId} onChange={(e) => setCenterId(e.target.value)}><option value="">Tümü</option>{(data?.workCenters ?? []).map((x)=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
+        ? <label className="mcap-filter"><span>Ay</span><input aria-label="Takvim ayı" type="month" min="0001-01" max="9999-12" value={month} onChange={(e) => setMonth(e.target.value)}/></label>
+        : <label className="mcap-filter"><span>Başlangıç</span><input aria-label="Başlangıç tarihi" type="date" value={from} onChange={(e) => setFrom(e.target.value)}/></label>}
+      <div className="mcap-filter">
+        <label htmlFor={centerPickerId}>İş merkezi</label>
+        <SearchableRecordPicker id={centerPickerId} triggerLabel="İş merkezi" selectedId={centerId}
+          options={[allCenters, ...centerOptions]} onSelect={setCenterId}
+          title="İş merkezi seç" placeholder="Tümü" searchPlaceholder="Kod veya iş merkezi adı ara"
+          emptyMessage="Eşleşen iş merkezi yok." maxVisibleOptions={centerOptions.length + 1} modalKeyboard />
+      </div>
+      <button type="button" className="secondary mcap-reset" disabled={isDefault} onClick={resetFilters}>Sıfırla</button>
     </div>
+    <dl className="mcap-summary" aria-label="Kapasite özeti">
+      {totals.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
     {error && <div role="alert" className="mcap-error">{error}</div>}
     {!to && mode === "month" && <p className="mcap-detail-status" role="status">Kapasiteyi görmek için bir takvim ayı seçin.</p>}
     {displayed && displayed.workCenters.length === 0 ? <div className="mcap-empty"><p>Önce iş merkezi tanımlayın.</p><button type="button" className="primary small-button" onClick={() => onNavigate("manufacturing-work-centers")}>İş merkezlerine git</button></div> : to && data && <>
-      {displayed && <section className="mcap-grid-wrap" aria-label="Günlük kapasite tablosu">
-        <table className="mcap-grid"><thead><tr><th className="mcap-sticky">İş merkezi</th>{dates.map((day)=><th key={day.date} className={new Date(`${day.date}T12:00:00`).getDay() % 6 === 0 ? "is-weekend" : ""}><span>{dateLabel(day.date)}</span><small>{dayName(day.date)}</small></th>)}</tr></thead>
-          <tbody>{displayed.workCenters.map((center)=><tr key={center.id}><th className="mcap-sticky"><b>{center.code}</b><small>{center.name}{!center.isActive ? " · Pasif" : ""}</small></th>{center.days.map((day)=><td key={day.date}><button type="button" aria-label={`${center.code} ${day.date}, ${number(day.allocatedMinutes)} / ${day.availableMinutes} dakika`} aria-pressed={visibleSelection?.centerId === center.id && visibleSelection.date === day.date} className={`mcap-cell ${utilizationClass(day.utilizationPercent)}${visibleSelection?.centerId === center.id && visibleSelection.date === day.date ? " is-selected" : ""}`} onClick={() => { const cell = {centerId:center.id,date:day.date}; if (inFilter(cell)) setSelected(cell); }}><span>{day.availableMinutes === 0 ? "Kapalı" : `${number(day.allocatedMinutes)} / ${day.availableMinutes} dk`}</span>{day.utilizationPercent != null && <small>%{number(day.utilizationPercent)}</small>}</button></td>)}</tr>)}</tbody>
+      {displayed && <section className="mcap-grid-wrap" aria-label="Günlük kapasite tablosu" tabIndex={0}>
+        <table className="mcap-grid"><thead><tr><th scope="col" className="mcap-sticky">İş merkezi</th>{dates.map((day)=><th scope="col" key={day.date} className={new Date(`${day.date}T12:00:00`).getDay() % 6 === 0 ? "is-weekend" : ""}><span>{dateLabel(day.date)}</span><small>{dayName(day.date)}</small></th>)}</tr></thead>
+          <tbody>{displayed.workCenters.map((center)=><tr key={center.id}><th scope="row" className="mcap-sticky"><b>{center.code}</b><small>{center.name}{!center.isActive ? " · Pasif" : ""}</small></th>{center.days.map((day)=><td key={day.date}><button type="button" aria-label={`${center.code} ${day.date}, ${day.availableMinutes === 0 ? "Kapalı; " : ""}${number(day.allocatedMinutes)} / ${day.availableMinutes} dakika`} aria-pressed={visibleSelection?.centerId === center.id && visibleSelection.date === day.date} className={`mcap-cell ${utilizationClass(day.utilizationPercent)}${visibleSelection?.centerId === center.id && visibleSelection.date === day.date ? " is-selected" : ""}`} onClick={() => { const cell = {centerId:center.id,date:day.date}; if (inFilter(cell)) setSelected(cell); }}><span>{day.availableMinutes === 0 ? "Kapalı" : `${number(day.allocatedMinutes)} / ${day.availableMinutes} dk`}</span>{day.utilizationPercent != null && <small>%{number(day.utilizationPercent)}</small>}{day.availableMinutes === 0 && day.allocatedMinutes > 0 && <small>{number(day.allocatedMinutes)} dk tahsisli</small>}</button></td>)}</tr>)}</tbody>
         </table>
       </section>}
       <section className="mcap-details" aria-label="Günlük tahsisler" aria-busy={loading}>
-        <h2>{visibleSelection && selectedCenter ? `${selectedCenter.code} · ${visibleSelection.date} tahsisleri` : "Tahsis ayrıntıları"}</h2>
+        <div className="mcap-detail-content">
+        <h2>Tahsis ayrıntıları</h2>
+        {visibleSelection && selectedCenter && <p className="mcap-detail-date">{selectedCenter.code} · {selectedCenter.name} · {longDate(visibleSelection.date)}</p>}
         {selectedAllocations.length ? <ManufacturingListGrid gridId="manufacturing-capacity-allocations" label="Günlük tahsis kayıtları"
           widths={[112,122,188,96,90,125]}
           page={{page:1,pageSize:selectedAllocations.length,total:selectedAllocations.length}} loading={loading}>
@@ -149,6 +181,16 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
             <td>{x.productName}</td><td className="nx-num">{x.operationSequence}</td><td className="nx-num">{number(x.minutes)}</td><td>{x.operationStatus}</td>
           </tr>)}</tbody>
         </ManufacturingListGrid> : <p className="mcap-detail-status" role="status">{emptyDetail}</p>}
+        </div>
+        <aside className="mcap-legend" aria-label="Kapasite göstergesi">
+          <h3>Gösterge</h3>
+          <ul>
+            <li><i className="is-neutral" aria-hidden="true" />Boş · Tahsis yok</li>
+            <li><i className="is-planned" aria-hidden="true" />Planlı · Kapasitenin altında</li>
+            <li><i className="is-closed" aria-hidden="true" />Kapalı · Kapasite yok</li>
+            <li><i className="is-danger" aria-hidden="true" />Dolu / aşırı yüklü · %100 ve üzeri</li>
+          </ul>
+        </aside>
       </section>
     </>}
     {loading && <span className="mcap-loading" role="status">Yükleniyor…</span>}

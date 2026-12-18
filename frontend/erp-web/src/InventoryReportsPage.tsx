@@ -27,7 +27,9 @@ const columns: Record<Kind, [string, string][]> = {
   balance: [["stockCode", "Stok kodu"], ["stockName", "Stok adı"], ["warehouseName", "Depo"], ["quantity", "Miktar"], ["unitCode", "Birim"], ["unitCost", "Birim maliyet"], ["value", "Değer"]],
   movement: [["stockCode", "Stok"], ["opening", "Açılış"], ["inQuantity", "Giriş"], ["outQuantity", "Çıkış"], ["closing", "Kapanış"], ["value", "Değer"]],
   location: [["stockCode", "Stok kodu"], ["stockName", "Stok adı"], ["warehouseName", "Depo"], ["locationCode", "Raf / konum"], ["quantity", "Miktar"], ["unitCode", "Birim"], ["unitCost", "Birim maliyet"], ["value", "Değer"]],
-  transfer: [["code", "Transfer no"], ["transferDate", "Tarih"], ["sourceWarehouseName", "Çıkış deposu"], ["targetWarehouseName", "Varış deposu"]],
+  transfer: [["stockCode", "Stok kodu"], ["stockName", "Stok adı"], ["quantity", "Miktar"], ["unitCode", "Birim"],
+    ["enteredQuantity", "Girilen miktar"], ["enteredUnitCode", "Girilen birim"],
+    ["code", "Transfer no"], ["transferDate", "Tarih"], ["sourceWarehouseName", "Çıkış deposu"], ["targetWarehouseName", "Varış deposu"]],
 };
 const titles: Record<Kind, [string, string]> = {
   balance: ["Depo Bazlı Stok Bakiyesi", "Warehouse Stock Balances"], movement: ["Stok Hareket Özeti", "Stock Movement Summary"],
@@ -37,12 +39,13 @@ const englishLabels: Record<string, string> = {
   "Stok kodu": "Stock code", "Stok adı": "Stock name", Depo: "Warehouse", Miktar: "Quantity", Birim: "Unit",
   "Birim maliyet": "Unit cost", Değer: "Value", Stok: "Stock", Açılış: "Opening", Giriş: "In", Çıkış: "Out",
   Kapanış: "Closing", "Raf / konum": "Shelf / location", "Transfer no": "Transfer no", Tarih: "Date",
+  "Girilen miktar": "Entered quantity", "Girilen birim": "Entered unit",
   "Çıkış deposu": "Source warehouse", "Varış deposu": "Target warehouse",
 };
 const stockName = (row: Row) => typeof row.stockName === "string" ? row.stockName.trim() : "";
 // Preserve existing Excel columns and their positions, especially raw code and numeric values.
 const movementExportName: [string, string] = ["stockName", "Stok adı"];
-const numberFields = new Set(["quantity", "unitCost", "value", "opening", "inQuantity", "outQuantity", "closing"]);
+const numberFields = new Set(["quantity", "enteredQuantity", "unitCost", "value", "opening", "inQuantity", "outQuantity", "closing"]);
 const money = (value: number) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
 export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: string; kind: Kind; locale?: "tr" | "en" }) {
@@ -61,7 +64,9 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   const english = locale === "en";
   const t = (tr: string, en: string) => english ? en : tr;
   const title = titles[kind][english ? 1 : 0];
-  const description = t("Stok ve depo hareketlerini seçilen ölçütlere göre inceleyin.", "Review tenant stock and warehouse activity.");
+  const description = kind === "transfer"
+    ? t("Tamamlanan transferleri stok satırı, miktar ve depo bazında inceleyin.", "Review posted transfers by stock line, quantity and warehouse.")
+    : t("Stok ve depo hareketlerini seçilen ölçütlere göre inceleyin.", "Review tenant stock and warehouse activity.");
   const warehouses = lookups?.token === token ? lookups.warehouses : [];
   const categories = lookups?.token === token ? lookups.categories : [];
 
@@ -128,7 +133,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   const heading = (label: string) => english ? englishLabels[label] ?? label : label;
   const renderTable = () => [
     <thead key="head"><tr>{labels.map(([key, label]) => <th key={key} className={numberFields.has(key) ? "nx-num" : undefined}>{heading(label)}</th>)}</tr></thead>,
-    <tbody key="body">{rows.map((row, i) => <tr key={String(row.id ?? ((row.stockItemId ?? row.stockCode) + "-" + (kind === "location" ? [row.warehouseId, row.locationCode ?? i].join("-") : row.warehouseId ?? i)))}>{labels.map(([key]) => {
+    <tbody key="body">{rows.map((row, i) => <tr key={String(row.lineId ?? row.id ?? ((row.stockItemId ?? row.stockCode) + "-" + (kind === "location" ? [row.warehouseId, row.locationCode ?? i].join("-") : row.warehouseId ?? i)))}>{labels.map(([key]) => {
       const value = row[key];
       if (kind === "movement" && key === "stockCode") {
         const name = stockName(row);
@@ -137,6 +142,8 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
           {name && <span className="inventory-report-stock-name">{name}</span>}
         </td>;
       }
+      if (kind === "transfer" && (key === "quantity" || key === "enteredQuantity") && typeof value === "number")
+        return <td key={key} className="nx-num" data-grid-sort-value={value}>{value.toLocaleString(english ? "en-US" : "tr-TR", { maximumFractionDigits: 6 })}</td>;
       return <td key={key} className={typeof value === "number" ? "nx-num" : undefined} data-grid-sort-value={typeof value === "number" ? value : undefined}>{cellText(value)}</td>;
     })}</tr>)}</tbody>
   ];
@@ -153,14 +160,14 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   const startLabel = t("Başlangıç", "From"), endLabel = t("Bitiş", "To"), asOfLabel = t("Tarih itibarıyla", "As of");
   const stockValue = data.totalValue == null ? null : term ? rows.reduce((sum, row) => sum + Number(row.value ?? 0), 0) : data.totalValue;
   const warehouseChoices = warehouses.map(row => ({ value: row.id, label: row.code + " · " + row.name }));
-  const searchLabel = kind === "transfer" ? t("Transfer ara", "Search transfers") : t("Stok ara", "Search stock");
+  const searchLabel = kind === "transfer" ? t("Stok veya transfer ara", "Search stock or transfers") : t("Stok ara", "Search stock");
   const widths = { balance: [106, 212, 158, 91, 66, 117, 126], movement: [152, 110, 110, 110, 110, 125],
-    location: [106, 212, 158, 120, 91, 66, 117, 126], transfer: [150, 120, 220, 220] }[kind];
+    location: [106, 212, 158, 120, 91, 66, 117, 126], transfer: [120, 200, 100, 78, 114, 102, 146, 110, 165, 165] }[kind];
   const notice = error || exportError || (!requiredDatesPresent ? t("Rapor için tarih alanlarını doldurun.", "Enter the dates for the report.") : "");
   return <main className="inventory-reports-page inventory-reports-page--workspace">
     <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !current || !!error ? t("Excel hazır değil", "Excel is not ready") : undefined } }} />
     <NativeListWorkspace title={title} description={description}
-      search={kind !== "location" && <NativeListSearch label={searchLabel} placeholder={kind === "balance" ? t("Rapor satırlarında ara", "Search report rows") : kind === "transfer" ? t("Transfer numarası veya depo adı", "Transfer number or warehouse") : t("Stok kodu veya adıyla ara", "Search by stock code or name")} value={search} onChange={setSearch} />}
+      search={kind !== "location" && <NativeListSearch label={searchLabel} placeholder={kind === "balance" ? t("Rapor satırlarında ara", "Search report rows") : kind === "transfer" ? t("Stok kodu, stok adı, transfer no veya depo", "Stock code, stock name, transfer number or warehouse") : t("Stok kodu veya adıyla ara", "Search by stock code or name")} value={search} onChange={setSearch} />}
       notices={notice && <div role="alert" className="alert inline-alert">{notice}</div>}
       footer={(kind === "balance" || kind === "location") && stockValue != null && <dl className="list-workspace-report-totals" aria-live="polite">
         <div><dt>{t("Toplam stok değeri", "Total stock value")}</dt><dd>{numericText(stockValue)}</dd></div>

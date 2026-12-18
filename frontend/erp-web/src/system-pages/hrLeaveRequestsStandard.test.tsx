@@ -1,3 +1,4 @@
+import { EMPLOYEE_LEAVE_DRAFT } from '../human-resources/employeeProfile';
 import { openListRowMenu, listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +32,7 @@ const employees = [{ id: E1, personnelCode: 'P-0001', fullName: 'Ayşe Yılmaz',
   workEmail: null, hireDate: '2024-03-01', terminationDate: null, status: 'Active', userId: null, rowVersion: 'e1' }];
 const respond = (path: string, method: string) => {
   if (method === 'GET' && path === '/api/hr/leave-requests') return { items: rows(), page: 1, pageSize: 50, totalCount: 3 };
+  if (method === 'GET' && path === '/api/hr/employees/' + E1) return employees[0];
   if (method === 'GET' && path === '/api/hr/employees') return { items: employees, page: 1, pageSize: 50, totalCount: 1 };
   if (method === 'POST' && path === '/api/hr/leave-requests') return { id: 'new', status: 'Requested' };
   if (method === 'POST' && /^\/api\/hr\/leave-requests\/[^/]+\/(review|cancel)$/.test(path)) return { id: L1, status: 'Approved' };
@@ -55,6 +57,16 @@ beforeEach(() => h.before());
 afterEach(() => h.after());
 
 describe('İzin talepleri standart tanımı', { timeout: 30000 }, () => {
+  it('prefills the native dialogue through the employee profile and writes only on Talep et', async () => {
+    h.setup(respond, { params: { [EMPLOYEE_LEAVE_DRAFT]: E1 } });
+    await screen.findByRole('dialog', { name: 'İzin talebi' }, T);
+    expect(input('talepPersoneli').value).toContain('Ayşe Yılmaz');
+    expect(creates()).toEqual([]);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Talep et' }));
+    await waitFor(() => expect(creates()).toHaveLength(1), T);
+    expect(h.bodyOf(creates()[0]).employeeId).toBe(E1);
+  });
+
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
   it('opens with the Bekliyor status filter in the list request; leave types and statuses have Turkish labels', async () => {
@@ -72,6 +84,79 @@ describe('İzin talepleri standart tanımı', { timeout: 30000 }, () => {
     const headers = [...document.querySelectorAll('.tenant-page-data-grid th')].map((th) => th.textContent?.trim());
     expect(headers).not.toContain('Not');
     expect(headers).toContain('Departman');
+  });
+
+
+  it('selects a permitted employee from the searchable filter and re-queries from page 1; reset restores defaults', async () => {
+    h.setup((path, method, url) => {
+      const params = query(url);
+      if (method === 'GET' && path === '/api/hr/leave-requests') {
+        const employee = params.get('employeeId');
+        const items = employee ? rows().slice(0, 1) : rows();
+        return { items, page: Number(params.get('page') || 1), pageSize: 50, totalCount: employee ? 1 : 100 };
+      }
+      if (method === 'GET' && path === '/api/hr/employees') {
+        const term = params.get('q') || '';
+        const items = employees.filter((record) => (record.personnelCode + ' ' + record.fullName).includes(term));
+        return { items, page: 1, pageSize: 50, totalCount: items.length };
+      }
+      return respond(path, method);
+    });
+    await h.cell('Ayşe Yılmaz');
+    const filter = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const trigger = within(filter).getByRole('button', { name: 'Personel' });
+    expect(trigger.classList.contains('searchable-record-trigger--ellipsis')).toBe(true);
+    expect(trigger.textContent).toBe('Tümü');
+    const next = document.querySelector<HTMLButtonElement>('.tenant-page-pager button[aria-label="Sonraki"]');
+    expect(next).not.toBeNull();
+    fireEvent.click(next!);
+    await waitFor(() => expect(query(lists().at(-1)!.url).get('page')).toBe('2'), T);
+    fireEvent.click(trigger);
+    const picker = await screen.findByRole('dialog', { name: 'Personel seç' }, T);
+    expect(within(picker).queryByRole('option', { name: 'Tümü' })).toBeNull();
+    const search = within(picker).getByRole('searchbox', { name: 'Personel adı veya koduyla ara' });
+    fireEvent.change(search, { target: { value: 'P-0001' } });
+    await waitFor(() => expect(h.gets('/api/hr/employees').some(({ url }) => query(url).get('q') === 'P-0001')).toBe(true), T);
+    fireEvent.click(await within(picker).findByRole('option', { name: /Ayşe Yılmaz/ }, T));
+    await waitFor(() => {
+      const filtered = query(lists().at(-1)!.url);
+      expect(filtered.get('employeeId')).toBe(E1);
+      expect(filtered.get('page')).toBe('1');
+      expect(filtered.get('status')).toBe('Requested');
+    }, T);
+    expect(trigger.textContent).toBe('Ayşe Yılmaz');
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(within(filter).getByRole('button', { name: /Sıfırla/ }));
+    await waitFor(() => expect(query(lists().at(-1)!.url).has('employeeId')).toBe(false), T);
+    expect(trigger.textContent).toBe('Tümü');
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('the employee reader gives the popup only the signed-in non-admin employee; no custom query or extra fields', async () => {
+    h.setup((path, method, url) => {
+      if (method === 'GET' && path === '/api/hr/employees') {
+        const items = query(url).get('q') ? [] : [{ ...employees[0], workEmail: 'private@example.test' }];
+        return { items, page: 1, pageSize: 50, totalCount: items.length };
+      }
+      return respond(path, method);
+    }, { role: 'Viewer' });
+    await h.cell('Ayşe Yılmaz');
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Personel' }));
+    const picker = await screen.findByRole('dialog', { name: 'Personel seç' }, T);
+    expect(await within(picker).findAllByRole('option', {}, T)).toHaveLength(1);
+    expect(picker.textContent).not.toContain('private@example.test');
+    fireEvent.change(within(picker).getByRole('searchbox'), { target: { value: 'Diğer çalışan' } });
+    await within(picker).findByText('Eşleşen personel bulunamadı.', {}, T);
+    expect(within(picker).queryAllByRole('option')).toHaveLength(0);
+    expect(h.writes()).toEqual([]);
+  });
+
+
+  it('keeps the published customized filter presentation untouched', async () => {
+    h.setup(respond, { publishedOverride: h.standard.definition });
+    await h.cell('Ayşe Yılmaz');
+    expect(document.querySelector('[data-hr-leave-filters]')).toBeNull();
+    expect(input('personelSecimi').getAttribute('role')).toBe('combobox');
   });
 
   it('İzin talebi: dialog defaults, active personnel lookup, body without requestedDays when empty', async () => {

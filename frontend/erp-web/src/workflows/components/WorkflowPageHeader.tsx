@@ -8,7 +8,7 @@ export function WorkflowPageHeader({ canDesign, onNew }: Props) {
   return (
     <PageHeadingFrame
       identity={<>
-        <PageHeadingIdentity title={localizedText("İş akışları", "Workflows")} />
+        <PageHeadingIdentity listTitle title={localizedText("İş akışları", "Workflows")} />
         <p className="nx-page-heading__description">
           {localizedText(
             "Onay kurallarını, bekleyen kararları ve tamamlanan süreçleri buradan takip edin.",

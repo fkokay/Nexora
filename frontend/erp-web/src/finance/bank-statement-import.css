@@ -1,0 +1,88 @@
+dialog.finance-statement-dialog.fin-rf-dialog.bank-import-dialog {
+  --bank-modal-line: var(--nx-line);
+  --bank-modal-paper: var(--nx-surface);
+  --bank-modal-soft: var(--nx-canvas);
+  width: min(1036px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  margin: auto; padding: 0; border: 1px solid var(--bank-modal-line); border-radius: 9px;
+  overflow: auto; overscroll-behavior: contain; background: var(--bank-modal-paper); color: var(--nx-text); box-shadow: none;
+}
+dialog.bank-import-dialog::backdrop { background: rgb(10 25 47 / .56); }
+#root .bank-import-dialog .bank-import-form {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 0;
+  padding: 0; min-height: 0; min-width: 0; background: var(--bank-modal-paper); border: 0; border-radius: 0;
+}
+#root .bank-import-dialog .bank-import-form > .rf-toolbar {
+  grid-column: 1; position: sticky; top: 0; z-index: 3; display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; padding: 17px 24px 15px; margin: 0; border: 0; border-bottom: 1px solid var(--bank-modal-line);
+  border-radius: 0; background: var(--bank-modal-paper); box-shadow: none;
+}
+#root .bank-import-dialog .rf-title h1 { margin: 0; color: var(--nx-text); font-size: 22px; line-height: 1.2; }
+#root .bank-import-dialog .rf-meta { color: var(--nx-muted); font-size: 13px; }
+#root .bank-import-dialog .rf-toolbar .rf-modal-close { min-width: 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; background: transparent; line-height: 1; }
+#root .bank-import-dialog .bank-import-form > .rf-form { grid-column: 1; grid-row: 3; padding: 19px 24px; gap: 17px; margin: 0; min-width: 0; background: transparent; }
+#root .bank-import-dialog .bank-import-form > .rf-error { grid-column: 1; grid-row: 2; margin: 12px 24px 0; }
+.bank-import-identity, .bank-import-period-fields { display: grid; gap: 12px 20px; min-width: 0; }
+.bank-import-identity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bank-import-period-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bank-import-field { display: grid; gap: 5px; min-width: 0; align-content: start; }
+#root .bank-import-dialog .bank-import-form :is(.bank-import-field, .bank-import-period-fields) > label { display: grid; gap: 5px; min-width: 0; font-size: 13px; }
+#root .bank-import-dialog .bank-import-form .rf-form :is(input[type="number"], input[type="date"], select) {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 36px !important; min-height: 36px !important;
+  border-radius: 5px; padding-inline: 9px; font-size: 13px;
+}
+.bank-import-form input[type="number"] { appearance: textfield; }
+.bank-import-form input[type="number"]::-webkit-inner-spin-button, .bank-import-form input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.bank-import-field small { color: var(--nx-muted); font-size: 12px; }
+.bank-import-template-link { justify-self: start; color: var(--nx-text); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.bank-import-file-control { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 8px; min-width: 0; }
+.bank-import-file-control :is(.bank-import-file-name, .bank-import-file-action) {
+  box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; height: 36px; padding-inline: 9px;
+  border: 1px solid var(--bank-modal-line); border-radius: 5px; background: var(--bank-modal-paper); color: var(--nx-text); font: 400 13px var(--nx-font);
+}
+.bank-import-file-control .bank-import-file-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bank-import-file-control svg { flex: none; }
+.bank-import-file-control input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.bank-import-file-control:focus-within .bank-import-file-name { outline: 2px solid var(--nx-primary); outline-offset: 1px; }
+.bank-import-file-control:has(input:disabled) { opacity: .65; }
+.bank-import-file-control input:disabled { cursor: not-allowed; }
+.bank-import-period, .bank-import-preview { display: grid; min-width: 0; gap: 10px; padding-top: 15px; border-top: 1px solid var(--bank-modal-line); }
+.bank-import-form :is(.bank-import-period, .bank-import-preview) h2 { margin: 0; color: var(--nx-text); font-size: 16px; font-weight: 700; }
+.bank-import-preview > header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; }
+.bank-import-preview > header small { color: var(--nx-muted); font-size: 12px; }
+.bank-import-preview-frame { min-width: 0; border: 1px solid var(--bank-modal-line); border-radius: 6px; background: var(--bank-modal-paper); }
+#root .bank-import-dialog .bank-import-preview-frame > .advanced-grid { border: 0 !important; box-shadow: none; }
+#root .bank-import-dialog .bank-import-preview-frame .advanced-grid-toolbar { display: none; }
+#root .bank-import-dialog .bank-import-preview-frame .advanced-grid-scroll {
+  min-height: 0; padding: 0; border: 0 !important; border-radius: 5px 5px 0 0 !important;
+}
+#root .bank-import-dialog .bank-import-preview-frame :is(th, td) { font-size: 12px; }
+#root .bank-import-dialog .bank-import-preview-frame td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+.bank-import-totals { display: flex; align-items: center; justify-content: flex-end; padding: 8px 10px; gap: 0; border-top: 1px solid var(--bank-modal-line); border-radius: 0 0 5px 5px; background: var(--bank-modal-soft); }
+.bank-import-totals > span { padding-inline: 10px; font-size: 12px; color: var(--nx-text); }
+.bank-import-totals > span + span { border-inline-start: 1px solid var(--bank-modal-line); }
+.bank-import-totals strong { margin-inline-start: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bank-import-help p { margin: 0; color: var(--nx-muted); font-size: 12px; line-height: 1.5; }
+#root .bank-import-dialog .bank-import-form > .rf-modal-footer-actions {
+  position: sticky; bottom: 0; z-index: 3; grid-column: 1; grid-row: 4; display: flex; align-items: center; justify-content: flex-end; gap: 9px;
+  padding: 12px 24px; border-top: 1px solid var(--bank-modal-line); background: var(--bank-modal-paper);
+}
+#root .bank-import-dialog .rf-modal-footer-actions .rf-btn { min-height: 36px; padding-inline: 12px; border-radius: 5px; }
+#root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:not(:disabled) { background: var(--nx-brand-accent) !important; border-color: var(--nx-brand-accent) !important; color: var(--nx-brand-ink) !important; box-shadow: none !important; }
+#root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:disabled { background: var(--bank-modal-soft) !important; border-color: var(--bank-modal-line) !important; color: var(--nx-muted) !important; box-shadow: none !important; }
+#root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:not(:disabled) kbd { color: var(--nx-brand-ink); border-color: rgb(10 25 47 / .28); background: transparent; }
+@media (max-width: 690px) {
+  .bank-import-period-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  dialog.finance-statement-dialog.fin-rf-dialog.bank-import-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  #root .bank-import-dialog .bank-import-form > .rf-toolbar,
+  #root .bank-import-dialog .bank-import-form > .rf-form,
+  #root .bank-import-dialog .bank-import-form > .rf-modal-footer-actions { padding-inline: 12px; }
+  #root .bank-import-dialog .bank-import-form > .rf-error { margin-inline: 12px; }
+  #root .bank-import-dialog .rf-title h1 { font-size: 18px; }
+  .bank-import-identity { grid-template-columns: minmax(0, 1fr); }
+  .bank-import-totals { justify-content: flex-start; padding-inline: 4px; }
+  .bank-import-totals > span { padding-inline: 5px; flex: 1; }
+  .bank-import-totals strong { display: block; margin-inline-start: 0; }
+  .bank-import-dialog .rf-modal-footer-actions kbd { display: none; }
+}

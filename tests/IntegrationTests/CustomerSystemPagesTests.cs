@@ -996,6 +996,27 @@ public sealed class CustomerSystemPagesTests
     }
 
     [Fact]
+    public void Sales_request_view_label_updates_only_the_original_row_action()
+    {
+        var standard = SystemPageStandards.All["sales-customer-requests"];
+        var current = Definition("sales-customer-requests");
+        var copy = current.DeepClone().AsObject();
+        var action = Props(copy, "acDugmesi");
+        var update = Assert.Single(standard.Updates, option => option.Id == "view-row-label");
+        action["text"] = "Aç";
+        var old = action.DeepClone().AsObject();
+
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.Equal("Görüntüle", (string)action["text"]!);
+        old["text"] = "Görüntüle";
+        Assert.True(JsonNode.DeepEquals(old, action));
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
+        action["text"] = "Firma talep özeti";
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.Equal("Firma talep özeti", (string)action["text"]!);
+    }
+
+    [Fact]
     public void Schema_erp_page_buttons_take_params_and_navigable_screens()
     {
         var definition = Definition("customers");

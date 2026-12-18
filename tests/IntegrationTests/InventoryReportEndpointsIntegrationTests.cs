@@ -92,6 +92,64 @@ public sealed class InventoryReportEndpointsIntegrationTests
         Assert.Empty((await Read("2026-12-03", mainId)).GetProperty("rows").EnumerateArray());
     }
 
+    [Fact]
+    public async Task Warehouse_transfer_report_reports_each_posted_outgoing_stock_line_once()
+    {
+        await using var app = await StartAsync();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var source = await db.Warehouses.SingleAsync(x => x.TenantId == TenantA);
+        var stock = await db.StockItems.SingleAsync(x => x.TenantId == TenantA);
+        var target = new Warehouse { TenantId = TenantA, Code = "W-RECEIVE", Name = "Sevkiyat Deposu" };
+        var second = new StockItem { TenantId = TenantA, Code = "ST-ROTOR", Name = "Montaj Rotoru", UnitCode = "KG" };
+        var date = new DateOnly(2026, 12, 3);
+        var posted = new InventoryTransfer { TenantId = TenantA, Code = "TRF-POSTED", RequestId = Guid.NewGuid(),
+            TransferDate = date, FromWarehouseId = source.Id, ToWarehouseId = target.Id };
+        var voided = new InventoryTransfer { TenantId = TenantA, Code = "TRF-VOID", RequestId = Guid.NewGuid(),
+            TransferDate = date, FromWarehouseId = source.Id, ToWarehouseId = target.Id, Status = InventoryTransferStatus.Voided };
+        db.Warehouses.Add(target);
+        db.StockItems.Add(second);
+        db.InventoryTransfers.AddRange(posted, voided);
+        InventoryTransaction Movement(InventoryTransfer transfer, StockItem item, Warehouse warehouse, InventoryDirection direction,
+            decimal quantity, decimal? enteredQuantity = null, string? enteredUnitCode = null) => new()
+        {
+            TenantId = TenantA, StockItemId = item.Id, WarehouseId = warehouse.Id, InventoryTransferId = transfer.Id,
+            EntryDate = date, Direction = direction, Quantity = quantity, EnteredQuantity = enteredQuantity, EnteredUnitCode = enteredUnitCode
+        };
+        var outgoing = Movement(posted, stock, source, InventoryDirection.Issue, 12m, 1m, "KOLI");
+        db.InventoryTransactions.AddRange(outgoing, Movement(posted, stock, target, InventoryDirection.Receipt, 12m, 1m, "KOLI"),
+            Movement(posted, second, source, InventoryDirection.Issue, 2.125m), Movement(posted, second, target, InventoryDirection.Receipt, 2.125m),
+            Movement(voided, stock, source, InventoryDirection.Issue, 99m), Movement(voided, stock, target, InventoryDirection.Receipt, 99m));
+        await db.SaveChangesAsync();
+
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        async Task<JsonElement> Read(string filters = "")
+        {
+            using var response = await client.GetAsync("/api/warehouses/reports/transfers?fromDate=2026-12-01&toDate=2026-12-03" + filters);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var content = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return content.RootElement.GetProperty("rows").Clone();
+        }
+
+        var rows = await Read();
+        Assert.Equal(2, rows.GetArrayLength());
+        Assert.All(rows.EnumerateArray(), row => Assert.Equal("TRF-POSTED", row.GetProperty("code").GetString()));
+        var line = Assert.Single((await Read("&q=ST-A")).EnumerateArray());
+        Assert.Equal(outgoing.Id, line.GetProperty("lineId").GetGuid());
+        Assert.Equal(12m, line.GetProperty("quantity").GetDecimal());
+        Assert.Equal("EA", line.GetProperty("unitCode").GetString());
+        Assert.Equal(1m, line.GetProperty("enteredQuantity").GetDecimal());
+        Assert.Equal("KOLI", line.GetProperty("enteredUnitCode").GetString());
+        var other = Assert.Single((await Read("&q=Rotor")).EnumerateArray());
+        Assert.Equal(2.125m, other.GetProperty("quantity").GetDecimal());
+        Assert.Empty((await Read("&sourceWarehouseId=" + target.Id)).EnumerateArray());
+        Assert.Equal(2, (await Read("&targetWarehouseId=" + target.Id)).GetArrayLength());
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Empty((await Read()).EnumerateArray());
+    }
+
     private static async Task<WebApplication> StartAsync(bool addAdjustments = false)
     {
         var builder = WebApplication.CreateBuilder();

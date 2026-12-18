@@ -8,7 +8,7 @@ import {
 import "../../finance-record-forms.css";
 
 
-type Props = {
+export type DirectCashBudgetEditorProps = {
   selected: PlanView | null;
   name: string;
   year: number;
@@ -40,7 +40,7 @@ export default function DirectCashBudgetEditor({
   onUpdateLine,
   onRemoveLine,
   onCancel,
-}: Props) {
+}: DirectCashBudgetEditorProps) {
   const saveBlocked =
     busy || !name.trim() || !/^[A-Z]{3}$/.test(currency) || lines.length === 0;
   const inflow = lines.filter((line) => line.direction === "Inflow").reduce((sum, line) => sum + Number(line.amount || 0), 0);

@@ -16,6 +16,7 @@ public static partial class HumanResourcesEndpoints
     {
         var group = app.MapGroup("/api/hr").WithTags("İnsan Kaynakları").RequireAuthorization();
         var employees = group.MapGroup("/employees");
+        employees.MapGet("/{id:guid}/profile-overview", GetEmployeeProfileOverviewAsync);
         var leaves = group.MapGroup("/leave-requests");
         var attendance = group.MapGroup("/attendance");
         var payrollRules = group.MapGroup("/payroll/rule-sets");

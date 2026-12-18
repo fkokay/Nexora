@@ -1,0 +1,63 @@
+.credit-facility-setup .rf-actions [data-nx-action-bar-slot]:not(:empty) { padding-block-start: 0; }
+.credit-facility-setup .rf-actions [data-nx-action-bar] {
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.credit-facility-setup .credit-facility-setup-groups {
+  min-inline-size: 0;
+  border: 1px solid var(--rf-border);
+  border-radius: 8px;
+  background: var(--rf-surface);
+}
+.credit-facility-setup .credit-facility-setup-group { position: relative; min-inline-size: 0; }
+.credit-facility-setup .credit-facility-setup-group + .credit-facility-setup-group {
+  border-block-start: 1px solid var(--rf-border-soft);
+}
+.credit-facility-setup .credit-facility-setup-group .rf-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.credit-facility-setup .credit-facility-setup-group .rf-group-head {
+  display: flex;
+  align-items: center;
+  min-block-size: 24px;
+  margin: 0;
+  padding: 10px 12px 0 46px;
+  border: 0;
+  background: none;
+}
+.credit-facility-setup .credit-facility-setup-step {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 12px;
+  display: grid;
+  place-items: center;
+  inline-size: 25px;
+  block-size: 21px;
+  border-radius: 4px;
+  background: var(--nx-changed);
+  color: var(--nx-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.credit-facility-setup .rf-group .credit-facility-setup-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 9px 12px 12px;
+}
+.credit-facility-setup .credit-facility-setup-group:last-child label { grid-column: 1 / -1; }
+.credit-facility-setup .credit-facility-setup-fields textarea { min-block-size: 48px; resize: vertical; }
+@media (max-width: 940px) {
+  .credit-facility-setup .rf-group .credit-facility-setup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 525px) {
+  .credit-facility-setup .rf-group .credit-facility-setup-fields { grid-template-columns: minmax(0, 1fr); }
+}

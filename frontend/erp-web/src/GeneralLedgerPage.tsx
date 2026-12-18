@@ -45,7 +45,6 @@ import {
 } from "./record-form/RecordForm";
 import "./finance-record-forms.css";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListChipGroup } from "./list-page/ListToolbar";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { StatusTag } from "./list-page/StatusTag";
 import { ListFooter } from "./list-page/ListFooter";
@@ -854,9 +853,9 @@ export default function GeneralLedgerPage({
       .toLocaleLowerCase("tr-TR")
       .includes(query);
   });
-  // Chip filter: "" = all, "missing" = rows waiting for an account mapping, otherwise a source type.
-  const transferTypeChips = transferSourceTypeOrder
-    .filter((type) => transferSourceRows.some((row) => row.sourceType === type))
+  // Source filter: "" = all, "missing" = rows waiting for an account mapping, otherwise a source type.
+  const transferTypeChoices = transferSourceTypeOrder
+    .filter((type) => type === transferStatus || transferSourceRows.some((row) => row.sourceType === type))
     .map((type) => ({
       value: type,
       label: transferSourceTypeTitles[type],
@@ -1226,19 +1225,16 @@ export default function GeneralLedgerPage({
                   setTransferGridEpoch((epoch) => epoch + 1);
                 },
               },
-              content: <div className="ledger-transfer-filter-list">
+              content: <label className="ledger-transfer-filter-list list-v2-filter">
                 <span>Kaynak türü</span>
-                <ListChipGroup
-                  label="Kaynak türü"
-                  value={transferStatus}
-                  onChange={setTransferStatus}
-                  options={[
+                <select aria-label="Kaynak türü" value={transferStatus} onChange={event => setTransferStatus(event.target.value)}>
+                  {[
                     { value: "", label: "Tümü", count: searchedTransferSourceRows.length },
                     { value: "missing", label: "Eşleştirme eksik", count: missingSourceCount },
-                    ...transferTypeChips,
-                  ]}
-                />
-              </div>,
+                    ...transferTypeChoices,
+                  ].map(({ value, label, count }) => <option key={value} value={value}>{`${label} (${count.toLocaleString("tr-TR")})`}</option>)}
+                </select>
+              </label>,
             }}
             footer={<ListFooter hints="Satır önizler · Boşluk işaretle · İşlemler › Bu kaynağı aktar / Seçilenleri aktar">
               <button type="button" className="secondary small-button" onClick={() => void load()}>Yenile</button>

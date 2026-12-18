@@ -6,14 +6,13 @@ import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsS
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
 import type { MenuCommand, PageCommands } from "./commands/types";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
-import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { localDateString } from "./dateUtils";
+import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import "./list-page/list-page-v2.css";
 import "./document-detail/document-detail.css";
 import "./finance-hub.css";
 import "./payment-instruments.css";
 import {
-  DetailDrawer,
   DetailTabs,
   daysFromToday,
   formatAmount,
@@ -26,9 +25,7 @@ import {
 } from "./payment-instruments/components/PaymentInstrumentGrid";
 import { PaymentInstrumentDocument } from "./payment-instruments/components/PaymentInstrumentDocument";
 import type {
-  Counterparty,
   Direction,
-  Draft,
   FinanceAccount,
   InstrumentEvent,
   Item,
@@ -46,29 +43,12 @@ import {
   statusTone,
 } from "./payment-instruments/paymentInstrumentTypes";
 import { StatusTag } from "./list-page/StatusTag";
-import { PaymentInstrumentCreateForm } from "./payment-instruments/components/PaymentInstrumentCreateForm";
+import { openPaymentInstrumentCreate, PAYMENT_INSTRUMENT_SAVED } from "./payment-instruments/paymentInstrumentCreateNavigation";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import { problemDetail } from "./erpApi";
 
 const PAGE_SIZE = 25;
 const STATUSES = Object.keys(statusText) as Status[];
-
-const initial = (direction: Direction = "Receivable"): Draft => ({
-  type: "Check",
-  direction,
-  instrumentNumber: "",
-  counterpartyName: "",
-  counterpartyAccountId: null,
-  bankName: "",
-  currencyCode: "TRY",
-  amount: "",
-  issueDate: localDateString(),
-  dueDate: localDateString(),
-  portfolioDate: localDateString(),
-  notes: "",
-});
-
-
 
 /** Columns of the tenant's screen view restricted to the redesigned set; labels come from the new set. */
 function redesignedColumns(fields: ScreenField[] | null): ScreenField[] {
@@ -90,17 +70,17 @@ function redesignedColumns(fields: ScreenField[] | null): ScreenField[] {
 export default function PaymentInstrumentsPage({
   token,
   role,
+  tenantId,
 }: {
   token: string;
   role: string;
+  tenantId?: string;
 }) {
   const [items, setItems] = useState<Item[]>([]),
     [accounts, setAccounts] = useState<FinanceAccount[]>([]);
-  const [draft, setDraft] = useState<Draft>(() => initial()),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true);
   const [error, setError] = useState(""),
-    [createError, setCreateError] = useState(""),
     [notice, setNotice] = useState(""),
     [direction, setDirection] = useState<Direction>("Receivable"),
     [filter, setFilter] = useState<StatusFilter>("All"),
@@ -109,8 +89,7 @@ export default function PaymentInstrumentsPage({
     [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1),
     [totalCount, setTotalCount] = useState(0);
-  const [showCreate, setShowCreate] = useState(false),
-    [collectAccount, setCollectAccount] = useState<Record<string, string>>({});
+  const [collectAccount, setCollectAccount] = useState<Record<string, string>>({});
   const [savedFields, setSavedFields] = useState<ScreenField[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Aç / Enter / double click open the record on its own surface (the list stays mounted, hidden).
@@ -202,6 +181,17 @@ export default function PaymentInstrumentsPage({
     void load();
     return () => { listRequest.current += 1; };
   }, [load]);
+
+  // Refresh the existing list, counts and the open record history without clearing its filters.
+  useEffect(() => {
+    const saved = (event: Event) => {
+      if ((event as CustomEvent<{ tenantId?: string }>).detail?.tenantId !== tenantId) return;
+      setRevision(value => value + 1);
+      void load();
+    };
+    window.addEventListener(PAYMENT_INSTRUMENT_SAVED, saved);
+    return () => window.removeEventListener(PAYMENT_INSTRUMENT_SAVED, saved);
+  }, [load, tenantId]);
 
   // Tab and status-chip counts follow the type chip and the search, not the status chip.
   useEffect(() => {
@@ -317,23 +307,6 @@ export default function PaymentInstrumentsPage({
     return () => window.clearTimeout(timer);
   }, [focusAccount, opened?.id]);
 
-  const searchCounterparties = useCallback(
-    async (query: string, forDirection: Direction) => {
-      const wanted = forDirection === "Receivable" ? "Customer" : "Supplier";
-      const page = (type: string) => {
-        const params = new URLSearchParams({ page: "1", pageSize: "50", status: "Active", type });
-        if (query) params.set("q", query);
-        return fetchJson<{ items: Counterparty[] }>(`/api/customers/?${params}`);
-      };
-      // The endpoint filters one type at a time: direct matches plus "Both" accounts.
-      const [direct, both] = await Promise.all([page(wanted), page("Both")]);
-      return [...direct.items, ...both.items]
-        .filter((item) => item.isActive)
-        .sort((a, b) => a.name.localeCompare(b.name, "tr-TR"));
-    },
-    [fetchJson],
-  );
-
   const columns = redesignedColumns(savedFields)
     .filter((field) => field.visible)
     .sort((a, b) => a.position - b.position);
@@ -381,42 +354,6 @@ export default function PaymentInstrumentsPage({
     return response.status === 204
       ? (undefined as T)
       : ((await response.json()) as T);
-  }
-  function openCreate() {
-    setCreateError("");
-    setDraft((current) =>
-      current.instrumentNumber || current.counterpartyName || current.amount
-        ? current
-        : initial(direction),
-    );
-    setShowCreate(true);
-  }
-  async function create(event: React.FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setCreateError("");
-    setNotice("");
-    try {
-      const { counterpartyAccountId, ...rest } = draft;
-      await request("/api/finance/payment-instruments/", "POST", {
-        ...rest,
-        // Sent only when the counterparty was picked from the list; the API checks the name matches.
-        counterpartyAccountId: counterpartyAccountId || null,
-        requestId: crypto.randomUUID(),
-        amount: Number(draft.amount),
-        currencyCode: draft.currencyCode.toUpperCase(),
-      });
-      setDraft(initial(direction));
-      setShowCreate(false);
-      setNotice("Çek/senet portföye kaydedildi.");
-      setRevision((value) => value + 1);
-      await load();
-    } catch (cause) {
-      setCreateError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
   }
   async function action(item: Item, kind: RowAction) {
     if (busy) return;
@@ -640,11 +577,7 @@ export default function PaymentInstrumentsPage({
     ? {
         primary: !opened,
         disabledReason: busy ? "İşlem sürüyor…" : undefined,
-        run: () => {
-          // The create drawer belongs to the list: an open record goes back to it first.
-          closeDocument();
-          openCreate();
-        },
+        run: () => openPaymentInstrumentCreate(direction),
       }
     : { disabledReason: "Çek/senet kaydını yalnız firma yöneticisi ekler" };
   const deleteCommand = { disabledReason: "Çek/senet silinmez; İşlemler › İptal" };
@@ -700,7 +633,7 @@ export default function PaymentInstrumentsPage({
 
   return (
     <div className="page-content payment-instruments-page pi-page fh-page list-v2">
-      {!showCreate && !opened && <PageCommandsSlot commands={commands} />}
+      {!opened && <PageCommandsSlot commands={commands} />}
       <div className="pi-workspace" hidden={!!opened}>
         <NativeListWorkspace
           title="Çek ve senet"
@@ -778,23 +711,6 @@ export default function PaymentInstrumentsPage({
           onClose={closeDocument}
         />
       )}
-      <DetailDrawer
-        open={showCreate}
-        label="Portföye ekle"
-        onClose={() => setShowCreate(false)}
-        className="pi-drawer"
-      >
-        <PaymentInstrumentCreateForm
-          draft={draft}
-          busy={busy}
-          error={createError}
-          onDismissError={() => setCreateError("")}
-          onDraftChange={setDraft}
-          onSubmit={(event) => void create(event)}
-          onCancel={() => setShowCreate(false)}
-          searchCounterparties={searchCounterparties}
-        />
-      </DetailDrawer>
     </div>
   );
 }

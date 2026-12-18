@@ -17,6 +17,8 @@ import {
 import { SALES_DETAIL_HINTS, SalesFooterStatus, SalesLinesMeta, SalesRequestFlow } from "../../sales/salesDocumentDetail";
 import { formatRequestAmount, formatRequestDate, formatRequestQuantity, type SalesRequestDetail } from "../types";
 
+import "./SalesRequestDetailSurface.css";
+
 type Props = {
   detail: SalesRequestDetail;
   token?: string;
@@ -97,7 +99,7 @@ export function SalesRequestDetailSurface({ detail, token, error, notice, onDism
         { key: "information", label: "Talep Bilgileri" },
         { key: "related", label: "İlgili Belgeler", count: detail.quotes.length },
       ]} />
-      {tab === "information" ? <div role="tabpanel" aria-label="Talep Bilgileri">
+      {tab === "information" ? <div role="tabpanel" aria-label="Talep Bilgileri" className="sales-request-detail-information">
       <div className="dd-box">
         <DetailInfoGrid
           label="Talep bilgileri"

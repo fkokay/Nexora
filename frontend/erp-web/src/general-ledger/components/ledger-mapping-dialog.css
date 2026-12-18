@@ -1,0 +1,13 @@
+.glmp-workspace { display: contents; }
+.glmp-edit-button { display: inline-flex; align-items: center; gap: 6px; }
+.glmp-edit-dialog.tenant-page-dialog { max-inline-size: 620px; }
+.glmp-edit-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.glmp-edit-context > div:last-child:nth-child(3) { grid-column: 1 / -1; }
+.glmp-edit-context dt { color: var(--nx-muted); font-size: 12px; }
+.glmp-edit-context dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+.glmp-edit-note { margin: 0; color: var(--nx-muted); font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .tenant-page-dialog-backdrop:has(> .glmp-edit-dialog) { padding: 12px; place-items: center; }
+  .tenant-page-dialog.glmp-edit-dialog { max-block-size: calc(100dvh - 24px); border-radius: var(--nx-radius-card); }
+}

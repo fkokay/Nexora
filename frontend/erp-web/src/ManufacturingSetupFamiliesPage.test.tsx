@@ -30,7 +30,13 @@ describe("Kurulum aileleri çalışma alanı", () => {
     const rowButton = await screen.findByRole("button", { name: "BOYA-01 düzenle" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(container.querySelectorAll(".advanced-grid-scroll").length).toBe(1);
-    const search = screen.getByRole("searchbox", { name: "Kurulum ailesi ara" });
+    expect(container.querySelectorAll(".list-workspace").length).toBe(1);
+    const toolbar = within(screen.getByRole("toolbar", { name: "Kurulum aileleri işlemleri" }));
+    const search = toolbar.getByRole("searchbox", { name: "Kurulum ailesi ara" });
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    for (const name of ["Yeni", "Yenile", "Filtre", "Excel"]) expect(toolbar.getByRole("button", { name })).toBeTruthy();
+    fireEvent.click(toolbar.getByRole("button", { name: "Filtre" }));
+    expect(document.activeElement).toBe(search);
     fireEvent.change(search, { target: { value: "boya" } });
     expect(screen.queryByRole("button", { name: "MONTAJ-02 düzenle" })).toBeNull();
     rowButton.focus();
@@ -46,6 +52,9 @@ describe("Kurulum aileleri çalışma alanı", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Değişiklikleri at" }));
     await waitFor(() => expect(document.activeElement).toBe(rowButton));
     expect((search as HTMLInputElement).value).toBe("boya");
+    fireEvent.click(toolbar.getByRole("button", { name: "Sıfırla" }));
+    expect((search as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", { name: "MONTAJ-02 düzenle" })).toBeTruthy();
     expect(writes()).toEqual([]);
   });
 
@@ -53,7 +62,11 @@ describe("Kurulum aileleri çalışma alanı", () => {
     const saved = { ...free, code: "KESIM-02", name: "Metal kesim" };
     mockApi.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("Bu kod zaten tanımlı.")).mockResolvedValueOnce(saved);
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Kurulum ailesi ekle" }));
+    expect(await screen.findByText("Henüz kurulum ailesi yok.")).toBeTruthy();
+    const create = screen.getByRole<HTMLButtonElement>("button", { name: "Yeni" });
+    expect(screen.queryByRole("button", { name: "Kurulum ailesi ekle" })).toBeNull();
+    await waitFor(() => expect(create.disabled).toBe(false));
+    fireEvent.click(create);
     const dialog = screen.getByRole("dialog", { name: "Yeni kurulum ailesi" });
     const code = within(dialog).getByRole("textbox", { name: "Kod" });
     expect(document.activeElement).toBe(code);

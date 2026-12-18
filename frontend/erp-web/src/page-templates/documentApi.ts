@@ -54,7 +54,7 @@ export type RawDocument = {
 export type DocLine = {
   lineNumber: number; stockItemId: string; stockCode: string; stockName: string; unitCode: string; quantity: number; unitPrice: number;
   discountPercent: number | null; vatPercent: number | null; lineSubtotal: number; discountAmount: number; taxAmount: number; lineTotal: number;
-  deliveredQuantity?: number; enteredCurrencyCode?: string | null; enteredUnitPrice?: number | null; enteredUnitCode?: string | null;
+  deliveredQuantity?: number; remainingQuantity?: number; enteredCurrencyCode?: string | null; enteredUnitPrice?: number | null; enteredUnitCode?: string | null;
   isVatIncluded?: boolean; exchangeRate?: number; salesRequestLineNumber?: number | null;
   description?: string; expenseAccountId?: string | null; vatRate?: number | null; standalonePurchaseReceiptLineId?: string | null;
   /** Delivery line metadata is retained on read and sent back on save. */
@@ -350,6 +350,7 @@ export const OPTION_ROUTES: Record<string, string> = {
   [SALES_INVOICE_CUSTOMERS_OPERATION]: "/api/customers?status=Active&type=Customer%2CBoth%2CDealer",
   "stok.kart.listele": "/api/stock/items",
   "ik.personel.listele": "/api/hr/employees",
+  "satinalma.malKabul.tedarikciler": "/api/purchasing/receipts/suppliers",
   "satinalma.faturaTaslagi.tedarikciler": "/api/purchasing/standalone-invoices/suppliers",
   "satinalma.faturaTaslagi.giderHesaplari": "/api/finance/general-ledger/accounts?statementSection=Expense&activeOnly=true",
   "depo.listele": "/api/warehouses",

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommercePrintButton, CommercePrintByIdButton } from "./CommercePrintButton";
 import { buildCommercePrintHtml, preparePrintableDocument, printKinds, printLabels, printStatus, standardPrintTemplate } from "./commercePrint";
+import { movePrintBlock, nudgePrintBlock, printBlockBoundary, standardPrintBlockOrder, validPrintOrder, type PrintOrderItem } from "./printBlockOrder";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("../erpApi", () => ({ api }));
@@ -136,5 +137,72 @@ describe("commercial print", () => {
     const write = api.mock.calls.find((call) => call[2]?.method === "POST")!;
     expect(write[0]).toBe("/api/settings/document-print-templates/purchase-request");
     expect(JSON.parse(write[2].body)).not.toHaveProperty("id");
+  });
+
+  it("orders only optional sales-order blocks around fixed identity, notices and lines", () => {
+    const doc = preparePrintableDocument("sales-order", { ...sample, orderDate: "2026-12-17" }, "Firma unvanı")!;
+    const legacy = { ...standardPrintTemplate(doc.kind), subtitle: "Sözleşme nüshası", footer: "Alt bilgi" };
+    const original = buildCommercePrintHtml(doc, legacy);
+    const moved = movePrintBlock(standardPrintBlockOrder, "notes", "company");
+    expect(moved).toEqual(["notes", "company", "subtitle", printBlockBoundary, "footer"]);
+    expect(nudgePrintBlock(moved, "footer", -1).slice(-2)).toEqual(["footer", printBlockBoundary]);
+    expect(validPrintOrder(["lines", "company", "subtitle", "after-lines", "footer"])).toBe(false);
+    expect(validPrintOrder(["notes", "company", "company", "after-lines", "footer"])).toBe(false);
+    const html = buildCommercePrintHtml(doc, { ...legacy, blockOrder: moved });
+    expect(html.indexOf("NXR-17", html.indexOf("<header"))).toBeLessThan(html.indexOf("Bilgi amaçlı nüsha"));
+    expect(html.indexOf("Bilgi amaçlı nüsha")).toBeLessThan(html.indexOf("Açıklama"));
+    expect(html.indexOf("Açıklama")).toBeLessThan(html.indexOf("Kuzey Ege"));
+    expect(html.indexOf("Kuzey Ege")).toBeLessThan(html.indexOf("MM-10"));
+    expect(html.indexOf("MM-10")).toBeLessThan(html.indexOf("Genel toplam"));
+    expect(html.indexOf("Genel toplam")).toBeLessThan(html.indexOf("Alt bilgi"));
+    expect(html).not.toContain("<script>");
+    expect(buildCommercePrintHtml(doc, { ...legacy, blockOrder: null })).toBe(original);
+    expect(buildCommercePrintHtml(doc, { ...legacy, blockOrder: ["lines"] as unknown as PrintOrderItem[] })).toBe(original);
+    const invoice = preparePrintableDocument("sales-invoice", sample)!;
+    expect(buildCommercePrintHtml(invoice, { ...legacy, blockOrder: moved })).toBe(buildCommercePrintHtml(invoice, legacy));
+  });
+
+  it("updates the order with keyboard controls, previews it and only writes a template when saved", async () => {
+    let saved = { ...standardPrintTemplate("sales-order"), id: "tenant-copy", name: "Satış kopyası" };
+    api.mockImplementation(async (url: string, _token: string, options?: RequestInit) => {
+      if (url === "/api/tenant-company-profile/") return { legalName: "Rota Makine" };
+      if (options?.method === "PUT") return (saved = { ...saved, ...JSON.parse(String(options.body)) });
+      return { kind: "sales-order", defaultTemplateId: saved.id, templates: [saved] };
+    });
+    render(<CommercePrintButton token="fixture" kind="sales-order" data={sample} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    await waitFor(() => expect(within(dialog).getByText("Tasarımı düzenle")).toBeTruthy());
+    fireEvent.click(within(dialog).getByText("Tasarımı düzenle"));
+    const north = within(dialog).getByRole("region", { name: "Üst alan", hidden: true });
+    const south = within(dialog).getByRole("region", { name: "Alt alan", hidden: true });
+    fireEvent.keyDown(within(south).getByText("Açıklama").closest("button")!, { key: "ArrowUp" });
+    expect(within(north).getByText("Açıklama")).toBeTruthy();
+    const html = within(dialog).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")!;
+    expect(html.indexOf("Açıklama")).toBeLessThan(html.indexOf("Kuzey Ege"));
+    expect(api.mock.calls.filter((call) => call[2]?.method)).toHaveLength(0);
+    fireEvent.click(within(dialog).getByText("Tasarımı kaydet"));
+    await within(dialog).findByText("Firma tasarımı kaydedildi.");
+    const write = api.mock.calls.find((call) => call[2]?.method === "PUT")!;
+    expect(write[0]).toBe("/api/settings/document-print-templates/sales-order/tenant-copy");
+    expect(JSON.parse(write[2].body)).toMatchObject({ blockOrder: ["company", "subtitle", "notes", "after-lines", "footer"] });
+    fireEvent.click(within(dialog).getByText("Tasarımı düzenle"));
+    expect(within(within(dialog).getByRole("region", { name: "Üst alan", hidden: true })).getByText("Açıklama")).toBeTruthy();
+    fireEvent.click(within(dialog).getByText("Standart sıra"));
+    expect(within(within(dialog).getByRole("region", { name: "Alt alan", hidden: true })).getByText("Açıklama")).toBeTruthy();
+  });
+
+  it("does not carry an unsaved layout or copy across an identity change", async () => {
+    api.mockImplementation(async () => ({ kind: "sales-order", defaultTemplateId: null, templates: [] }));
+    const view = render(<CommercePrintButton token="first" kind="sales-order" data={sample} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    let dialog = screen.getByRole("dialog", { hidden: true });
+    fireEvent.click(await within(dialog).findByText("Firma tasarımı oluştur"));
+    fireEvent.change(within(dialog).getByLabelText("Firma tasarımı adı"), { target: { value: "İlk taslak" } });
+    view.rerender(<CommercePrintButton token="second" kind="sales-order" data={sample} canManage={false} />);
+    dialog = screen.getByRole("dialog", { hidden: true });
+    expect(within(dialog).queryByLabelText("Firma tasarımı adı")).toBeNull();
+    expect(within(dialog).queryByText("Firma tasarımı oluştur")).toBeNull();
+    expect(api.mock.calls.filter((call) => call[2]?.method)).toHaveLength(0);
   });
 });

@@ -382,6 +382,16 @@
   #root .belge-template-page .belge-fields { --nx-document-header-control-h: max(44px, var(--nx-tpl-control-h)); }
 }
 
+/* Use the record field height for both plain and compound controls in sales quotes. */
+#root .belge-template-page [data-quote-header]
+  :is(.belge-field-control > :is(input:not(.searchable-record-validity), select, .searchable-record-trigger, .belge-field-open, .belge-field-link),
+      .erp-date-input > input, .tenant-page-lookup-control > input) {
+  --nx-quote-header-control-h: max(var(--nx-record-field-h), var(--nx-document-header-control-h));
+  box-sizing: border-box;
+  block-size: var(--nx-quote-header-control-h);
+  min-block-size: var(--nx-quote-header-control-h);
+}
+
 /* Stock is the primary field in document lines. Keep the scroll inside the table on narrow workspaces. */
 .belge-template-page [data-grid="belge-satirlar"],
 .belge-template-page [data-grid="belge-satirlar"] .tenant-page-table-scroll { min-width: 0; }
@@ -600,4 +610,20 @@
   height: var(--nx-record-field-h, 40px);
   min-height: var(--nx-record-field-h, 40px);
   min-width: 0;
+}
+
+/* Quote units stay inside the shared grid at narrow widths; the popup can show longer codes and errors. */
+.belge-template-page[data-quote-unit-layout] td[data-column="unitCode"] :is(.tenant-page-lookup, .tenant-page-lookup-control) {
+  width: 100%;
+  min-width: 0;
+}
+.belge-template-page[data-quote-unit-layout] .is-compact-floating .tenant-page-lookup-list {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overscroll-behavior: contain;
+}
+.belge-template-page[data-quote-unit-layout] .is-compact-floating .tenant-page-lookup-list :is(li, li > span) {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

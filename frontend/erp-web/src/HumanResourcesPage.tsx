@@ -723,6 +723,7 @@ export default function HumanResourcesPage({
   role,
   locale = "tr",
   initialSection = "employees",
+  rulesOnly = false,
   recordParamPage,
   onNavigate,
 }: {
@@ -730,14 +731,16 @@ export default function HumanResourcesPage({
   role: string;
   locale?: "tr" | "en";
   /** Opening tab; the hr-* system page keys open their own tab when they render this legacy screen. */
-  initialSection?: "employees" | "leave" | "attendance" | "report" | "rules" | "calendar";
+  initialSection?: Section;
+  /** The standalone Rules route never loads or renders other payroll or HR data. */
+  rulesOnly?: boolean;
   onNavigate?: (page: string) => void;
   /** Sekme anahtarı (`hr-employee-create`): sistem personel listesinin `employeeId` sayfa parametresi o personeli açar. */
   recordParamPage?: string;
 }) {
   const isEn = locale === "en",
     admin = role === "TenantAdmin";
-  const [section, setSection] = useState<Section>(initialSection === "report" && !admin ? "employees" : initialSection),
+  const [section, setSection] = useState<Section>(rulesOnly ? "rules" : initialSection === "report" && !admin ? "employees" : initialSection),
     [employees, setEmployees] = useState<Employee[]>([]),
     [leaves, setLeaves] = useState<Leave[]>([]),
     [attendance, setAttendance] = useState<Attendance[]>([]),
@@ -1039,6 +1042,10 @@ export default function HumanResourcesPage({
     setLoading(true);
     setError("");
     try {
+      if (rulesOnly) {
+        setRules(admin ? await request<RuleSet[]>(token, "/api/hr/payroll/rule-sets/") : []);
+        return;
+      }
       const [e, l, a, r, compAccess] = await Promise.all([
         request<Employee[]>(token, "/api/hr/employees/"),
         request<Leave[]>(token, "/api/hr/leave-requests/"),
@@ -1117,8 +1124,9 @@ export default function HumanResourcesPage({
   }
   useEffect(() => {
     void reload();
-  }, [token]);
+  }, [token, admin, rulesOnly]);
   useEffect(() => {
+    if (rulesOnly) return;
     let cancelled = false;
     void request<{ fields: EmployeeScreenField[] }>(
       token,
@@ -1142,8 +1150,9 @@ export default function HumanResourcesPage({
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, rulesOnly]);
   useEffect(() => {
+    if (rulesOnly) return;
     let cancelled = false;
     void request<{ fields: EmployeeScreenField[] }>(
       token,
@@ -1175,8 +1184,9 @@ export default function HumanResourcesPage({
     return () => {
       cancelled = true;
     };
-  }, [token, isEn]);
+  }, [token, isEn, rulesOnly]);
   useEffect(() => {
+    if (rulesOnly) return;
     let cancelled = false;
     void request<{ fields: EmployeeScreenField[] }>(
       token,
@@ -1207,8 +1217,9 @@ export default function HumanResourcesPage({
     return () => {
       cancelled = true;
     };
-  }, [token, isEn]);
+  }, [token, isEn, rulesOnly]);
   useEffect(() => {
+    if (rulesOnly) return;
     let cancelled = false;
     const load = async (
       key: string,
@@ -1278,7 +1289,7 @@ export default function HumanResourcesPage({
     return () => {
       cancelled = true;
     };
-  }, [token, isEn]);
+  }, [token, isEn, rulesOnly]);
   function resetEmployeeCreate() {
     setCode("");
     setName("");
@@ -2703,7 +2714,7 @@ export default function HumanResourcesPage({
           ],
         ]
       : []),
-    ["rules", tr("Bordro kural setleri", "Payroll rule sets")],
+    ...(!onNavigate ? [["rules", tr("Bordro kural setleri", "Payroll rule sets")] as [Section, string]] : []),
     ...(admin
       ? [
           ["calendar", tr("İşyeri ve takvim", "Workplaces & calendars")] as [
@@ -2728,7 +2739,7 @@ export default function HumanResourcesPage({
     setHrCurrent(null);
     setHrCreating(false);
     setSection(next);
-    const page = ({ employees: "hr-employees", leave: "hr-leave-requests", attendance: "hr-attendance", report: "hr-period-summary", rules: "human-resources" } as Partial<Record<Section, string>>)[next];
+    const page = ({ employees: "hr-employees", leave: "hr-leave-requests", attendance: "hr-attendance", report: "hr-period-summary" } as Partial<Record<Section, string>>)[next];
     if (page) onNavigate?.(page);
   };
   const focusCreateForm = (id: string) => {
@@ -2753,7 +2764,10 @@ export default function HumanResourcesPage({
               ? payrollRuns.length
               : null;
   const sectionDescription =
-    section === "employees"
+    rulesOnly ? tr("Firmanın bordro kural setleri ve sürümleri.", "Company payroll rule sets and versions.") :
+    section === "compensation" || section === "runs"
+      ? tr("Ücret kayıtları ve bordro taslakları.", "Compensation records and payroll drafts.")
+      : section === "employees"
       ? tr(
           "Yalnız temel iş bilgileri tutulur. Kimlik, banka ve sağlık bilgileri istenmez.",
           "Only basic work details are stored. No national ID, banking or health data is requested.",
@@ -3280,14 +3294,16 @@ export default function HumanResourcesPage({
     <div className="hr-page list-v2" aria-busy={loading || busy}>
       <PageCommandsSlot commands={hrCommands} />
       <ListPageHeader
-        title={section === "attendance" ? tr("Puantaj", "Attendance")
+        title={rulesOnly ? tr("Bordro Kural Setleri", "Payroll Rule Sets")
+          : section === "compensation" || section === "runs" ? tr("Bordro ve ücret", "Payroll and pay")
+          : section === "attendance" ? tr("Puantaj", "Attendance")
           : section === "leave" ? tr("İzin talepleri", "Leave requests")
             : section === "report" ? tr("Dönem özeti", "Period summary")
               : tr("Personel", "Employees")}
         description={sectionDescription}
         count={loading ? null : sectionCount}
       />
-      <div
+      {!rulesOnly && <div
         className="hr-tabs"
         role="tablist"
         aria-label={tr(
@@ -3329,7 +3345,14 @@ export default function HumanResourcesPage({
             )}
           </button>
         ))}
-      </div>
+      </div>}
+      {!rulesOnly && admin && onNavigate && (section === "compensation" || section === "runs") && (
+        <div className="hr-payroll-rule-navigation">
+          <button type="button" className="secondary" onClick={() => onNavigate("hr-payroll-rule-sets")}>
+            {tr("Bordro Kural Setleri", "Payroll Rule Sets")}
+          </button>
+        </div>
+      )}
       {error && !(section === "employees" && creatingEmployee) && (
         <div className="hr-alert" role="alert">
           <span>{error}</span>
@@ -3352,9 +3375,9 @@ export default function HumanResourcesPage({
       )}
       <div
         id="hr-panel-content"
-        role="tabpanel"
-        aria-labelledby={`hr-tab-${section}`}
-        tabIndex={0}
+        role={rulesOnly ? undefined : "tabpanel"}
+        aria-labelledby={rulesOnly ? undefined : `hr-tab-${section}`}
+        tabIndex={rulesOnly ? undefined : 0}
         className="hr-content"
       >
         {loading ? (

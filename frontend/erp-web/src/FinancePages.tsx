@@ -1,6 +1,6 @@
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { lazy, useEffect, useRef, useState } from "react";
-import { Info, X } from "lucide-react";
+import { FileText, Info, X } from "lucide-react";
 import { api, parseBankStatementCsv, localDateString } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
 import AdvancedDataGrid from "./AdvancedDataGrid";
@@ -43,9 +43,11 @@ import {
   RequiredMark,
 } from "./record-form/RecordForm";
 import "./finance-record-forms.css";
+import "./finance/bank-statement-import.css";
 
 const CashForecastPanel = lazy(() => import("./CashForecastPanel"));
 const ExchangeRatesPage = lazy(() => import("./ExchangeRatesPage"));
+const statementAmountText = (value: number) => value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const FxRevaluationPage = lazy(() => import("./FxRevaluationPage"));
 const GeneralLedgerPage = lazy(() => import("./GeneralLedgerPage"));
 const Tms7CashFlowPage = lazy(() => import("./Tms7CashFlowPage"));
@@ -201,6 +203,8 @@ function FinancePage({
   const [editingAccount, setEditingAccount] = useState<FinancialAccount | null>(null);
   const [activeAccountSection, setActiveAccountSection] = useState("identity");
   const statementImportDialog = useRef<HTMLDialogElement>(null);
+  const statementFileVersion = useRef(0);
+  const statementImportPending = useRef(false);
   const stayAfterAccountSave = useRef(false);
   const [code, setCode] = useState(""),
     [name, setName] = useState(""),
@@ -215,7 +219,14 @@ function FinancePage({
     [statementLines, setStatementLines] = useState<BankStatementInputLine[]>(
       [],
     ),
-    [statementFileName, setStatementFileName] = useState("");
+    [statementFileName, setStatementFileName] = useState(""),
+    [statementFileReading, setStatementFileReading] = useState(false);
+  const statementBank = accounts.find(account => account.id === statementAccountId && account.type === "Bank" && account.isActive);
+  const statementPreview = statementLines.reduce((totals, line) => {
+    if (line.signedAmount > 0) totals.inflow += line.signedAmount;
+    else totals.outflow -= line.signedAmount;
+    return totals;
+  }, { inflow: 0, outflow: 0 });
   const [movementOpen, setMovementOpen] = useState(false),
     [transferOpen, setTransferOpen] = useState(false),
     [movementDirection, setMovementDirection] = useState<"Inflow" | "Outflow">(
@@ -645,6 +656,8 @@ function FinancePage({
   }
   async function importStatement(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || statementImportPending.current || !statementBank || !statementFileName || statementFileReading || !statementLines.length) return;
+    statementImportPending.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -664,8 +677,7 @@ function FinancePage({
           }),
         },
       );
-      setStatementLines([]);
-      setStatementFileName("");
+      clearStatementFile();
       setStatementImportOpen(false);
       setNotice(
         "Banka ekstresi aktarıldı; otomatik eşleştirme başlatabilirsiniz.",
@@ -674,6 +686,7 @@ function FinancePage({
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      statementImportPending.current = false;
       setBusy(false);
     }
   }
@@ -763,17 +776,35 @@ function FinancePage({
       setBusy(false);
     }
   }
+  function clearStatementFile() {
+    statementFileVersion.current++;
+    setStatementFileReading(false);
+    setStatementLines([]);
+    setStatementFileName("");
+  }
+  function closeStatementImport() {
+    if (busy || statementImportPending.current) return;
+    clearStatementFile();
+    setError("");
+    setStatementImportOpen(false);
+  }
   async function handleStatementFile(file: File | null) {
-    if (!file) return;
+    if (!file || busy) return;
+    clearStatementFile();
+    const version = statementFileVersion.current;
+    setStatementFileReading(true);
     setError("");
     try {
       const parsed = parseBankStatementCsv(await file.text());
+      if (version !== statementFileVersion.current) return;
+      if (!parsed.length) throw new Error("CSV dosyasında hareket satırı bulunamadı.");
       setStatementLines(parsed);
       setStatementFileName(file.name);
     } catch (e) {
+      if (version !== statementFileVersion.current) return;
       setError((e as Error).message);
-      setStatementLines([]);
-      setStatementFileName("");
+    } finally {
+      if (version === statementFileVersion.current) setStatementFileReading(false);
     }
   }
   const ledgerViews: Partial<
@@ -876,7 +907,7 @@ function FinancePage({
           onNavigate={onNavigate}
         />
       )}
-      {error && !accountFormOpen && !(section === "finance-statements" && statementDetail) && (
+      {error && !accountFormOpen && !statementImportOpen && !(section === "finance-statements" && statementDetail) && (
         <div className="alert inline-alert">
           {error}
           <button onClick={() => setError("")}>
@@ -1217,59 +1248,34 @@ function FinancePage({
       )}
       <dialog
         ref={statementImportDialog}
-        className="finance-form-dialog finance-statement-dialog fin-rf-dialog"
+        className="finance-form-dialog finance-statement-dialog fin-rf-dialog bank-import-dialog"
+        aria-label="Banka ekstresi içe aktar"
         onCancel={(event) => {
           event.preventDefault();
-          setStatementImportOpen(false);
+          closeStatementImport();
         }}
         onClick={(event) => {
-          if (event.target === event.currentTarget)
-            setStatementImportOpen(false);
+          if (event.target === event.currentTarget) closeStatementImport();
         }}
       >
         {statementImportOpen && (
           <RecordFormPage
             variant="dialog"
+            dialogActions="footer"
+            className="bank-import-form"
             title="Banka ekstresi içe aktar"
-            subtitle={<span>{accounts.find((account) => account.id === statementAccountId)?.name ?? "Banka hesabı seçilmedi"} · {periodStart} – {periodEnd}</span>}
+            subtitle={<span>Banka Ekstreleri / CSV içe aktarma</span>}
             mode="create"
             busy={busy}
             saveLabel="Ekstreyi aktar"
-            onSubmit={(event) => {
-              if (!statementAccountId || !statementFileName) {
-                event.preventDefault();
-                return;
-              }
-              void importStatement(event);
-            }}
-            onCancel={() => {
-              if (!busy) setStatementImportOpen(false);
-            }}
+            saveDisabledReason={!statementBank ? "Banka hesabı seçin." : statementFileReading ? "CSV dosyası okunuyor." : !statementFileName ? "CSV dosyası seçin." : undefined}
+            onSubmit={event => void importStatement(event)}
+            onCancel={closeStatementImport}
             error={error}
             onDismissError={() => setError("")}
-            status={
-              <span>
-                {statementFileName
-                  ? `${statementFileName} · ${statementLines.length} satır okundu`
-                  : "CSV başlıkları date, amount, description; reference ve externalId alanları isteğe bağlıdır."}
-              </span>
-            }
-            aside={statementAccountId ? <aside className="fin-rf-context" aria-label="Banka hesabı bağlamı"><h3>Seçilen banka hesabı</h3><dl><div><dt>Hesap</dt><dd>{accounts.find((account) => account.id === statementAccountId)?.code ?? "—"} · {accounts.find((account) => account.id === statementAccountId)?.name ?? "—"}</dd></div><div><dt>Döviz</dt><dd>{accounts.find((account) => account.id === statementAccountId)?.currencyCode ?? "—"}</dd></div><div><dt>Bakiye</dt><dd>{accounts.find((account) => account.id === statementAccountId)?.balance.toLocaleString("tr-TR") ?? "—"}</dd></div></dl></aside> : undefined}
           >
-            <div className="fin-rf-bar">
-              <p className="fin-rf-hint">
-                İmzalı tutar kullanın: pozitif giriş, negatif çıkış. Bakiye
-                toplamı API tarafından doğrulanır.
-              </p>
-              <a
-                className="link-button"
-                href="data:text/csv;charset=utf-8,date%2Camount%2Cdescription%2Creference%2CexternalId%0A2026-10-01%2C1250.00%2CM%C3%BC%C5%9Fteri%20tahsilat%C4%B1%2CREF-01%2CTX-001%0A2026-10-02%2C-25.00%2CBanka%20masraf%C4%B1%2CREF-02%2CTX-002"
-                download="banka-ekstresi-ornek.csv"
-              >
-                CSV örneği indir
-              </a>
-            </div>
-            <RecordFormGroup title="Ekstre Kimliği" bodyClassName="fin-rf-grid-2">
+            <div className="bank-import-identity" role="group" aria-label="Ekstre kimliği">
+              <div className="bank-import-field">
               <label>
                 <span>
                   Banka hesabı
@@ -1291,22 +1297,31 @@ function FinancePage({
                     ))}
                 </select>
               </label>
-              <label>
+              {statementBank && <small>Hesap bakiyesi: {statementAmountText(statementBank.balance)} {statementBank.currencyCode}</small>}
+              </div>
+              <div className="bank-import-field">
+              <label className="bank-import-file-field">
                 <span>
                   CSV dosyası
                   <RequiredMark />
                 </span>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={(e) =>
-                    void handleStatementFile(e.target.files?.[0] || null)
-                  }
-                  required
-                />
+                <span className="bank-import-file-control">
+                  <span className="bank-import-file-name" title={statementFileName || undefined} aria-live="polite">
+                    <FileText size={16} aria-hidden="true" />
+                    <span>{statementFileReading ? "Dosya okunuyor…" : statementFileName || "Dosya seçilmedi"}</span>
+                  </span>
+                  <span className="bank-import-file-action" aria-hidden="true">{statementFileName ? "Dosyayı değiştir" : "Dosya seç"}</span>
+                  <input type="file" accept=".csv,text/csv" required disabled={busy}
+                    aria-label="CSV dosyası" onChange={e => void handleStatementFile(e.target.files?.[0] || null)} />
+                </span>
               </label>
-            </RecordFormGroup>
-            <RecordFormGroup title="Dönem ve Bakiyeler" bodyClassName="fin-rf-grid-4">
+              <a className="bank-import-template-link" href="data:text/csv;charset=utf-8,date%2Camount%2Cdescription%2Creference%2CexternalId%0A2026-10-01%2C1250.00%2CM%C3%BC%C5%9Fteri%20tahsilat%C4%B1%2CREF-01%2CTX-001%0A2026-10-02%2C-25.00%2CBanka%20masraf%C4%B1%2CREF-02%2CTX-002"
+                download="banka-ekstresi-ornek.csv">CSV örneği indir</a>
+              </div>
+            </div>
+            <section className="bank-import-period" aria-labelledby="bank-import-period-title">
+              <h2 id="bank-import-period-title">Dönem ve bakiyeler</h2>
+              <div className="bank-import-period-fields">
               <label>
                 <span>
                   Dönem başlangıcı
@@ -1361,8 +1376,33 @@ function FinancePage({
                   required
                 />
               </label>
-            </RecordFormGroup>
-            {statementLines.length > 0 && <section className="dd-box" aria-label="İçe alınacak satırlar"><h3>İçe alınacak satırlar</h3><div className="nx-record-grid-frame"><AdvancedDataGrid gridId="finance.bank-statement.import-preview" aria-label="İçe alınacak satırlar" className="customer-table" embedded workspaceSettings fillColumns hideSearch hideFilters hideColumnChooser hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}><table><thead><tr><th>Tarih</th><th>Açıklama</th><th className="nx-num">Giriş</th><th className="nx-num">Çıkış</th></tr></thead><tbody>{statementLines.slice(0, 8).map((line, index) => <tr key={`${line.transactionDate}-${index}`}><td>{line.transactionDate}</td><td>{line.description || "—"}</td><td className="nx-num">{line.signedAmount > 0 ? line.signedAmount.toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td><td className="nx-num">{line.signedAmount < 0 ? Math.abs(line.signedAmount).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td></tr>)}</tbody></table></AdvancedDataGrid></div><div className="fin-rf-summary"><span>{statementLines.length} satır · Giriş {statementLines.filter((line) => line.signedAmount > 0).reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} · Çıkış {Math.abs(statementLines.filter((line) => line.signedAmount < 0).reduce((sum, line) => sum + line.signedAmount, 0)).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</span><strong>Net {statementLines.reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</strong></div></section>}
+              </div>
+            </section>
+            {statementLines.length > 0 && <section className="bank-import-preview" aria-labelledby="bank-import-preview-title">
+              <header><h2 id="bank-import-preview-title">İçe alınacak satırlar</h2><small>{statementLines.length.toLocaleString("tr-TR")} satır okundu{statementLines.length > 8 ? " · İlk 8 satır gösteriliyor" : ""}</small></header>
+              <div className="bank-import-preview-frame">
+                <AdvancedDataGrid gridId="finance.bank-statement.import-preview" aria-label="İçe alınacak satırlar" className="customer-table"
+                  embedded workspaceSettings fillColumns initialColumnWidths={[84, 112, 62, 62]} minimumColumnWidths={[84, 100, 62, 62]}
+                  hideSearch hideFilters hideColumnChooser hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}>
+                  <table><thead><tr><th>Tarih</th><th>Açıklama</th><th className="nx-num">Giriş</th><th className="nx-num">Çıkış</th></tr></thead>
+                    <tbody>{statementLines.slice(0, 8).map((line, index) => <tr key={`${line.transactionDate}-${index}`}>
+                      <td>{line.transactionDate.split("-").reverse().join(".")}</td><td>{line.description || "—"}</td>
+                      <td className="nx-num">{line.signedAmount > 0 ? statementAmountText(line.signedAmount) : "—"}</td>
+                      <td className="nx-num">{line.signedAmount < 0 ? statementAmountText(-line.signedAmount) : "—"}</td>
+                    </tr>)}</tbody>
+                  </table>
+                </AdvancedDataGrid>
+                <div className="bank-import-totals">
+                  <span>Toplam giriş <strong>{statementAmountText(statementPreview.inflow)}</strong></span>
+                  <span>Toplam çıkış <strong>{statementAmountText(statementPreview.outflow)}</strong></span>
+                  <span>Net <strong>{statementAmountText(statementPreview.inflow - statementPreview.outflow)}{statementBank ? ` ${statementBank.currencyCode}` : ""}</strong></span>
+                </div>
+              </div>
+            </section>}
+            <div className="bank-import-help">
+              <p>CSV başlıkları: date, amount, description. reference ve externalId isteğe bağlıdır.</p>
+              <p>Pozitif tutar giriş, negatif tutar çıkıştır. Bakiye aktarımda doğrulanır.</p>
+            </div>
           </RecordFormPage>
         )}
       </dialog>

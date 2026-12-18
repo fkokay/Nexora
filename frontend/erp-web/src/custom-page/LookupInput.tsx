@@ -66,7 +66,7 @@ export function lookupOptionsWithValue(props: Record<string, unknown>, state: Qu
  * Arama kutusu (combobox). Seçimde etiket saklanır; değer dışarıdan değişirse (varsayılan, setInput) eşleşen seçeneğin
  * etiketi, eşleşme yoksa ham değer gösterilir; değer hiçbir zaman seçeneklere göre temizlenmez.
  */
-export function LookupInput({ inputId, label, raw, onChange, onSearch, options, loading, error, allowClear, disabled, placeholder, selected, appearance = "search", ariaLabel, floating = false, onOpen }: {
+export function LookupInput({ inputId, label, raw, onChange, onSearch, options, loading, error, allowClear, disabled, placeholder, selected, appearance = "search", ariaLabel, floating = false, compactFloating = false, onOpen }: {
   inputId: string; label: string; raw: string; onChange: (value: string, row: Record<string, unknown> | null, label: string) => void;
   onSearch: (text: string) => void; options: LookupOption[];
   loading: boolean; error?: string; allowClear: boolean; disabled: boolean; placeholder: string;
@@ -84,6 +84,8 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
    * aşağıda yer yoksa girişin üstüne açılır. Düzenlenebilir tablonun seçim hücreleri kullanır.
    */
   floating?: boolean;
+  /** Dense document cell: bound the popup to the viewport and keep lookup errors out of the row layout. */
+  compactFloating?: boolean;
   /** Liste açılırken bir kez: seçeneklerini yazmadan da gösterecek çağıran ilk listeyi burada ister. */
   onOpen?: () => void;
 }) {
@@ -94,6 +96,8 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
   const [localChosen, setChosen] = useState<{ value: string; label: string } | null>(null);
   const chosen = selected !== undefined ? selected : localChosen;
   const listId = `${inputId}-listbox`;
+  const packed = floating && compactFloating;
+  const errorId = `${listId}-error`;
   const controlRef = useRef<HTMLDivElement>(null);
   const [floatStyle, setFloatStyle] = useState<CSSProperties | undefined>(undefined);
   const display = chosen && chosen.value === raw ? chosen.label : options.find((option) => option.value === raw)?.label ?? raw;
@@ -149,22 +153,27 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
       if (!rect) return;
       const below = window.innerHeight - rect.bottom;
       const up = below < 220 && rect.top > below;
-      const width = Math.max(rect.width, 220);
+      const width = packed
+        ? Math.max(0, Math.min(window.innerWidth - 8, Math.max(rect.width, 240)))
+        : Math.max(rect.width, 220);
       const left = Math.max(4, Math.min(rect.left, window.innerWidth - width - 4));
-      setFloatStyle({ position: "fixed", left, width, right: "auto", maxHeight: Math.max(120, Math.min(260, (up ? rect.top : below) - 8)),
+      const available = (up ? rect.top : below) - 8;
+      setFloatStyle({ position: "fixed", left, width, right: "auto",
+        maxHeight: packed ? Math.max(0, Math.min(260, available)) : Math.max(120, Math.min(260, available)),
         ...(up ? { top: "auto", bottom: window.innerHeight - rect.top + 2 } : { top: rect.bottom + 2, bottom: "auto" }) });
     };
     place();
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
-  }, [floating, listOpen]);
+  }, [floating, listOpen, packed]);
 
-  return <div className={`tenant-page-lookup${isSelect ? " is-select" : ""}`}>
+  return <div className={`tenant-page-lookup${isSelect ? " is-select" : ""}${packed ? " is-compact-floating" : ""}`}>
     {label && <label htmlFor={inputId}><span>{label}</span></label>}
     <div className="tenant-page-lookup-control" ref={controlRef}>
       <input id={inputId} type="text" role="combobox" autoComplete="off" aria-label={label || ariaLabel || undefined} aria-autocomplete="list" aria-expanded={listOpen} aria-controls={listId}
-        aria-activedescendant={active} disabled={disabled} placeholder={placeholder} value={text ?? display}
+        aria-activedescendant={active} aria-describedby={packed && listOpen && error ? errorId : undefined}
+        title={packed && display ? display : undefined} disabled={disabled} placeholder={placeholder} value={text ?? display}
         onChange={(event) => { setText(event.target.value); setOpen(true); setHighlight(-1); onSearch(event.target.value); }}
         onClick={() => { if (!disabled) show(); }}
         onFocus={isSelect ? (event) => event.currentTarget.select() : undefined}
@@ -175,6 +184,7 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
       {/* Listeye (kaydırma çubuğu dahil) basmak girişi bulanıklaştırıp listeyi kapatmasın. */}
       {listOpen && <ul id={listId} role="listbox" className={`tenant-page-lookup-list${floating ? " is-floating" : ""}`} style={floatStyle} aria-label={label || ariaLabel || undefined} onMouseDown={(event) => event.preventDefault()}>
         {loading ? <li className="tenant-page-lookup-state" role="status">Aranıyor…</li>
+          : packed && error ? <li className="tenant-page-lookup-state" role="presentation"><span id={errorId} role="alert">{error}</span></li>
           : options.length === 0 ? <li className="tenant-page-lookup-state" role="status">Sonuç bulunamadı.</li>
             : options.map((option, index) => <li key={`${index}-${option.value}`} id={`${inputId}-option-${index}`} role="option"
               aria-selected={option.value === raw} className={index === highlight ? "is-active" : undefined}
@@ -183,6 +193,6 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
             </li>)}
       </ul>}
     </div>
-    {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
+    {error && !packed && <small className="tenant-page-input-error" role="alert">{error}</small>}
   </div>;
 }

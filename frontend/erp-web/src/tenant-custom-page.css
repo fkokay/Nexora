@@ -426,6 +426,12 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 /* Zorunlu giriş işareti: etiketten sonra "*" (erişilebilir ad değişmez; zorunluluk `required`/aria ile bildirilir). */
 .tenant-page-input.is-required > label > span::after,
 .tenant-page-input.is-required .tenant-page-lookup > label > span::after { content: " *"; color: var(--nx-bad); font-weight: 600; }
+.attendance-employee-field { display: grid; gap: 5px; }
+.attendance-employee-field > label { color: var(--nx-text); font: 600 12.5px var(--nx-font); }
+#root .app-shell .tenant-page-dialog .attendance-employee-field > .searchable-record-trigger {
+  height: var(--nx-control-h); min-height: var(--nx-control-h); border-radius: var(--nx-radius-control); font: 400 12.5px var(--nx-font);
+}
+#root .app-shell .tenant-page-dialog .attendance-employee-field.is-invalid > .searchable-record-trigger { border-color: var(--nx-bad) !important; }
 /* Süzgeç çipleri — taslak `.chips`/`.chip`; ✕ ve Temizle düğmeleri eski kabuk `.content button` kuralını ezmek için önekli */
 .tenant-page-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tenant-page-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--nx-primary) 30%, var(--nx-surface)); border-radius: 999px; color: var(--nx-primary-strong); background: var(--nx-primary-soft); font-size: 12px; line-height: 1.6; }
@@ -732,4 +738,44 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
   #root .app-shell [data-attendance-filters] .list-workspace-filters {
     max-height: min(380px, 55dvh);
   }
+}
+
+/* İzin Talepleri standardı: a single full-width column of labeled, equal-height controls. */
+#root .app-shell [data-hr-leave-filters] .list-workspace-filters [data-component="suzgecSecimleri"] :is(
+  .tenant-page-form-card, .tenant-page-form-card-grid, .tenant-page-form-card-cell, .tenant-page-input, .erp-date-input, .searchable-record-trigger
+) {
+  inline-size: 100%;
+  max-inline-size: none;
+  min-inline-size: 0;
+}
+#root .app-shell [data-hr-leave-filters] [data-component="suzgecSecimleri"]
+  :is(.tenant-page-input > label, .hr-leave-employee-filter) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+#root .app-shell [data-hr-leave-filters] [data-component="suzgecSecimleri"]
+  :is(.tenant-page-input select, .erp-date-input, .erp-date-input > input, .searchable-record-trigger) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 36px;
+  min-block-size: 36px;
+}
+@media (max-width: 879px) {
+  #root .app-shell [data-hr-leave-filters] .list-workspace-filters {
+    max-height: min(420px, 58dvh);
+  }
+}
+/* Maliyet analizi: keep the required date inputs aligned in the existing filter panel. */
+#root .app-shell [data-cost-variance-filters] .list-workspace-filters [data-component="parametreler"]
+  :is(.tenant-page-form-card-grid, .tenant-page-form-card-cell, .tenant-page-input, .tenant-page-input > label, .erp-date-input) {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+}
+#root .app-shell [data-cost-variance-filters] .list-workspace-filters [data-component="parametreler"]
+  :is(.erp-date-input, .erp-date-input > input) {
+  box-sizing: border-box;
+  block-size: 36px;
+  min-block-size: 36px;
 }

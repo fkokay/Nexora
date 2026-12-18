@@ -195,7 +195,7 @@ export default function InventoryStockCountPage({token}:{token:string}) {
   return <div className="nx-count-page list-v2" ref={formRoot} aria-busy={busy}>
     <PageCommandsSlot commands={{refresh:busy?{disabledReason:"İşlem sürüyor"}:{run:refresh},
       ...(editable?{save:busy||invalid?{disabledReason:"Miktarları kontrol edin"}:{run:()=>save(false)}}:{})}}/>
-    <ListPageHeader title="Stok Sayımı" description="Tek depo ve rafta fiziksel sayım"
+    <ListPageHeader listTitle={false} title="Stok Sayımı" description="Tek depo ve rafta fiziksel sayım"
       titleAside={count?<span className="nx-count-status">{states[count.status]}</span>:undefined}>
       {editable?saveButton(false):count&&rights.create?<button type="button" className="secondary" disabled={busy} onClick={fresh}><Plus size={16}/> Yeni sayım</button>:null}
     </ListPageHeader>

@@ -16,3 +16,20 @@
   box-shadow: none;
   overflow: visible;
 }
+
+/* Optional summary strip: equal cards on one row, with its own keyboard-scroll surface on small screens. */
+.free-template-page .free-section-summary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(180px, 1fr);
+  gap: 14px;
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+.free-template-page .free-section-summary:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: -2px;
+}
+.free-template-page .free-section-summary .tenant-page-metric { min-block-size: 100%; align-items: flex-start; }
+.free-template-page .free-section-summary .tenant-metric-body { overflow-wrap: anywhere; }

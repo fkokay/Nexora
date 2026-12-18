@@ -16,7 +16,7 @@ vi.mock("../authApi",()=>({authenticatedFetch:vi.fn(async(url:string,_token:stri
   const method=init?.method??"GET";calls.push({url,method,body:init?.body?JSON.parse(String(init.body)):null});
   if(url.endsWith("/complete") && completionRequest) return completionRequest();
   if(url.startsWith("/api/manufacturing/operations")) return new Response(JSON.stringify(operationRows),{status:200});
-  if(url.startsWith("/api/manufacturing/oee")) return new Response(JSON.stringify(oeePayload),{status:200});
+  if(url.startsWith("/api/manufacturing/oee")) return new Response(JSON.stringify(typeof oeePayload === "function" ? await oeePayload(url) : oeePayload),{status:200});
   if(url.startsWith("/api/manufacturing/capacity-load")) {
     const payload = typeof capacityPayload === "function" ? await capacityPayload(url) : capacityPayload;
     return new Response(JSON.stringify(payload), { status: 200 });
@@ -48,11 +48,39 @@ describe("manufacturing workbench pages",()=>{
     const grid=screen.getByRole("table",{name:"Operasyon kuyruğu kayıtları"}).closest(".advanced-grid") as HTMLElement;
     const filters=screen.getByRole("group",{name:"Operasyon kuyruğu süzgeçleri"});
     expect(grid.classList.contains("advanced-grid")).toBe(true);
-    expect(filters.classList.contains("nx-filter-panel")).toBe(true);
+    expect(filters.closest(".list-workspace-filters")).not.toBeNull();
+    const workspace = grid.closest(".native-list-page");
+    expect(workspace).not.toBeNull();
+    expect(workspace?.querySelectorAll(".advanced-grid")).toHaveLength(1);
     expect(container.querySelector(".nx-summary-row")!.compareDocumentPosition(filters)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(grid).getByRole("button",{name:"Başlat"}));
     await waitFor(()=>expect(calls.filter(x=>x.url.startsWith("/api/manufacturing/operations")).length).toBeGreaterThanOrEqual(2));
     expect(calls.some(x=>x.method==="POST"&&x.url==="/api/manufacturing/orders/order1/operations/op1/start")).toBe(true);
+  });
+  it("uses a single searchable shared grid without changing the default queue order or blocked actions", async () => {
+    operationRows = [
+      row("Planned", { id: "op-locked", orderCode: "UE-LOCK", productName: "İmalat seti", canStart: false, startBlockedReason: "Önceki operasyon bitmedi." }),
+      row("InProgress", { id: "op-progress", orderCode: "UE-PROGRESS", productName: "Kesim seti", canComplete: false }),
+      row("Completed", { id: "op-completed", orderCode: "UE-DONE" }),
+    ];
+    render(<OperationsPage token="token" onNavigate={() => {}} />);
+    const table = await screen.findByRole("table", { name: "Operasyon kuyruğu kayıtları" });
+    await within(table).findByText("UE-LOCK");
+    expect(within(table).getAllByRole("button", { name: /UE-/ }).map(button => button.textContent)).toEqual(["UE-LOCK", "UE-PROGRESS", "UE-DONE"]);
+    const start = within(table).getByRole("button", { name: "Başlat" }) as HTMLButtonElement;
+    const complete = within(table).getByRole("button", { name: "Tamamla" }) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    expect(start.title).toBe("Önceki operasyon bitmedi.");
+    expect(complete.disabled).toBe(true);
+    fireEvent.click(start); fireEvent.click(complete);
+    const search = screen.getByRole("searchbox", { name: "Kuyrukta ara" }) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "İMALAT ue-lock" } });
+    expect(within(table).queryByText("UE-PROGRESS")).toBeNull();
+    expect(within(table).getByText("UE-LOCK")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Filtreler" })).getByRole("button", { name: "Sıfırla" }));
+    expect(search.value).toBe("");
+    expect(within(table).getByText("UE-DONE")).toBeTruthy();
+    expect(calls.filter(call => call.method !== "GET")).toEqual([]);
   });
   it("submits the completion dialog fields in the existing request shape",async()=>{
     operationRows=[row("InProgress")]; render(<OperationsPage token="token" onNavigate={()=>{}}/>);
@@ -108,12 +136,43 @@ describe("manufacturing workbench pages",()=>{
     expect(setup.value).toBe("19");
     expect((inside.getByRole("button", { name: "Kaydet" }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it("shows completion totals and grouped scrap reasons",async()=>{
-    completionPayload={items:[{id:"o1",orderCode:"UE-11",completedAt:"2026-11-29T10:00:00Z",productCode:"M-1",productName:"Mamul",warehouseName:"Üretim",plannedQuantity:100,actualGoodQuantity:92,scrapQuantity:8,scrapRatePercent:8,scrapReason:"Hatalı kesim",unitCostBase:2.5}],page:1,pageSize:25,totalCount:1,orderCount:1,totalGoodQuantity:92,totalScrapQuantity:8,scrapRatePercent:8,scrapReasons:[{reason:"Hatalı kesim",orderCount:1,scrapQuantity:8}]};
-    render(<CompletionsPage token="token" onNavigate={()=>{}}/>);
-    expect((await screen.findAllByText("Hatalı kesim")).length).toBeGreaterThanOrEqual(2); expect((await screen.findAllByText("%8")).length).toBeGreaterThanOrEqual(1); expect((await screen.findAllByText("92")).length).toBeGreaterThanOrEqual(2); expect((await screen.findAllByText("8")).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("region",{name:"Fire nedenleri"})).toBeTruthy();
-    expect(screen.getByRole("table",{name:"Üretim bildirimi kayıtları"}).closest(".advanced-grid")).not.toBeNull();
+  it("uses one workspace grid at a time, with keyboard tabs and local-only fire reason search", async () => {
+    completionPayload = {
+      items: [{ id: "o1", orderCode: "UE-11", completedAt: "2026-11-29T10:00:00Z", productCode: "M-1", productName: "Mamul", warehouseName: "Üretim", plannedQuantity: 100, actualGoodQuantity: 92, scrapQuantity: 8, scrapRatePercent: 8, scrapReason: "Hatalı kesim", unitCostBase: 2.5 }],
+      page: 1, pageSize: 25, totalCount: 1, orderCount: 1, totalGoodQuantity: 92, totalScrapQuantity: 8, scrapRatePercent: 8,
+      scrapReasons: [{ reason: "Hatalı kesim", orderCount: 1, scrapQuantity: 7 }, { reason: "Ambalaj", orderCount: 1, scrapQuantity: 1 }],
+    };
+    const onNavigate = vi.fn();
+    const { container } = render(<CompletionsPage token="token" onNavigate={onNavigate} />);
+    const reportGrid = await screen.findByRole("table", { name: "Üretim bildirimi kayıtları" });
+    fireEvent.click(await within(reportGrid).findByRole("button", { name: "UE-11" }));
+    expect(onNavigate).toHaveBeenCalledWith("manufacturing-orders");
+    const summary = within(screen.getByLabelText("Üretim bildirimi özeti"));
+    expect(summary.getByText("92")).toBeTruthy();
+    expect(summary.getByText("%8")).toBeTruthy();
+    const firstTab = screen.getByRole("tab", { name: "Bildirimler", selected: true });
+    firstTab.focus();
+    fireEvent.keyDown(firstTab, { key: "ArrowRight" });
+    const reasonsTab = screen.getByRole("tab", { name: "Fire nedenleri", selected: true });
+    expect(document.activeElement).toBe(reasonsTab);
+    expect(screen.getByRole("tabpanel", { name: "Fire nedenleri" })).toBeTruthy();
+    const reasonGrid = await screen.findByRole("table", { name: "Fire nedenleri tablosu" });
+    expect(container.querySelectorAll(".advanced-grid")).toHaveLength(1);
+    expect(within(reasonGrid).getByText("Hatalı kesim")).toBeTruthy();
+    const priorCalls = calls.length;
+    fireEvent.change(screen.getByRole("searchbox", { name: "Fire nedeni ara" }), { target: { value: "amb" } });
+    expect(within(reasonGrid).getByText("Ambalaj")).toBeTruthy();
+    expect(within(reasonGrid).queryByText("Hatalı kesim")).toBeNull();
+    expect(calls).toHaveLength(priorCalls);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Yalnız fireli" }));
+    await waitFor(() => expect(calls.some(call => call.url.includes("onlyScrap=true") && !call.url.includes("amb"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    expect((screen.getByRole("searchbox", { name: "Fire nedeni ara" }) as HTMLInputElement).value).toBe("");
+    await within(reasonGrid).findByText("Hatalı kesim");
+    fireEvent.keyDown(reasonsTab, { key: "Home" });
+    await screen.findByRole("table", { name: "Üretim bildirimi kayıtları" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Bildirimler", selected: true }));
+    expect(calls.every(call => call.method === "GET")).toBe(true);
   });
   it("keeps one server pager and resets it when the completion filter changes",async()=>{
     completionPayload={items:[],page:1,pageSize:25,totalCount:41,orderCount:0,totalGoodQuantity:0,totalScrapQuantity:0,scrapRatePercent:0,scrapReasons:[]};
@@ -129,12 +188,56 @@ describe("manufacturing workbench pages",()=>{
   it("shows OEE indicators and work-center metrics, then filters and reloads when a row is selected",async()=>{
     oeePayload={from:"2026-11-01",to:"2026-11-30",workCenters:[{id:"wc1",code:"WC-1",name:"Kesim",isActive:true,availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,goodQuantity:90,scrapQuantity:10,availabilityPercent:40,performancePercent:125,qualityPercent:90,oeePercent:45,completedOperationCount:2,orderCount:1}],total:{availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,goodQuantity:90,scrapQuantity:10,availabilityPercent:40,performancePercent:125,qualityPercent:90,oeePercent:45,completedOperationCount:2,orderCount:1},daily:[{date:"2026-11-30",availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,oeePercent:45,completedOperationCount:2}]};
     const {container}=render(<OeePage token="token"/>);
-    expect(await screen.findByText("Verimlilik (OEE)")).toBeTruthy();expect(screen.getAllByText("%45").length).toBeGreaterThanOrEqual(1);expect(screen.getAllByText("%125").length).toBeGreaterThanOrEqual(1);expect(screen.getByText("WC-1")).toBeTruthy();expect(screen.getByText("Kesim")).toBeTruthy();
+    expect(await screen.findByText("WC-1")).toBeTruthy();expect(screen.getByText("Verimlilik (OEE)")).toBeTruthy();expect(screen.getAllByText("%45").length).toBeGreaterThanOrEqual(1);expect(screen.getAllByText("%125").length).toBeGreaterThanOrEqual(1);expect(screen.getByText("Kesim")).toBeTruthy();
     const filters=screen.getByRole("group",{name:"OEE süzgeçleri"});
-    expect(filters.classList.contains("nx-filter-panel")).toBe(true);
-    expect(container.querySelector(".nx-summary-row")!.compareDocumentPosition(filters)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("row")[1]);
+    expect(filters.classList.contains("moee-filters")).toBe(true);
+    expect(filters.compareDocumentPosition(container.querySelector(".moee-metrics")!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("table",{name:"İş merkezi verimliliği"}).closest(".advanced-grid")).not.toBeNull();
+    expect(screen.getByText(/aynı üretim birden çok merkezde/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"İş merkezi: WC-1 Kesim"}));
     await waitFor(()=>expect(calls.some(x=>x.url.startsWith("/api/manufacturing/oee")&&x.url.includes("workCenterId=wc1"))).toBe(true));
+  });
+  it("does not connect null days or clamp values above 100 in the daily trend", async () => {
+    const daily = [54, 62, null, 105, 72].map((oeePercent, i)=>({
+      date: "2026-11-"+(21 + i), availableMinutes: 480, operatingMinutes: 300, plannedMinutes: 250,
+      oeePercent, completedOperationCount: oeePercent===null ? 0 : 1,
+    }));
+    oeePayload = { workCenters: [], total: { availableMinutes: 2400, operatingMinutes: 1200, plannedMinutes: 1000,
+      goodQuantity: 25, scrapQuantity: 0, availabilityPercent: 50, performancePercent: 83.33,
+      qualityPercent: 100, oeePercent: 41.67, completedOperationCount: 4 }, daily };
+    render(<OeePage token="token"/>);
+    const trend=await screen.findByRole("img",{name:"Günlük OEE eğilimi"});
+    expect(trend.querySelectorAll("polyline")).toHaveLength(2);
+    expect(trend.querySelectorAll("circle")).toHaveLength(4);
+    const above=trend.querySelector("circle title")?.parentElement;
+    expect(above).toBeTruthy();
+    expect(trend.textContent).toContain("%125");
+    expect(trend.textContent).toContain("%105");
+  });
+  it("shows an informative empty trend, not a zero-quality or zero-OEE line", async () => {
+    oeePayload = { workCenters: [], total: { availableMinutes: 480, operatingMinutes: 0, plannedMinutes: 0,
+      goodQuantity: 0, scrapQuantity: 0, availabilityPercent: 0, performancePercent: null,
+      qualityPercent: null, oeePercent: null, completedOperationCount: 0 }, daily: [] };
+    const {container}=render(<OeePage token="token"/>);
+    await screen.findByText("Bu aralıkta tamamlanan operasyon yok.");
+    expect(screen.queryByRole("img",{name:"Günlük OEE eğilimi"})).toBeNull();
+    expect(Array.from(container.querySelectorAll(".moee-metrics dd"), item=>item.textContent)).toEqual(["—","%0","—","—"]);
+    expect(calls.every(call=>call.method==="GET")).toBe(true);
+  });
+  it("ignores a stale OEE response after a date changes", async () => {
+    let late!: (value: unknown)=>void;
+    const buildPayload = (value: number)=>({workCenters: [], daily: [], total: {
+      availableMinutes: 480, operatingMinutes: 480, plannedMinutes: 480, goodQuantity: value, scrapQuantity: 100-value,
+      availabilityPercent: 100, performancePercent: 100, qualityPercent: value, oeePercent: value, completedOperationCount: 1,
+    }});
+    oeePayload = (url: string) => url.includes("from=2026-11-10") ? buildPayload(64)
+      : new Promise(resolve=>{ late=resolve; });
+    const {container}=render(<OeePage token="token"/>);
+    await waitFor(()=>expect(late).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Başlangıç tarihi"),{target:{value:"2026-11-10"}});
+    await waitFor(()=>expect(container.querySelector(".moee-metrics dd")?.textContent).toBe("%64"));
+    await act(async()=>late(buildPayload(49)));
+    expect(container.querySelector(".moee-metrics dd")?.textContent).toBe("%64");
   });
   it("keeps the capacity calendar and opens its daily allocations in the common grid",async()=>{
     capacityPayload={
@@ -218,7 +321,9 @@ describe("manufacturing workbench pages",()=>{
     const decemberEnd = await screen.findByRole("button", { name: /WC-1 2026-12-31/ });
     fireEvent.click(decemberEnd);
     expect(decemberEnd.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.change(screen.getByLabelText("İş merkezi"), { target: { value: "wc2" } });
+    const centerPicker = screen.getByRole("button", { name: "İş merkezi" });
+    fireEvent.click(centerPicker);
+    fireEvent.click(await screen.findByRole("option", { name: /WC-2/ }));
     expect(lastQuery().get("workCenterId")).toBe("wc2");
     const month = screen.getByLabelText("Takvim ayı");
     fireEvent.change(month, { target: { value: "2027-02" } });
@@ -241,6 +346,14 @@ describe("manufacturing workbench pages",()=>{
     expect(lastQuery().get("from")).toBe("2026-12-21");
     expect(lastQuery().get("to")).toBe("2026-12-27");
     await screen.findByRole("button", { name: /WC-2 2026-12-27/ });
+    fireEvent.click(centerPicker);
+    // The filtered payload contains only WC-2, but the last authorized catalog still allows WC-1.
+    fireEvent.click(await screen.findByRole("option", { name: /WC-1/ }));
+    expect(lastQuery().get("workCenterId")).toBe("wc1");
+    await screen.findByRole("button", { name: /WC-1 2026-12-27/ });
+    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    expect(lastQuery().has("workCenterId")).toBe(false);
+    expect((screen.getByLabelText("Tarih aralığı") as HTMLSelectElement).value).toBe("14");
     expect(calls.every(({ method }) => method === "GET")).toBe(true);
   });
 });
