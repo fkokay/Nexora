@@ -69,7 +69,7 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
   if (page === "manufacturing-quality" || page === "address-definitions") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
-  if (page === "fixed-asset-depreciation-report") return false;
+  if (page === "fixed-asset-depreciation-report" || page === "reports") return false;
   if (page === "finance-ledger") return false;
   if (page === "finance-cash-flow") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE

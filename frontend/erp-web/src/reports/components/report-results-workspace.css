@@ -1,0 +1,21 @@
+.report-results-grid { margin-block-start: 10px; min-inline-size: 0; }
+#root .app-shell .report-results-grid .advanced-grid > .advanced-grid-scroll {
+  max-block-size: min(52dvh, 460px);
+  overscroll-behavior-inline: contain;
+}
+#root .app-shell .report-results-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+  padding-inline: 9px;
+}
+#root .app-shell .report-results-grid .list-workspace-pager { border-block-start: 1px solid var(--dg-border-color); }
+
+#root .app-shell .report-studio .report-results-grid .advanced-grid-table > tbody > tr > td:not([colspan]) {
+  height: var(--embedded-grid-row-size);
+  padding-block: var(--embedded-grid-row-padding);
+  border-block-end: 1px solid var(--dg-border-color);
+}
+#root .app-shell .report-studio .report-results-grid .advanced-grid-table > tbody > tr:last-child > td {
+  border-block-end: 0;
+}
+#root .app-shell .report-studio .report-results-grid .advanced-grid-table > thead > tr > th {
+  height: 35px;
+}

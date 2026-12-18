@@ -1207,6 +1207,7 @@ export default function ReportsPage({
           )}
           {result && (
             <ReportResults
+              standardGrid={!isList}
               result={result}
               source={source}
               columns={columns}
