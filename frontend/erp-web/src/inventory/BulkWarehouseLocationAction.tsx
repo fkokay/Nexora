@@ -123,6 +123,9 @@ export function BulkWarehouseLocationAction({ token, warehouseId, warehouseLabel
       onClose={close} returnFocus={opener?.element ?? null} status={status} className="nx-bulk-warehouse-locations"
       save={{ label: "Kaydet", busy, disabledReason: blocked, run: () => void submit() }} ids={["location-inputs"]} renderOwned={() => <div className="nx-bulk-location-form">
         <dl className="nx-bulk-location-warehouse"><dt>Depo</dt><dd>{warehouseLabel}</dd></dl>
+        {!locations.length && <p className="nx-bulk-location-hint">
+          İlk rafları eklemeden önce açık depo sayımı ve konumsuz stok kontrol edilir. Bu işlem mevcut stoku bir rafa taşımaz.
+        </p>}
         <div className="nx-bulk-location-mode" role="group" aria-label="Tanımlama yöntemi">
           <button type="button" aria-pressed={mode === "range"} disabled={busy} onClick={() => { setMode("range"); clearMessages(); }}>Kod aralığı</button>
           <button type="button" aria-pressed={mode === "paste"} disabled={busy} onClick={() => { setMode("paste"); clearMessages(); }}>Liste yapıştır</button>
