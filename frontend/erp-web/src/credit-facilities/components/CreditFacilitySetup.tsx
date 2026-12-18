@@ -1,4 +1,7 @@
+import { useId } from "react";
+import SearchableRecordPicker from "../../SearchableRecordPicker";
 import type { Facility } from "../types";
+import { institutionKindLabel, type FinancingInstitution } from "../financingInstitutions";
 import {
   RecordFormGroup,
   RecordFormPage,
@@ -16,7 +19,12 @@ type Props = {
   busy: boolean;
   activeFacilities: Facility[];
   code: string;
-  lender: string;
+  institutionId: string;
+  institutions: FinancingInstitution[];
+  institutionsLoading: boolean;
+  institutionsError?: string;
+  onReloadInstitutions: () => void;
+  onOpenInstitutionDefinitions?: () => void;
   kind: string;
   currency: string;
   limit: string;
@@ -34,7 +42,7 @@ type Props = {
   onSubmitFacility: (event: React.FormEvent<HTMLFormElement>) => void;
   onSubmitSchedule: (event: React.FormEvent<HTMLFormElement>) => void;
   onCodeChange: (value: string) => void;
-  onLenderChange: (value: string) => void;
+  onInstitutionChange: (value: string) => void;
   onKindChange: (value: string) => void;
   onCurrencyChange: (value: string) => void;
   onLimitChange: (value: string) => void;
@@ -54,6 +62,8 @@ type Props = {
 };
 
 export function CreditFacilitySetup(props: Props) {
+  const institutionInputId = useId();
+  const institutionErrorId = useId();
   if (!props.isAdmin) return null;
   const { busy, activeFacilities } = props;
   const view = props.view || "list";
@@ -73,6 +83,8 @@ export function CreditFacilitySetup(props: Props) {
             mode="create"
             busy={busy}
             saveLabel="Krediyi oluştur"
+            saveDisabledReason={props.institutionsLoading ? "Finansman kurumları yükleniyor…"
+              : props.institutionsError || (!props.institutionId ? "Etkin bir banka veya finansman kurumu seçin." : undefined)}
             onSubmit={props.onSubmitFacility as (event: React.FormEvent) => void}
             onCancel={backToList}
             confirmCancel
@@ -100,19 +112,27 @@ export function CreditFacilitySetup(props: Props) {
                   placeholder="KRD-001"
                 />
               </label>
-              <label>
-                <span>
+              <div className="rf-field credit-institution-field">
+                <label htmlFor={institutionInputId}>
                   Banka / finansman kurumu
                   <RequiredMark />
-                </span>
-                <input
-                  className="rf-must"
-                  value={props.lender}
-                  onChange={(event) => props.onLenderChange(event.target.value)}
-                  maxLength={160}
-                  required
+                </label>
+                <SearchableRecordPicker id={institutionInputId} triggerLabel="Banka / finansman kurumu seç"
+                  title="Banka / finansman kurumu seç" placeholder="Kurum seçin" searchPlaceholder="Kurum kodu veya adı ara"
+                  emptyMessage="Eşleşen etkin kurum bulunamadı." required modalKeyboard
+                  selectedId={props.institutionId} onSelect={props.onInstitutionChange}
+                  options={props.institutions.filter(row => row.isActive).map(row => ({
+                    id: row.id, label: row.name, description: row.code + " · " + institutionKindLabel(row.kind),
+                  }))}
+                  loading={props.institutionsLoading} error={props.institutionsError}
+                  describedBy={props.institutionsError ? institutionErrorId : undefined}
                 />
-              </label>
+                <div className="credit-institution-links">
+                  {props.onOpenInstitutionDefinitions && <button type="button" className="fin-rf-link" onClick={props.onOpenInstitutionDefinitions}>Kurumları yönet</button>}
+                  {props.institutionsError && <button type="button" className="fin-rf-link" onClick={props.onReloadInstitutions}>Yeniden yükle</button>}
+                </div>
+                {props.institutionsError && <small id={institutionErrorId} role="alert">{props.institutionsError}</small>}
+              </div>
               <label>
                 Ürün türü
                 <select

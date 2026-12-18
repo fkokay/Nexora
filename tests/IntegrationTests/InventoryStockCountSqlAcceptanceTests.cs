@@ -190,6 +190,190 @@ public sealed class InventoryStockCountSqlAcceptanceTests(ITestOutputHelper outp
         output.WriteLine("Stock Count: blank rejected, explicit zero serial posted, self-review denied, receipt 10+4 stales old 8, recount 12 posts -2 @5, other bin independent, net-zero moves still stale, one mirrored journal and stock reversal, safe replay.");
     }
 
+    [SqlServerAcceptanceFact]
+    public async Task Rackless_count_covers_the_warehouse_and_fails_closed_for_racks_or_config_changes()
+    {
+        await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("RacklessCount");
+        var tenant = harness.TenantId;
+        output.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenant:N}");
+        var reviewerId = Guid.NewGuid();
+        var readerId = Guid.NewGuid();
+        var warehouseReaderId = Guid.NewGuid();
+        await using (var platform = harness.NewPlatformDb())
+        {
+            platform.Users.Add(new AppUser { Id = reviewerId, Email = $"rackless-{harness.Suffix}@example.invalid", DisplayName = "Synthetic reviewer", PasswordHash = "test" });
+            platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = reviewerId, Role = "TenantAdmin" });
+            foreach (var member in new[] { (Id: readerId, Permission: "erp.inventory-stock-counts"), (Id: warehouseReaderId, Permission: "erp.warehouses") })
+            {
+                platform.Users.Add(new AppUser { Id = member.Id, Email = $"{member.Id:N}@example.invalid",
+                    DisplayName = "Synthetic read-only member", PasswordHash = "test" });
+                platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = member.Id, Role = "TenantUser" });
+                platform.TenantPermissionRules.Add(new TenantPermissionRule { TenantId = tenant, SubjectType = TenantPermissionSubjectType.User,
+                    SubjectUserId = member.Id, PermissionCode = member.Permission + ".read", ResourceType = member.Permission,
+                    Effect = TenantPermissionEffect.Allow, IsActive = true });
+            }
+            await platform.SaveChangesAsync();
+        }
+        var warehouse = new Warehouse { TenantId = tenant, Code = "QA-OPEN", Name = "Synthetic rackless warehouse" };
+        var rackWarehouse = new Warehouse { TenantId = tenant, Code = "QA-RACK", Name = "Synthetic racked warehouse" };
+        var peerWarehouse = new Warehouse { TenantId = tenant, Code = "QA-PEER", Name = "Another synthetic rackless warehouse" };
+        var inactiveWarehouse = new Warehouse { TenantId = tenant, Code = "QA-INACTIVE", Name = "Synthetic inactive warehouse", IsActive = false };
+        var inactiveRack = new WarehouseLocation { TenantId = tenant, WarehouseId = rackWarehouse.Id, Code = "QA-OFF", Name = "Inactive rack", IsActive = false };
+        var item = new StockItem { TenantId = tenant, Code = "QA-COUNT-PLAIN", Name = "Synthetic plain stock", UnitCode = "EA" };
+        var lot = new StockItem { TenantId = tenant, Code = "QA-COUNT-LOT", Name = "Synthetic lot stock", UnitCode = "EA", TrackingMode = InventoryTrackingMode.Lot };
+        var serial = new StockItem { TenantId = tenant, Code = "QA-COUNT-SERIAL", Name = "Synthetic serial stock", UnitCode = "EA", TrackingMode = InventoryTrackingMode.Serial };
+        var stock = FiscalCloseRouteSqlAcceptanceHarness.Account(tenant, "150", "Stock", LedgerAccountStatementSection.Asset);
+        var shortage = FiscalCloseRouteSqlAcceptanceHarness.Account(tenant, "197", "Shortage", LedgerAccountStatementSection.Asset);
+        await using (var db = harness.NewTenantDb())
+        {
+            db.Tenants.Add(harness.Tenant); db.Warehouses.AddRange(warehouse, rackWarehouse, inactiveWarehouse, peerWarehouse);
+            db.WarehouseLocations.Add(inactiveRack); db.StockItems.AddRange(item, lot, serial); db.LedgerAccounts.AddRange(stock, shortage);
+            db.LedgerAccountMappings.AddRange(
+                new LedgerAccountMapping { TenantId = tenant, MappingKey = LedgerMappingKeys.InventoryAsset, AccountId = stock.Id },
+                new LedgerAccountMapping { TenantId = tenant, MappingKey = "inventory.stock-count-shortage", AccountId = shortage.Id });
+            await db.SaveChangesAsync();
+        }
+        var other = await harness.AddCompanyAsync();
+        harness.StartApi();
+        var counter = harness.Client;
+        using var reviewer = harness.ClientFor(reviewerId);
+        using var otherCompany = harness.ClientFor(other.UserId, other.TenantId);
+        const string root = "/api/warehouses/stock-counts";
+        var utcNow = DateTimeOffset.UtcNow;
+        var day = TcmbExchangeRateImporter.IstanbulLocalDate(utcNow);
+        var expiry = day.AddYears(1);
+        Task<JsonElement> StockMove(Warehouse wh, StockItem sku, decimal qty, string direction = "Receipt", object[]? tracking = null)
+            => Send(counter, HttpMethod.Post, $"/api/warehouses/{wh.Id}/stock/{sku.Id}/transactions",
+                new { entryDate = day, direction, quantity = qty, unitCostBase = direction == "Receipt" ? 5m : (decimal?)null, unitCode = "EA",
+                    storageLocationId = (Guid?)null, description = "Synthetic rackless movement", tracking }, HttpStatusCode.Created);
+        Task<JsonElement> Transfer(Warehouse from, Warehouse to)
+            => Send(counter, HttpMethod.Post, "/api/warehouses/transfers", new { requestId = Guid.NewGuid(), fromWarehouseId = from.Id,
+                toWarehouseId = to.Id, transferDate = day, lines = new[] { new { stockItemId = item.Id, quantity = 1m, unitCode = "EA" } } }, HttpStatusCode.Created);
+        Task<JsonElement> Start(Guid id, Guid warehouseId, HttpStatusCode expected, Guid? locationId = null)
+            => Send(counter, HttpMethod.Post, root, new { id, warehouseId, locationId }, expected);
+        static int Rev(JsonElement count) => count.GetProperty("revision").GetInt32();
+        static string? Status(JsonElement count) => count.GetProperty("status").GetString();
+        object Filled(JsonElement count, decimal plain)
+            => new { revision = Rev(count), lines = count.GetProperty("lines").EnumerateArray().Select(x =>
+            {
+                var expected = x.GetProperty("expectedQuantity").GetDecimal();
+                var value = x.GetProperty("stockItemId").GetGuid() == item.Id ? plain : expected;
+                return new { id = x.GetProperty("id").GetGuid(), countedQuantity = value, note = value == expected ? "" : "Synthetic variance" };
+            }).ToArray() };
+
+        async Task<JsonElement> Scope(Guid warehouseId) => await Send(counter, HttpMethod.Get,
+            $"{root}/scope?warehouseId={warehouseId}", null, HttpStatusCode.OK);
+        Assert.Equal("warehouse", (await Scope(warehouse.Id)).GetProperty("mode").GetString());
+        using var readOnly = harness.ClientFor(readerId);
+        readOnly.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal("warehouse", (await Send(readOnly, HttpMethod.Get, $"{root}/scope?warehouseId={warehouse.Id}", null, HttpStatusCode.OK))
+            .GetProperty("mode").GetString());
+        using var readOnlyStart = await readOnly.PostAsJsonAsync(root, new { id = Guid.NewGuid(), warehouseId = warehouse.Id });
+        Assert.Equal(HttpStatusCode.Forbidden, readOnlyStart.StatusCode);
+        using var warehouseReader = harness.ClientFor(warehouseReaderId);
+        warehouseReader.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        using var forbiddenScope = await warehouseReader.GetAsync($"{root}/scope?warehouseId={warehouse.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenScope.StatusCode);
+        var disabledScope = await Scope(rackWarehouse.Id);
+        Assert.Equal("unavailable", disabledScope.GetProperty("mode").GetString());
+        Assert.Empty(disabledScope.GetProperty("locations").EnumerateArray());
+        using var otherScope = await otherCompany.GetAsync($"{root}/scope?warehouseId={warehouse.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, otherScope.StatusCode);
+        await Start(Guid.NewGuid(), rackWarehouse.Id, HttpStatusCode.Conflict);
+        await Start(Guid.NewGuid(), inactiveWarehouse.Id, HttpStatusCode.NotFound);
+        await Start(Guid.NewGuid(), Guid.NewGuid(), HttpStatusCode.NotFound);
+        await Start(Guid.NewGuid(), warehouse.Id, HttpStatusCode.BadRequest, Guid.Empty);
+        await Start(Guid.NewGuid(), warehouse.Id, HttpStatusCode.NotFound, inactiveRack.Id);
+        await StockMove(warehouse, item, 10);
+        await StockMove(rackWarehouse, item, 20);
+        await StockMove(warehouse, lot, 3, tracking: [new { trackingCode = "QA-L1", quantity = 3m, expiryDate = expiry }]);
+        await StockMove(warehouse, serial, 1, tracking: [new { trackingCode = "QA-S1", quantity = 1m }]);
+
+        await Send(otherCompany, HttpMethod.Post, root,
+            new { id = Guid.NewGuid(), warehouseId = warehouse.Id, locationId = (Guid?)null }, HttpStatusCode.NotFound);
+        async Task<(Guid Id, HttpStatusCode Code)> RaceStart(Guid id)
+        {
+            using var response = await counter.PostAsJsonAsync(root, new { id, warehouseId = warehouse.Id, locationId = (Guid?)null });
+            return (id, response.StatusCode);
+        }
+        var attempts = await Task.WhenAll(RaceStart(Guid.NewGuid()), RaceStart(Guid.NewGuid()));
+        var firstId = Assert.Single(attempts.Where(x => x.Code == HttpStatusCode.OK)).Id;
+        Assert.Single(attempts.Where(x => x.Code == HttpStatusCode.Conflict));
+        using var otherDetail = await otherCompany.GetAsync($"{root}/{firstId}");
+        Assert.Equal(HttpStatusCode.NotFound, otherDetail.StatusCode);
+        var first = await Send(counter, HttpMethod.Get, $"{root}/{firstId}", null, HttpStatusCode.OK);
+        Assert.InRange(first.GetProperty("cutoffAt").GetDateTimeOffset(), utcNow, DateTimeOffset.UtcNow);
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("locationId").ValueKind);
+        Assert.Equal(firstId, (await Start(firstId, warehouse.Id, HttpStatusCode.OK)).GetProperty("id").GetGuid());
+        await Start(Guid.NewGuid(), warehouse.Id, HttpStatusCode.Conflict);
+        var firstRows = first.GetProperty("lines").EnumerateArray().ToDictionary(x => x.GetProperty("stockItemId").GetGuid());
+        Assert.Equal(10m, firstRows[item.Id].GetProperty("expectedQuantity").GetDecimal());
+        Assert.Equal("QA-L1", firstRows[lot.Id].GetProperty("trackingCode").GetString());
+        Assert.Equal("QA-S1", firstRows[serial.Id].GetProperty("trackingCode").GetString());
+        var pending = await Send(counter, HttpMethod.Put, $"{root}/{firstId}/submit", Filled(first, 8m), HttpStatusCode.OK);
+        await Send(counter, HttpMethod.Post, $"{root}/{firstId}/approve", new { revision = Rev(pending) }, HttpStatusCode.Forbidden);
+        await Transfer(warehouse, peerWarehouse);
+        await Transfer(peerWarehouse, warehouse);
+        await Send(reviewer, HttpMethod.Post, $"{root}/{firstId}/approve", new { revision = Rev(pending) }, HttpStatusCode.Conflict);
+        Assert.Equal("Stale", Status(await Send(reviewer, HttpMethod.Get, $"{root}/{firstId}", null, HttpStatusCode.OK)));
+
+        var nextId = Guid.NewGuid();
+        var next = await Start(nextId, warehouse.Id, HttpStatusCode.OK);
+        var ready = await Send(counter, HttpMethod.Put, $"{root}/{nextId}/submit", Filled(next, 8), HttpStatusCode.OK);
+        await StockMove(rackWarehouse, item, 1);
+        var posted = await Send(reviewer, HttpMethod.Post, $"{root}/{nextId}/approve", new { revision = Rev(ready) }, HttpStatusCode.OK);
+        var journalId = (await Send(reviewer, HttpMethod.Post, $"{root}/{nextId}/approve", new { revision = Rev(ready) }, HttpStatusCode.OK))
+            .GetProperty("journalEntryId").GetGuid();
+        var movementId = posted.GetProperty("lines").EnumerateArray().Single(x => x.GetProperty("stockItemId").GetGuid() == item.Id)
+            .GetProperty("movementId").GetGuid();
+        Assert.Equal("Posted", Status(posted));
+        await using (var db = harness.NewTenantDb())
+        {
+            var movement = await db.InventoryTransactions.SingleAsync(x => x.Id == movementId);
+            Assert.Equal(warehouse.Id, movement.WarehouseId); Assert.Null(movement.StorageLocationId);
+            Assert.Equal(2m, movement.Quantity); Assert.Equal(InventoryDirection.Issue, movement.Direction);
+            var journal = await db.JournalEntries.Include(x => x.Lines).SingleAsync(x => x.Id == journalId);
+            Assert.Contains(journal.Lines, x => x.AccountId == stock.Id && x.Credit == 10m);
+        }
+        var reversed = await Send(reviewer, HttpMethod.Post, $"{root}/{nextId}/reverse",
+            new { revision = Rev(posted), reason = "Synthetic rackless reversal" }, HttpStatusCode.OK);
+        Assert.Equal("Reversed", Status(reversed));
+        await using (var db = harness.NewTenantDb())
+        {
+            var reversal = await db.InventoryTransactions.SingleAsync(x => x.ReversalOfId == movementId);
+            Assert.Equal(warehouse.Id, reversal.WarehouseId); Assert.Null(reversal.StorageLocationId);
+            Assert.Equal(2m, reversal.Quantity); Assert.Equal(InventoryDirection.Receipt, reversal.Direction);
+        }
+
+        var editedId = Guid.NewGuid();
+        var edited = await Start(editedId, warehouse.Id, HttpStatusCode.OK);
+        var reviewId = Guid.NewGuid();
+        // The new location is a real config change, not a fake bin used as a workaround.
+        var newRack = new WarehouseLocation { TenantId = tenant, WarehouseId = warehouse.Id, Code = "QA-NEW", Name = "Synthetic new rack" };
+        await using (var db = harness.NewTenantDb()) { db.WarehouseLocations.Add(newRack); await db.SaveChangesAsync(); }
+        await Send(counter, HttpMethod.Put, $"{root}/{editedId}", Filled(edited, 10), HttpStatusCode.Conflict);
+        await Send(counter, HttpMethod.Put, $"{root}/{editedId}/submit", Filled(edited, 10), HttpStatusCode.Conflict);
+        await Start(Guid.NewGuid(), warehouse.Id, HttpStatusCode.Conflict, newRack.Id);
+        await Send(counter, HttpMethod.Put, $"{root}/{editedId}/cancel", new { revision = Rev(edited) }, HttpStatusCode.OK);
+        var secondWarehouse = new Warehouse { TenantId = tenant, Code = "QA-CHANGED", Name = "Synthetic changed warehouse" };
+        await using (var db = harness.NewTenantDb()) { db.Warehouses.Add(secondWarehouse); await db.SaveChangesAsync(); }
+        await StockMove(secondWarehouse, item, 5);
+        var toReview = await Start(reviewId, secondWarehouse.Id, HttpStatusCode.OK);
+        var reviewReady = await Send(counter, HttpMethod.Put, $"{root}/{reviewId}/submit", Filled(toReview, 4), HttpStatusCode.OK);
+        var configuredRack = new WarehouseLocation { TenantId = tenant, WarehouseId = secondWarehouse.Id, Code = "QA-REV", Name = "Synthetic review rack" };
+        await using (var db = harness.NewTenantDb()) { db.WarehouseLocations.Add(configuredRack); await db.SaveChangesAsync(); }
+        await Send(reviewer, HttpMethod.Post, $"{root}/{reviewId}/approve", new { revision = Rev(reviewReady) }, HttpStatusCode.Conflict);
+        var editedDetail = await Send(reviewer, HttpMethod.Get, $"{root}/{reviewId}", null, HttpStatusCode.OK);
+        Assert.Equal("PendingReview", Status(editedDetail));
+        Assert.Equal(JsonValueKind.Null, editedDetail.GetProperty("journalEntryId").ValueKind);
+        var configuredScope = await Scope(warehouse.Id);
+        Assert.Equal("location", configuredScope.GetProperty("mode").GetString());
+        Assert.Equal(newRack.Id, Assert.Single(configuredScope.GetProperty("locations").EnumerateArray()).GetProperty("id").GetGuid());
+        var rack = await Start(Guid.NewGuid(), warehouse.Id, HttpStatusCode.OK, newRack.Id);
+        Assert.Equal(newRack.Id, rack.GetProperty("locationId").GetGuid());
+        Assert.Empty(rack.GetProperty("lines").EnumerateArray());
+    }
+
     private static async Task<JsonElement> Send(HttpClient client, HttpMethod method, string path, object? payload, HttpStatusCode expected)
     {
         using var request = new HttpRequestMessage(method, path);

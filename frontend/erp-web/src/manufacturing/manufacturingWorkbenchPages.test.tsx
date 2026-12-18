@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OperationsPage from "../ManufacturingOperationsPage";
 import CompletionsPage from "../ManufacturingCompletionsPage";
+import * as XLSX from "xlsx";
+vi.mock("xlsx", async (original) => ({ ...await original<typeof XLSX>(), writeFileXLSX: vi.fn() }));
 import OeePage from "../ManufacturingOeePage";
 import CapacityPage from "../ManufacturingCapacityPage";
 
@@ -52,7 +54,7 @@ describe("manufacturing workbench pages",()=>{
     const workspace = grid.closest(".native-list-page");
     expect(workspace).not.toBeNull();
     expect(workspace?.querySelectorAll(".advanced-grid")).toHaveLength(1);
-    expect(container.querySelector(".nx-summary-row")!.compareDocumentPosition(filters)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".nx-summary-row")).toBeNull();
     fireEvent.click(within(grid).getByRole("button",{name:"Başlat"}));
     await waitFor(()=>expect(calls.filter(x=>x.url.startsWith("/api/manufacturing/operations")).length).toBeGreaterThanOrEqual(2));
     expect(calls.some(x=>x.method==="POST"&&x.url==="/api/manufacturing/orders/order1/operations/op1/start")).toBe(true);
@@ -145,7 +147,18 @@ describe("manufacturing workbench pages",()=>{
     const onNavigate = vi.fn();
     const { container } = render(<CompletionsPage token="token" onNavigate={onNavigate} />);
     const reportGrid = await screen.findByRole("table", { name: "Üretim bildirimi kayıtları" });
+    expect(screen.getByRole("searchbox", { name: "Emir veya mamul ara" }).closest(".nx-page-heading")).toBeTruthy();
     fireEvent.click(await within(reportGrid).findByRole("button", { name: "UE-11" }));
+    const excel = () => screen.getByRole<HTMLButtonElement>("button", { name: "Excel" });
+    expect(excel().closest(".list-workspace-commands")).toBeTruthy();
+    expect(screen.getByLabelText("Görünüm ayarları").closest(".list-workspace-pager")).toBeTruthy();
+    vi.mocked(XLSX.writeFileXLSX).mockClear();
+    fireEvent.click(excel());
+    await waitFor(() => expect(XLSX.writeFileXLSX).toHaveBeenCalledOnce());
+    const reportBook = vi.mocked(XLSX.writeFileXLSX).mock.calls[0][0];
+    const reportRows = XLSX.utils.sheet_to_json<string[]>(reportBook.Sheets[reportBook.SheetNames[0]], { header: 1 });
+    expect(reportRows).toHaveLength(2);
+    expect(reportRows[1]).toContain("UE-11");
     expect(onNavigate).toHaveBeenCalledWith("manufacturing-orders");
     const summary = within(screen.getByLabelText("Üretim bildirimi özeti"));
     expect(summary.getByText("92")).toBeTruthy();
@@ -157,16 +170,26 @@ describe("manufacturing workbench pages",()=>{
     expect(document.activeElement).toBe(reasonsTab);
     expect(screen.getByRole("tabpanel", { name: "Fire nedenleri" })).toBeTruthy();
     const reasonGrid = await screen.findByRole("table", { name: "Fire nedenleri tablosu" });
+    expect(screen.getByLabelText("Görünüm ayarları").closest(".nx-list-footer")).toBeTruthy();
     expect(container.querySelectorAll(".advanced-grid")).toHaveLength(1);
     expect(within(reasonGrid).getByText("Hatalı kesim")).toBeTruthy();
     const priorCalls = calls.length;
-    fireEvent.change(screen.getByRole("searchbox", { name: "Fire nedeni ara" }), { target: { value: "amb" } });
+    const reasonsSearch = screen.getByRole("searchbox", { name: "Fire nedeni ara" });
+    expect(reasonsSearch.closest(".nx-page-heading")).toBeTruthy();
+    fireEvent.change(reasonsSearch, { target: { value: "amb" } });
     expect(within(reasonGrid).getByText("Ambalaj")).toBeTruthy();
     expect(within(reasonGrid).queryByText("Hatalı kesim")).toBeNull();
     expect(calls).toHaveLength(priorCalls);
+    vi.mocked(XLSX.writeFileXLSX).mockClear();
+    fireEvent.click(excel());
+    await waitFor(() => expect(XLSX.writeFileXLSX).toHaveBeenCalledOnce());
+    const reasonsBook = vi.mocked(XLSX.writeFileXLSX).mock.calls[0][0];
+    const reasonsRows = XLSX.utils.sheet_to_json<string[]>(reasonsBook.Sheets[reasonsBook.SheetNames[0]], { header: 1 });
+    expect(reasonsRows).toHaveLength(2);
+    expect(reasonsRows[1][0]).toBe("Ambalaj");
     fireEvent.click(screen.getByRole("checkbox", { name: "Yalnız fireli" }));
     await waitFor(() => expect(calls.some(call => call.url.includes("onlyScrap=true") && !call.url.includes("amb"))).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Filtre" })).getByRole("button", { name: "Sıfırla" }));
     expect((screen.getByRole("searchbox", { name: "Fire nedeni ara" }) as HTMLInputElement).value).toBe("");
     await within(reasonGrid).findByText("Hatalı kesim");
     fireEvent.keyDown(reasonsTab, { key: "Home" });
@@ -177,7 +200,8 @@ describe("manufacturing workbench pages",()=>{
   it("keeps one server pager and resets it when the completion filter changes",async()=>{
     completionPayload={items:[],page:1,pageSize:25,totalCount:41,orderCount:0,totalGoodQuantity:0,totalScrapQuantity:0,scrapRatePercent:0,scrapReasons:[]};
     render(<CompletionsPage token="token" onNavigate={()=>{}}/>);
-    await screen.findByText(/Sayfa 1 \/ 2/);
+    const first = await screen.findByRole("button", { name: "Sayfa 1" });
+    expect(first.getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("button",{name:"Sonraki"})).toHaveLength(1);
     fireEvent.click(screen.getByRole("button",{name:"Sonraki"}));
     await waitFor(()=>expect(calls.some(x=>x.url.includes("page=2"))).toBe(true));

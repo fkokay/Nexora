@@ -28,6 +28,8 @@ describe("audit labels", () => {
     expect(auditActionLabel("retail-quick-sale.register-updated")).toBe("Hızlı satış: kasa ataması güncellendi");
     expect(auditActionLabel("hr.payroll-workplace-calendar.list-viewed")).toBe("İşyeri çalışma takvimi: listesi görüntülendi");
     expect(auditActionLabel("finance.exchange-rate.imported")).toBe("Döviz kuru: içe aktarıldı");
+    expect(auditActionLabel("finance.financing-institution.created")).toBe("Finansman kurumu: oluşturuldu");
+    expect(auditActionLabel("finance.financing-institution.updated")).toBe("Finansman kurumu: güncellendi");
     expect(auditActionLabel("manufacturing.quality-inspection.quarantined")).toBe("Kalite kontrol: karantinaya alındı");
     expect(auditActionLabel("manufacturing.quality-inspection.quarantine-reinspection-approved")).toBe("Kalite kontrol: karantina yeniden kontrolü onaylandı");
     expect(auditActionLabel("manufacturing.quality-inspection.quarantine-released")).toBe("Kalite kontrol: karantinadan serbest bırakıldı");

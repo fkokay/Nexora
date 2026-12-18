@@ -60,7 +60,7 @@ export default function DirectCashBudgetDraftForm({ name, year, currency, lines,
     onSubmit(event);
   }}>
     <header className="budget-draft-heading">
-      <div><h1>Doğrudan nakit bütçesi</h1><p>Tahsilat ve ödemeleri planlayın. Taslağı kaydetmek gerçek bir işlem başlatmaz.</p></div>
+      <div><h1>Doğrudan Nakit Bütçesi</h1><p>Tahsilat ve ödemeleri planlayın. Taslağı kaydetmek gerçek bir işlem başlatmaz.</p></div>
       <div className="budget-draft-actions">
         <button type="button" className="budget-draft-button" disabled={busy} onClick={() => void cancel()}>Vazgeç</button>
         <button type="submit" className="budget-draft-button is-primary" disabled={saveBlocked}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>

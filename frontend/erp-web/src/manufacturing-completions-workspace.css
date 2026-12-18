@@ -44,28 +44,17 @@
 .production-completions-applied { margin: 0; color: var(--nx-muted); font-size: 12px; overflow-wrap: anywhere; }
 
 .production-completions-workspace .list-workspace-commands { flex-wrap: wrap; }
-.production-completions-workspace .list-workspace-commands > .list-workspace-search {
-  flex: 1 1 260px;
-  max-inline-size: 390px;
-  min-inline-size: 100px;
-}
+.production-completions-heading-search { inline-size: min(350px, 45vw); }
 .production-completions-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-inline-size: 0;
-  margin-inline-start: auto;
 }
-.production-completions-refresh { display: inline-flex; align-items: center; gap: 6px; min-block-size: 33px; white-space: nowrap; }
-
-#root .app-shell .production-completions-grid-tools .advanced-grid-toolbar {
-  min-block-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
+.production-completions-tools > button { display: inline-flex; align-items: center; gap: 6px; min-block-size: 33px; white-space: nowrap; }
+.production-completions-appearance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.production-completions-appearance > button { display: inline-flex; align-items: center; gap: 5px; }
 
 .production-completions-order {
   border: 0;
@@ -88,8 +77,7 @@
   .production-completions-metrics > div:nth-child(n + 3) { border-block-start: 1px solid var(--nx-line); }
   .production-completions-metrics > div { padding: 7px 9px; gap: 2px 7px; }
   .production-completions-metrics dd { font-size: 18px; }
-  .production-completions-workspace .list-workspace-commands > .list-workspace-search { flex-basis: 180px; }
-  .production-completions-tools { margin-inline-start: 0; padding-inline: 6px; }
+  .production-completions-heading-search { inline-size: min(350px, calc(100vw - 56px)); }
 }
 
 #root .app-shell .production-completions-page.page-shell { gap: 0; }

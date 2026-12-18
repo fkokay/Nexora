@@ -124,13 +124,13 @@ const approveVisible = () => {
 const createVisible = () => bar().querySelector<HTMLElement>('[data-command="new"]')?.getAttribute('aria-disabled') !== 'true';
 // ---
 
-describe('Doğrudan nakit bütçesi (characterization)', () => {
+describe('Doğrudan Nakit Bütçesi (characterization)', () => {
   it('creates an isolated new draft layout, previews directional totals and discards without business writes', async () => {
     renderScreen(<DirectCashBudgetPage token="t" role="TenantAdmin" />);
     await settle(900);
     await startNew();
     const form = screen.getByRole('form', { name: 'Yeni nakit bütçesi taslağı' });
-    expect(screen.getAllByRole('heading', { level: 1 }).map(node => node.textContent)).toEqual(['Doğrudan nakit bütçesi']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map(node => node.textContent)).toEqual(['Doğrudan Nakit Bütçesi']);
     expect(screen.getAllByRole('button', { name: /^Kaydet$/ })).toHaveLength(1);
     expect(within(form).getAllByRole('button', { name: /^Vazgeç$/ })).toHaveLength(1);
     fillNewDraft();

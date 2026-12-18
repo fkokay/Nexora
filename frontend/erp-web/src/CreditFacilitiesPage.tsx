@@ -21,6 +21,7 @@ import { CreditFacilitiesPageStatus } from "./credit-facilities/components/Credi
 import { CreditFacilitySetup } from "./credit-facilities/components/CreditFacilitySetup";
 import { CreditMovementForm } from "./credit-facilities/components/CreditMovementForm";
 import { CreditSecuritiesPanel } from "./credit-facilities/components/CreditSecuritiesPanel";
+import { FINANCING_INSTITUTIONS_PAGE, FINANCING_INSTITUTIONS_TITLE, useFinancingInstitutions } from "./credit-facilities/financingInstitutions";
 import type {
   Account,
   EffectiveInterestPreview,
@@ -217,7 +218,7 @@ export default function CreditFacilitiesPage({
     { key: "actions", label: "İşlem", visible: true, position: 9, fixed: true },
   ]);
   const [code, setCode] = useState(""),
-    [lender, setLender] = useState(""),
+    [institutionChoice, setInstitutionChoice] = useState<{ owner: string; id: string } | null>(null),
     [kind, setKind] = useState("Loan"),
     [currency, setCurrency] = useState("TRY"),
     [limit, setLimit] = useState(""),
@@ -225,6 +226,14 @@ export default function CreditFacilitiesPage({
     [maturityDate, setMaturityDate] = useState(""),
     [rate, setRate] = useState(""),
     [notes, setNotes] = useState("");
+  const institutions = useFinancingInstitutions(token, { enabled: admin && view === "facility-create", activeOnly: true });
+  const institutionOwner = sessionPreferenceOwner(token) ?? token;
+  const selectedInstitution = institutionChoice?.owner === institutionOwner
+    ? institutions.rows.find((row) => row.isActive && row.id === institutionChoice.id)
+    : undefined;
+  const openInstitutionDefinitions = admin && onNavigate
+    ? () => onNavigate(FINANCING_INSTITUTIONS_PAGE, FINANCING_INSTITUTIONS_TITLE)
+    : undefined;
   const [facilityId, setFacilityId] = useState(""),
     [dueDate, setDueDate] = useState(today()),
     [principal, setPrincipal] = useState(""),
@@ -430,6 +439,10 @@ export default function CreditFacilitiesPage({
   }, [token, view]);
   async function submitFacility(e: React.FormEvent) {
     e.preventDefault();
+    if (!admin || busy || institutions.loading || institutions.error || !selectedInstitution) {
+      if (admin && !busy && !institutions.loading) setError("Etkin bir banka veya finansman kurumu seçin.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -438,7 +451,7 @@ export default function CreditFacilitiesPage({
         method: "POST",
         body: JSON.stringify({
           code,
-          lenderName: lender,
+          financingInstitutionId: selectedInstitution.id,
           facilityType: kind,
           currencyCode: currency,
           approvedLimit: Number(limit),
@@ -449,7 +462,7 @@ export default function CreditFacilitiesPage({
         }),
       });
       setCode("");
-      setLender("");
+      setInstitutionChoice(null);
       setLimit("");
       setMaturityDate("");
       setRate("");
@@ -1083,7 +1096,10 @@ export default function CreditFacilitiesPage({
       disabledReason: visibleFacilities.length === 0 ? "Listelenecek kredi yok" : undefined,
       run: () => void exportCredits(),
     },
-    more: creditCommands(selectedFacility, false),
+    more: [
+      ...(openInstitutionDefinitions ? [{ id: "financing-institutions", label: FINANCING_INSTITUTIONS_TITLE, run: openInstitutionDefinitions }] : []),
+      ...creditCommands(selectedFacility, false),
+    ],
   };
   const surfaceCommands: PageCommands = {
     ...documentOpenCommands(() => void load()),
@@ -1110,7 +1126,12 @@ export default function CreditFacilitiesPage({
         busy={busy}
         activeFacilities={active}
         code={code}
-        lender={lender}
+        institutionId={selectedInstitution?.id ?? ""}
+        institutions={institutions.rows}
+        institutionsLoading={institutions.loading}
+        institutionsError={institutions.error}
+        onReloadInstitutions={institutions.reload}
+        onOpenInstitutionDefinitions={openInstitutionDefinitions}
         kind={kind}
         currency={currency}
         limit={limit}
@@ -1128,7 +1149,7 @@ export default function CreditFacilitiesPage({
         onSubmitFacility={submitFacility}
         onSubmitSchedule={submitSchedule}
         onCodeChange={setCode}
-        onLenderChange={setLender}
+        onInstitutionChange={(id) => setInstitutionChoice(id ? { id, owner: institutionOwner } : null)}
         onKindChange={setKind}
         onCurrencyChange={setCurrency}
         onLimitChange={setLimit}

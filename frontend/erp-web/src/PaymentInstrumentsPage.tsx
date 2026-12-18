@@ -640,7 +640,7 @@ export default function PaymentInstrumentsPage({
           description="Alınan ve verilen çek/senetleri vadeleri ve durum geçmişiyle izleyin."
           search={<NativeListSearch
             label="Çek/senet no, portföy kodu veya cari ara"
-            placeholder="Çek/senet no, portföy kodu veya cari ara"
+            placeholder="No, portföy kodu veya cari"
             value={searchDraft}
             onChange={(value) => setSearchDraft(value.slice(0, 100))}
             onApply={applySearch}

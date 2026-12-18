@@ -119,6 +119,11 @@ export function FinanceAccountsList({
     },
     more,
     barItems: [
+      ...(kind === "Cash" ? [{
+        id: "cash-account-statement", label: "Hareketler",
+        disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : undefined,
+        run: () => { if (current && !busy) onOpen(current); },
+      }] : []),
       { id: "account-movement", label: "Manuel hareket", disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : !current.isActive ? "Pasif hesaba hareket girilemez" : undefined, run: () => (current ? onNewMovement(current) : undefined) },
       { id: "account-transfer", label: "Transfer / döviz", disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : !current.isActive ? "Pasif hesaptan transfer yapılamaz" : !otherActive(current) ? "Transfer için başka aktif hesap yok" : undefined, run: () => (current ? onNewTransfer(current) : undefined) },
     ],

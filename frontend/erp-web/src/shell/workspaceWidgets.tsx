@@ -18,7 +18,7 @@ const nativeEditors = new Set([
   "customer-free-receipt",
   "supplier-free-payment",
   "customer-account-closing",
-  "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create",
+  "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create", "manufacturing-work-center-view",
   "sales-order-create", "sales-quote-create", "sales-delivery-create", "sales-invoice-create", "sales-purchase-order-create",
   "finance-instrument-create", "finance-journal-vouchers", "finance-credit-facility-create", "finance-credit-schedule-create",
   "finance-credit-movement-create", "finance-credit-repayment-create", "finance-credit-security-create",
@@ -66,10 +66,10 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
   // Settings categories (including old direct links) own their entire workspace.
   if (settingsCategoryForRoute(page) || page === "inventory-stock-card" || page === "manufacturing-work-centers" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
   if (page === "fixed-asset-depreciation-run" || page === "foreign-trade" || page === "manufacturing-oee") return false;
-  if (page === "manufacturing-quality") return false;
+  if (page === "manufacturing-quality" || page === "address-definitions") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
-  if (page === "fixed-asset-depreciation-report") return false;
+  if (page === "fixed-asset-depreciation-report" || page === "reports") return false;
   if (page === "finance-ledger") return false;
   if (page === "finance-cash-flow") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE

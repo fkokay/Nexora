@@ -28,7 +28,7 @@ export default function ServiceItemList({
     <section className="service-item-list" aria-label="Hizmet kartları">
       <h3>Hizmet Kartları</h3>
       {error && <p role="alert">{error}</p>}
-      {items && items.length === 0 && <p>Henüz hizmet kartı yok. “Yeni stok kartı” formunda <b>Hizmet</b> türünü seçin.</p>}
+      {items && items.length === 0 && <p>Henüz hizmet kartı yok. Yeni Hizmet Kartı ile ekleyebilirsiniz.</p>}
       {items && items.length > 0 && (
         <AdvancedDataGrid gridId="service-item-cards" aria-label="Hizmet kartı kayıtları" initialColumnWidths={[125, 255, 100, 150, 100]} externalPagination hideSearch hideFilters hideExport hideExportCommand hidePivot enableRowSelection={false} fillColumns>
           <thead><tr><th>Kod</th><th>Ad</th><th>Birim</th><th className="nx-num">Satış fiyatı</th><th>Durum</th></tr></thead>

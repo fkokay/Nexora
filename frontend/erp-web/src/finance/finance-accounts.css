@@ -49,3 +49,57 @@
   color: var(--nx-muted);
   font-size: 12px;
 }
+
+/* The cash statement keeps the underlying list geometry and uses one framed movement region. */
+.fin-acc-list-host { display: contents; }
+#root .app-shell .fin-cash-statement.tenant-page-dialog { box-shadow: none; min-inline-size: 0; }
+.fin-cash-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.fin-cash-identity { display: grid; gap: 4px; flex: 1 1 185px; min-inline-size: 0; }
+.fin-cash-identity strong { font-size: 15px; overflow-wrap: anywhere; }
+.fin-cash-identity > span { color: var(--nx-muted); font-size: 12px; }
+.fin-cash-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 2 1 540px; gap: 10px; margin: 0; }
+.fin-cash-figures dt { color: var(--nx-muted); font-size: 12px; }
+.fin-cash-figures dd { margin: 3px 0 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fin-cash-grid {
+  min-inline-size: 0; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card); background: var(--nx-surface);
+}
+#root .app-shell .fin-cash-grid > .advanced-grid { border: 0; border-radius: 0; box-shadow: none; }
+#root .app-shell .fin-cash-grid .advanced-grid-scroll { max-block-size: min(48dvh, 480px); }
+#root .app-shell .fin-cash-grid .advanced-grid-toolbar { min-block-size: 40px; padding: 4px 8px; }
+.fin-cash-grid-commands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fin-cash-refresh { display: inline-flex; align-items: center; gap: 6px; }
+.fin-cash-grid .list-workspace-pager { padding: 5px 8px; border-block-start: 1px solid var(--nx-line); min-inline-size: 0; }
+#root .fin-cash-grid tbody tr.is-current > td { background: var(--nx-primary-soft); }
+#root .fin-cash-grid tbody td select { inline-size: 100%; min-inline-size: 115px; min-block-size: 30px; }
+.fin-cash-grid .table-empty { text-align: start; }
+
+@media (max-width: 560px) {
+  .tenant-page-dialog-backdrop:has(> .fin-cash-statement) { padding: 8px; place-items: center; }
+  #root .app-shell .fin-cash-statement.tenant-page-dialog { max-block-size: calc(100dvh - 16px); border-radius: var(--nx-radius-card); }
+  .fin-cash-statement .tenant-page-dialog-body { padding: 10px; }
+  .fin-cash-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fin-cash-grid .list-workspace-pager { display: flex; flex-wrap: wrap; }
+  #root .app-shell .fin-cash-grid .advanced-grid-toolbar { display: flex; flex-wrap: wrap; align-items: center; }
+}
+
+#root .app-shell .fin-cash-grid.tenant-page-embedded-grid .advanced-grid > .advanced-grid-scroll {
+  max-block-size: min(48dvh, 480px);
+}
+#root .app-shell .fin-cash-grid.tenant-page-embedded-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+  padding-inline: 9px;
+}
+#root .app-shell .fin-cash-grid .fin-cash-grid-commands > button { min-block-size: 33px; block-size: 33px; margin: 0; }
+#root .app-shell .fin-cash-grid .table-empty .embedded-grid-empty-text { inset-inline-start: 12px; }
+
+#root .app-shell .fin-cash-statement .fin-cash-grid .advanced-grid-table > tbody > tr > td:not([colspan]) {
+  height: var(--embedded-grid-row-size);
+  padding-block: var(--embedded-grid-row-padding);
+  border-block-end: 1px solid var(--dg-border-color);
+}
+#root .app-shell .fin-cash-statement .fin-cash-grid .advanced-grid-table > tbody > tr:last-child > td {
+  border-block-end: 0;
+}
+#root .app-shell .fin-cash-statement .fin-cash-grid .advanced-grid-table tbody td select {
+  height: 30px;
+  padding-inline: 6px;
+}

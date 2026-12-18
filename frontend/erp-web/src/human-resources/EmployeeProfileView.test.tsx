@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { CommandProvider } from "../commands/CommandProvider";
+import { KeepAliveViews } from "../WorkspaceComponents";
 import { api } from "../erpApi";
 import { OPEN_PAGE_EVENT, pageParamsOf, setPageParams, type WorkspaceOpenRequest } from "../pageNavigation";
 import EmployeeProfileView from "./EmployeeProfileView";
@@ -80,6 +82,68 @@ it("does not render data leaked in an unpermitted section, and does not read lea
   fireEvent.click(screen.getByRole("tab", { name: "İzinler" }));
   expect(screen.queryByRole("button", { name: "İzin Talebi Oluştur" })).toBeNull();
   expect(call.mock.calls.some(([url]) => url.includes("/leave-requests"))).toBe(false);
+});
+
+it("keeps authorized empty and unavailable panels distinct and focuses the selected detail tab", async () => {
+  fixture({ profile: { ...synthetic, access: { ...synthetic.access, finalizedPayroll: false }, assetAssignments: [] } });
+  renderView();
+  await screen.findByText("Zimmet kaydı bulunamadı.", {}, wait);
+  expect(screen.getByText("Bordro bilgisi görüntülenemiyor.")).toBeTruthy();
+  expect(screen.queryByText("38.750,00 TL")).toBeNull();
+  const assetsCard = screen.getByRole("table", { name: "Zimmetler" }).closest("section")!;
+  fireEvent.click(within(assetsCard).getByRole("button", { name: "Tümünü gör" }));
+  const selected = screen.getByRole("tab", { name: "Zimmetler" });
+  expect(selected.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement).toBe(selected);
+  expect(screen.getByRole("tabpanel", { name: "Zimmetler" })).toBeTruthy();
+});
+
+it("keeps the extra debt tab and its amount conditional on verified delegated access", async () => {
+  fixture({ profile: { ...synthetic, access: { ...synthetic.access, employeeDebt: true },
+    employeeDebt: { available: true, amount: 700, currencyCode: "TRY" } } });
+  renderView();
+  const link = await screen.findByRole("button", { name: "Borç ayrıntıları" }, wait);
+  expect(screen.getByText("700,00 TL")).toBeTruthy();
+  fireEvent.click(link);
+  expect(within(screen.getByRole("tabpanel", { name: "Personel Borçları" })).getByText("700,00 TL")).toBeTruthy();
+});
+
+it("reloads profile access and exposes an overview read failure rather than empty data", async () => {
+  fixture();
+  renderView();
+  await screen.findByText("38.750,00 TL", {}, wait);
+  call.mockImplementation(async url => {
+    if (url === base) return employee as never;
+    throw new Error("Unavailable");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+  await screen.findByText("Ek personel bilgileri şu anda görüntülenemiyor.", {}, wait);
+  expect(screen.queryByText("38.750,00 TL")).toBeNull();
+  expect(screen.queryByText("Zimmet kaydı bulunamadı.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Düzenle" })).toBeNull();
+  expect(call.mock.calls.filter(([url]) => url === base)).toHaveLength(2);
+});
+
+it("refreshes by F5 only while that profile tab owns the workspace and no dialog is open", async () => {
+  fixture();
+  const tree = (activeKey: string, modal: boolean) => <CommandProvider>
+    <KeepAliveViews activeKey={activeKey} openKeys={["profile", "other"]}>
+      {activeKey === "profile" ? <EmployeeProfileView employeeId={ID} token="test" locale="tr" editorOpen={false} leavePageEnabled /> : <span>Başka sekme</span>}
+    </KeepAliveViews>
+    <dialog open={modal} />
+  </CommandProvider>;
+  const reads = () => call.mock.calls.filter(([url]) => url === base).length;
+  const { rerender } = render(tree("profile", false));
+  await screen.findByText("38.750,00 TL", {}, wait);
+  fireEvent.keyDown(document.body, { key: "F5" });
+  await waitFor(() => expect(reads()).toBe(2), wait);
+  await screen.findByText("38.750,00 TL", {}, wait);
+  rerender(tree("profile", true));
+  fireEvent.keyDown(document.body, { key: "F5" });
+  expect(reads()).toBe(2);
+  rerender(tree("other", false));
+  fireEvent.keyDown(document.body, { key: "F5" });
+  expect(reads()).toBe(2);
 });
 
 it("fails closed on mismatched employee identity and never queries another surface", async () => {

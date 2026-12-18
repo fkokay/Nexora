@@ -169,6 +169,46 @@ describe('Kur ve değerleme (characterization)', () => {
     expect(apiMock.mock.calls.some(([, , init]) => !!(init as RequestInit | undefined)?.method)).toBe(false);
   });
 
+  it('matches visible source and local dates, keeping footer refresh and F5 on the active list', async () => {
+    await openPage('TenantUser');
+    const rateSearch = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' });
+    expect(rateSearch.placeholder).toBe('Döviz, kaynak veya tarih');
+    expect(rateSearch.getAttribute('aria-keyshortcuts')).toBe('Alt+S');
+    fireEvent.change(rateSearch, { target: { value: 'TCMB satış' } });
+    expect(screen.getByText('USD', { exact: true })).toBeTruthy();
+    expect(screen.queryByText('EUR', { exact: true })).toBeNull();
+    const footer = within(document.querySelector<HTMLElement>('.fx-workspace-footer')!);
+    const refresh = footer.getByRole('button', { name: /^Yenile$/ });
+    expect(refresh.getAttribute('aria-keyshortcuts')).toBe('F5');
+    const counts = () => {
+      const paths = apiMock.mock.calls.map(([url]) => url);
+      return [paths.filter((url) => url === '/api/finance/exchange-rates').length,
+        paths.filter((url) => url === '/api/finance/fx-revaluations').length];
+    };
+    const [initialRates, initialVouchers] = counts();
+    fireEvent.click(refresh);
+    await settle(50);
+    fireEvent.keyDown(rateSearch, { key: 'F5' });
+    await settle(50);
+    expect(counts()).toEqual([initialRates + 2, initialVouchers]);
+    expect(rateSearch.value).toBe('TCMB satış');
+    expect(barCommand('delete').getAttribute('aria-disabled')).toBe('true');
+    await showTab('Değerleme fişleri');
+    const voucherSearch = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Değerleme fişi ara' });
+    expect(voucherSearch.placeholder).toBe('Fiş kodu veya tarih');
+    for (const term of ['31.10.2026', '2026-10-31', 'KDF-2026-0001']) {
+      fireEvent.change(voucherSearch, { target: { value: term } });
+      expect(screen.getByText('KDF-2026-0001', { exact: true })).toBeTruthy();
+    }
+    fireEvent.click(footer.getByRole('button', { name: /^Yenile$/ }));
+    await settle(50);
+    fireEvent.keyDown(voucherSearch, { key: 'F5' });
+    await settle(50);
+    expect(counts()).toEqual([initialRates + 2, initialVouchers + 2]);
+    expect(barCommand('delete').getAttribute('aria-disabled')).toBe('true');
+    expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+
   it('posts a manual rate with currency, date, numeric rate and source', async () => {
     await openPage();
     await enterRate('usd', '2026-11-18', '34.5', 'Banka satış kuru');

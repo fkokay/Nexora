@@ -132,6 +132,139 @@ public sealed class DocumentPrintTemplateEndpointsTests
         Assert.Empty((await CollectionAsync(other, SalesOrder)).Templates);
     }
 
+    [Fact]
+    public async Task Sales_order_studio_persists_typed_slots_without_changing_legacy_layout_or_authority()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        using var other = Client(app, OtherTenant, "TenantAdmin");
+        var design = new { version = 1, headerFields = new[] { "customerName", "documentDate", "documentNo" },
+            footerFields = new[] { "deliveryDate", "project", "currency" }, lineColumns = new[] { "quantity", "item", "total", "price" } };
+        var blocks = new[] { "subtitle", "company", "after-lines", "footer", "notes" };
+        var body = new { name = "Studio QA", title = "Satış siparişi", blockOrder = blocks, salesOrderDesign = design };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(SalesOrder, body)).StatusCode);
+        var created = await admin.PostAsJsonAsync(SalesOrder, body);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var item = (await created.Content.ReadFromJsonAsync<DocumentPrintTemplateEndpoints.TemplateView>())!;
+        var route = SalesOrder + "/" + item.Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync(route, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync(route, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync(route, new { body.name, body.title, salesOrderDesign = (object?)null })).StatusCode);
+        Assert.Empty((await CollectionAsync(other, SalesOrder)).Templates);
+        Assert.Empty((await CollectionAsync(admin, Sales)).Templates);
+
+        void Preserved(DocumentPrintTemplateEndpoints.TemplateView template)
+        {
+            var persisted = Assert.IsType<DocumentPrintTemplateEndpoints.SalesOrderDesign>(template.SalesOrderDesign);
+            Assert.Equal(1, persisted.Version);
+            Assert.Equal(design.headerFields, persisted.HeaderFields);
+            Assert.Equal(design.footerFields, persisted.FooterFields);
+            Assert.Equal(design.lineColumns, persisted.LineColumns);
+            Assert.Equal(blocks, template.BlockOrder);
+        }
+        Preserved(item);
+        Preserved(Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates));
+        (await admin.PutAsJsonAsync(SalesOrder + "/default", new { templateId = item.Id })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync(route, new DocumentPrintTemplateEndpoints.TemplateInput(body.name, "Eski istemci başlığı"))).EnsureSuccessStatusCode();
+        var saved = await CollectionAsync(admin, SalesOrder);
+        Assert.Equal(item.Id, saved.DefaultTemplateId);
+        Assert.Equal("Eski istemci başlığı", Assert.Single(saved.Templates).Title);
+        Preserved(Assert.Single(saved.Templates));
+
+        var reset = await admin.PutAsJsonAsync(route, new { body.name, body.title, salesOrderDesign = (object?)null });
+        reset.EnsureSuccessStatusCode();
+        var resetBody = await reset.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(resetBody.TryGetProperty("salesOrderDesign", out _));
+        var afterReset = Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates);
+        Assert.Null(afterReset.SalesOrderDesign);
+        Assert.Equal(blocks, afterReset.BlockOrder);
+    }
+
+    [Fact]
+    public async Task Sales_order_studio_only_accepts_the_exact_v1_layout_and_registered_identifiers()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        const string prefix = "/api/settings/document-print-templates/";
+        const string name = "Geçersiz düzen QA";
+        const string title = "Satış siparişi";
+        var valid = JsonSerializer.Deserialize<JsonElement>("""
+            {"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"]}
+            """);
+        var ordinary = await admin.PostAsJsonAsync(Sales, new { name = "Eski fatura", title = "Fatura" });
+        ordinary.EnsureSuccessStatusCode();
+        var ordinaryBody = await ordinary.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(ordinaryBody.TryGetProperty("salesOrderDesign", out _));
+        var ordinaryRoute = Sales + "/" + ordinaryBody.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(ordinaryRoute, new { name = "Eski fatura", title = "Fatura", salesOrderDesign = valid })).StatusCode);
+        foreach (var kind in new[] { "sales-request", "sales-delivery", "sales-invoice",
+                     "purchase-request", "purchase-order", "purchase-delivery", "purchase-invoice" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(prefix + kind, new { name, title, salesOrderDesign = valid })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(prefix + kind, new { name, title, salesOrderDesign = (object?)null })).StatusCode);
+        }
+        var invalid = new[]
+        {
+            "[]",
+            """{"version":2,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":"1","headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":null,"footerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":[42],"footerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":["documentNo","documentNo"],"footerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":["documentNo"],"footerFields":["documentNo"],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":["documentNo","documentDate","customerName","deliveryDate","project","currency"],"footerFields":["currency"],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":["<b>not text</b>"],"footerFields":[],"lineColumns":["item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price"]}""",
+            """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","price"]}""",
+            """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["#","item","quantity","price","total"]}""",
+            """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","tax"]}""",
+            """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"],"markup":"template"}""",
+            """{"version":1,"headerFields":[],"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"]}"""
+        };
+        foreach (var value in invalid)
+        {
+            var response = await admin.PostAsJsonAsync(SalesOrder, new { name, title, salesOrderDesign = JsonSerializer.Deserialize<JsonElement>(value) });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(problem.GetProperty("errors").TryGetProperty("salesOrderDesign", out _), value);
+        }
+        Assert.Empty((await CollectionAsync(admin, SalesOrder)).Templates);
+        var validResponse = await admin.PostAsJsonAsync(SalesOrder, new { name = "Boş ek alanlar QA", title, salesOrderDesign = valid });
+        Assert.Equal(HttpStatusCode.Created, validResponse.StatusCode);
+        var persisted = Assert.IsType<DocumentPrintTemplateEndpoints.SalesOrderDesign>(Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates).SalesOrderDesign);
+        Assert.Empty(persisted.HeaderFields);
+        Assert.Empty(persisted.FooterFields);
+        Assert.Equal(new[] { "item", "quantity", "price", "total" }, persisted.LineColumns);
+    }
+
+    [Fact]
+    public async Task Malformed_stored_layout_falls_back_without_hiding_the_company_template()
+    {
+        await using var app = await StartAsync();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var id = Guid.NewGuid();
+        db.Set<TenantDocumentPrintTemplateSettings>().Add(new TenantDocumentPrintTemplateSettings
+        {
+            TenantId = Tenant, DocumentKind = "sales-order",
+            SettingsJson = JsonSerializer.Serialize(new { defaultTemplateId = id, templates = new[]
+            {
+                new { id, name = "Önceki nusha", title = "Başlık korunur", subtitle = "", footer = "", showLogo = true, showNotes = true,
+                    accentColor = "#0A192F", layout = "classic", salesOrderDesign = new { version = 1, headerFields = "not an array",
+                        footerFields = Array.Empty<string>(), lineColumns = new[] { "item", "quantity", "price", "total" } } }
+            } })
+        });
+        await db.SaveChangesAsync();
+        using var reader = Client(app, Tenant, "TenantUser");
+        var result = await CollectionAsync(reader, SalesOrder);
+        Assert.Equal(id, result.DefaultTemplateId);
+        var item = Assert.Single(result.Templates);
+        Assert.Equal("Başlık korunur", item.Title);
+        Assert.Null(item.SalesOrderDesign);
+    }
+
     private static async Task<DocumentPrintTemplateEndpoints.TemplateCollection> CollectionAsync(HttpClient client, string route) =>
         (await client.GetFromJsonAsync<DocumentPrintTemplateEndpoints.TemplateCollection>(route))!;
 

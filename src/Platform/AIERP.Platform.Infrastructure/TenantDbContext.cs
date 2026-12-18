@@ -111,6 +111,8 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
             e.Property(x => x.MovementFingerprint).HasMaxLength(64).IsUnicode(false);
             e.Property(x => x.PostedFingerprint).HasMaxLength(64).IsUnicode(false);
             e.Property(x => x.ReversalReason).HasMaxLength(240);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<WarehouseLocation>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId, Id = x.LocationId })
                 .HasPrincipalKey(x => new { x.TenantId, x.WarehouseId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });

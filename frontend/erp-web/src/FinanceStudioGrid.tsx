@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
   type CSSProperties,
+  type ComponentProps,
   type MutableRefObject,
   type ReactElement,
   type ReactNode,
@@ -38,10 +39,12 @@ export function FinanceStudioGrid({
   workspaceSettingsContainer,
   hideExport = false,
   embedded = false,
+  nativeReport,
   fixedPageSize,
   hideColumnChooser = false,
   exportActionsRef,
   pageToolsRef,
+  statement,
   children,
 }: {
   token: string;
@@ -58,11 +61,15 @@ export function FinanceStudioGrid({
   hideExport?: boolean;
   /** Record detail mode: use the new grid chrome without replacing Studio columns or row controls. */
   embedded?: boolean;
+  /** A report's single-frame list can dock its own header tools without bypassing tenant screen-view fields. */
+  nativeReport?: { retainTools?: boolean; pager?: boolean; allowPivot?: boolean; appearanceActions?: ReactNode };
   fixedPageSize?: number;
   hideColumnChooser?: boolean;
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
   pageToolsRef?: MutableRefObject<GridPageTools | null>;
+  /** Account statement owns remote paging and renders its only toolbar/footer. */
+  statement?: { label: string; serverData: NonNullable<ComponentProps<typeof AdvancedDataGrid>["serverData"]>; toolbar: ReactNode };
   children: ReactNode;
 }) {
   const [fields, setFields] = useState<BuiltInScreenLayoutField[]>(
@@ -90,7 +97,23 @@ export function FinanceStudioGrid({
     };
   }, [screenKey, token]);
 
-  const workspaceProps = embedded ? {
+  const workspaceProps = statement ? {
+    embedded: true, workspaceSettings: true, fillColumns: true, stretchDocumentColumns: true,
+    hideFilters: true, hidePivot: true, hideExportCommand: true, hideFooter: true,
+    serverData: statement.serverData, toolbarLeading: statement.toolbar, "aria-label": statement.label,
+  } : nativeReport ? {
+    workspaceSettings: true,
+    retainWorkspaceToolbar: nativeReport.retainTools,
+    dockWorkspaceToolbar: nativeReport.retainTools,
+    fillColumns: true,
+    hideFilters: !nativeReport.retainTools,
+    hidePivot: !nativeReport.retainTools || nativeReport.allowPivot === false,
+    hideExportCommand: true,
+    hideFooter: !nativeReport.pager,
+    settingsContainer: workspaceSettingsContainer,
+    workspaceAppearanceActions: nativeReport.appearanceActions,
+    clientWorkspaceFooter: nativeReport.pager ? {} : undefined,
+  } : embedded ? {
     embedded: true,
     workspaceSettings: true,
     fillColumns: true,

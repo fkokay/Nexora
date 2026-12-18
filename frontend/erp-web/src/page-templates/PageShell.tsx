@@ -117,7 +117,7 @@ function splitByWidth(actions: ShellAction[], width: number | null, hasSearch: b
 
 const actionClass = (action: ShellAction) => `page-shell-action page-shell-action--${action.kind} ${action.kind === "primary" ? "primary" : "secondary"}`;
 
-function ActionButton({ action }: { action: ShellAction }) {
+export function ActionButton({ action }: { action: ShellAction }) {
   if (action.shortcut) return <CommandButton action={action} shortcut={action.shortcut} />;
   return <>{action.anchor}{action.separatorBefore && <span className="page-shell-action-separator" aria-hidden="true" />}<button type="button" className={`${actionClass(action)}${action.destructive ? " page-shell-action--destructive" : ""}`}
     disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} onClick={(event) => action.run(event.currentTarget)}>{action.icon}{action.label}</button></>;

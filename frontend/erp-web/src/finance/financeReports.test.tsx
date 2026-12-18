@@ -49,10 +49,22 @@ const fxExposure = {
 };
 const maturity = {
   asOfDate: today,
-  summaries: [{ direction: 'Receivable', currencyCode: 'TRY', invoiceCount: 1, outstandingAmount: 500, notDue: 0, days1To30: 500,
-    days31To60: 0, days61To90: 0, over90Days: 0 }],
-  items: [{ direction: 'Receivable', invoiceId: 'inv-2', invoiceCode: 'SF-2', counterpartyName: 'Beta', invoiceDate: '2026-09-01',
-    dueDate: '2026-10-01', currencyCode: 'TRY', originalAmount: 500, outstandingAmount: 500, daysOverdue: 12 }],
+  summaries: [
+    { direction: 'Receivable', currencyCode: 'TRY', invoiceCount: 1, outstandingAmount: 500, notDue: 0,
+      days1To30: 500, days31To60: 0, days61To90: 0, over90Days: 0 },
+    { direction: 'Receivable', currencyCode: 'EUR', invoiceCount: 1, outstandingAmount: 80, notDue: 80,
+      days1To30: 0, days31To60: 0, days61To90: 0, over90Days: 0 },
+    { direction: 'Payable', currencyCode: 'TRY', invoiceCount: 1, outstandingAmount: 120, notDue: 120,
+      days1To30: 0, days31To60: 0, days61To90: 0, over90Days: 0 },
+  ],
+  items: [
+    { direction: 'Receivable', invoiceId: 'inv-2', invoiceCode: 'SF-2', counterpartyName: 'Beta', invoiceDate: '2026-09-01',
+      dueDate: '2026-10-01', currencyCode: 'TRY', originalAmount: 500, outstandingAmount: 500, daysOverdue: 12 },
+    { direction: 'Receivable', invoiceId: 'inv-3', invoiceCode: 'SF-3', counterpartyName: 'Pera', invoiceDate: '2026-10-01',
+      dueDate: today, currencyCode: 'EUR', originalAmount: 100, outstandingAmount: 80, daysOverdue: 0 },
+    { direction: 'Payable', invoiceId: 'inv-4', invoiceCode: 'AF-4', counterpartyName: 'Kıyı', invoiceDate: '2026-10-01',
+      dueDate: '2099-10-01', currencyCode: 'TRY', originalAmount: 120, outstandingAmount: 120, daysOverdue: 0 },
+  ],
 };
 
 const CF = '/api/finance/general-ledger/financial-statements/cash-flow';
@@ -267,11 +279,37 @@ describe('Döviz Pozisyonu (characterization)', () => {
 });
 
 describe('Vade Takibi (characterization)', () => {
-  it('requests the maturities once without parameters and again on refresh', async () => {
+  it('loads maturities with no parameters and keeps both explicit run and F9', async () => {
     renderScreen(<MaturityTrackingPage token="t" role="TenantAdmin" />);
     await settle();
     expect(queries(MAT)).toEqual([{}]);
-    await actionBarRefresh();
+    await click('Raporu çalıştır');
     expect(queries(MAT)).toEqual([{}, {}]);
+    fireEvent.keyDown(window, { key: 'F9' });
+    await settle();
+    expect(queries(MAT)).toEqual([{}, {}, {}]);
+  });
+
+  it('keeps two shared grids, filters direction on both and searches invoices without changing aging totals', async () => {
+    renderScreen(<MaturityTrackingPage token="t" role="TenantAdmin" />);
+    await settle();
+    const aging = within(screen.getByRole('table', { name: 'Yaşlandırma tablosu' }));
+    const invoices = within(screen.getByRole('table', { name: 'Açık faturalar tablosu' }));
+    expect(aging.getByRole('cell', { name: 'EUR' })).toBeTruthy();
+    expect(invoices.getByText('Bugün vadeli')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Excel' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Yeni' })).toBeNull();
+    expect(document.querySelectorAll('.maturity-grid .list-workspace-pager')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Alacak\s*2$/ }));
+    expect(invoices.queryByText('AF-4')).toBeNull();
+    expect(aging.queryByRole('cell', { name: 'Borç' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Fatura veya cari ara' }), { target: { value: 'Pera' } });
+    expect(invoices.getByText('SF-3')).toBeTruthy();
+    expect(invoices.queryByText('SF-2')).toBeNull();
+    expect(aging.getAllByRole('cell', { name: '500,00' })).toBeTruthy();
+    expect(screen.getByText(/Rapor genelinde 1/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Fatura veya cari ara' }), { target: { value: 'yok' } });
+    expect((screen.getByRole('button', { name: 'Excel' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(queries(MAT)).toEqual([{}]);
   });
 });

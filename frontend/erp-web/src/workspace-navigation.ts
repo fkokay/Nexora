@@ -1,6 +1,7 @@
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { InventoryPageKey, SalesPageKey, ManufacturingPageKey } from './erp-types'
 import type { CustomerPageKey } from './erp-types'
+import { stockCardOrigin } from './inventory/stockCardKind'
 
 export const customerPageTitles: Record<CustomerPageKey, string> = {
   customers: 'Cari Hesaplar', 'customer-create': 'Yeni Cari Kart', 'customer-edit': 'Cari Kart Düzenle',
@@ -42,6 +43,11 @@ const newSalesTabTitles: Record<string, Record<Locale, string>> = {
   'sales-delivery-document': { tr: 'Yeni satış irsaliyesi', en: 'New sales delivery note' },
 }
 
+export function newStockCardTabTitle(page: string, locale: Locale, id?: string, origin?: unknown): string | undefined {
+  return page === 'inventory-stock-create' && !id && stockCardOrigin(origin) === 'inventory-services'
+    ? (locale === 'en' ? 'New Service Item' : 'Yeni Hizmet Kartı') : undefined
+}
+
 export function newSalesTabTitle(page: string, locale: Locale, id?: string): string | undefined {
   return id ? undefined : newSalesTabTitles[page]?.[locale]
 }
@@ -55,6 +61,7 @@ export const purchasingNavigationPages: SalesPageKey[] = ['sales-requests','sale
  * sekme başlığı olarak ham sayfa anahtarını gösterir.
  */
 const standalonePageTitles: Record<string, Record<Locale, string>> = {
+  'manufacturing-work-center-view': { tr: 'İş Merkezi Görüntüleme', en: 'View work center' },
   'hr-employee-view': { tr: 'Personel görüntüleme', en: 'View employee' },
   'inventory-stock-balance-report': { tr: 'Depo Bazlı Stok Bakiyesi', en: 'Warehouse stock balances' },
   'inventory-stock-movement-report': { tr: 'Stok Hareket Özeti', en: 'Stock movement summary' },
@@ -65,6 +72,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'customer-balance-report': { tr: 'Cari Bakiye Listesi', en: 'Customer balance list' },
   'customer-aging-report': { tr: 'Vade Yaşlandırma', en: 'Receivables and payables aging' },
   'finance-instrument-create': { tr: 'Yeni Çek / Senet', en: 'New check / promissory note' },
+  'finance-credit-institutions': { tr: 'Finansman kurumları', en: 'Financing institutions' },
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },

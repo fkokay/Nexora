@@ -1,3 +1,4 @@
+import { pageParamsOf, setPageParams } from '../pageNavigation';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -320,12 +321,18 @@ describe('Tanımlı reçeteler list', () => {
   });
 });
 
+function openWorkCenterSettings(code = "WC-01") {
+  const menuLabel = `${code} satır işlemleri`;
+  fireEvent.click(screen.getByRole("button", { name: menuLabel }));
+  fireEvent.click(within(screen.getByRole("menu", { name: menuLabel })).getByRole("menuitem", { name: "Takvim ve kuralları düzenle" }));
+}
+
 describe('İş merkezleri and Malzeme planlama frames', () => {
   it('work center edit sends PUT fields and state command follows the selected record', async () => {
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
     const [cell] = await screen.findAllByText('Dolum hattı'); fireEvent.click(cell);
-    const pane = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
-    fireEvent.click(within(pane).getByRole('button', { name: 'Düzenle' }));
+    await waitFor(() => expect(enabled('open')).toBe(true));
+    fireEvent.click(command('open'));
     const formTitle = await screen.findByRole('heading', { name: 'İş Merkezini Düzenle' });
     const form = formTitle.closest('section')!;
     fireEvent.change(within(form).getByDisplayValue('Dolum hattı'), { target: { value: 'Yeni dolum hattı' } });
@@ -386,43 +393,47 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(search.value).toBe('WC-01');
   });
 
-  it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
+  it('İş merkezleri: selecting a row has no preview; Görüntüle routes the exact selected ID', async () => {
     const onNavigate = vi.fn();
-    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
-    const [cell] = await screen.findAllByText('Dolum hattı');
-    expect(within(cell.closest('tr')!).getByText('Aktif').getAttribute('data-value')).toBe('true');
-    expect(document.querySelector('.nx-def.work-center-def')).toBeTruthy();
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
-    await waitFor(() => expect(reason('open')).toBe('Önce bir kayıt seçin'));
-    expect(command('delete')).toBeNull();
-    expect(command('view')).toBeNull();
-    fireEvent.click(cell);
-    const pane = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
-    expect(within(pane).getByRole('tab', { name: 'Çalışma takvimi' })).toBeTruthy();
-    expect(command('delete')).toBeNull();
-    // Core fields stay read-only for an existing record (no PUT): the Genel tab lists them as facts.
-    fireEvent.click(within(pane).getByRole('tab', { name: 'Genel' }));
-    expect(within(pane).queryByPlaceholderText('WC-MONTAJ')).toBeNull();
-    // Esc while typing in the record's fields keeps it open (calendar / rule edits have no discard prompt).
-    fireEvent.click(within(pane).getByRole('tab', { name: 'Çalışma takvimi' }));
-    const shiftInput = await waitFor(() => {
-      const input = pane.querySelector<HTMLInputElement>('input');
-      expect(input).toBeTruthy();
-      return input!;
-    });
-    fireEvent.keyDown(shiftInput, { key: 'Escape' });
-    expect(screen.getByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' })).toBeTruthy();
-    // Esc elsewhere closes the record.
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
-    // The close button does too (the only way out of the drawer on touch below 1280px).
-    fireEvent.click(cell);
-    const reopened = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
-    fireEvent.click(within(reopened).getByRole('button', { name: 'Detay panelini kapat' }));
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
-    expect(onNavigate).not.toHaveBeenCalled();
+    const id = '55555555-0000-4000-8000-000000000041';
+    workCenters = workCenters.map(center => center.code === 'WC-01' ? { ...center, id } : center);
+    try {
+      renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
+      const cell = await screen.findByText('Dolum hattı');
+      expect(within(cell.closest('tr')!).getByText('Aktif').getAttribute('data-value')).toBe('true');
+      expect(document.querySelector('.nx-def.work-center-def')).toBeTruthy();
+      await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
+      expect(reason('open')).toBe('Önce bir kayıt seçin');
+      fireEvent.click(cell);
+      await waitFor(() => expect(enabled('open')).toBe(true));
+      expect(screen.queryByRole('complementary', { name: 'İş merkezi takvim ve kurallar düzenleme' })).toBeNull();
+      const label = 'WC-01 satır işlemleri';
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      fireEvent.click(within(screen.getByRole('menu', { name: label })).getByRole('menuitem', { name: 'Görüntüle' }));
+      expect(onNavigate).toHaveBeenCalledWith('manufacturing-work-center-view', 'İş Merkezi Görüntüleme');
+      expect(pageParamsOf('manufacturing-work-center-view')).toEqual({ id });
+      expect(writes).toEqual([]);
+    } finally {
+      setPageParams('manufacturing-work-center-view', {});
+    }
   });
 
+  it('İş merkezleri: only an explicit maintenance action opens the existing edit pane', async () => {
+    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
+    await screen.findByText('Dolum hattı');
+    openWorkCenterSettings();
+    const pane = await screen.findByRole('complementary', { name: 'İş merkezi takvim ve kurallar düzenleme' });
+    expect(within(pane).getByRole('tab', { name: 'Kurulum kuralları' })).toBeTruthy();
+    const shiftInput = await within(pane).findByLabelText('Vardiya başlangıcı');
+    fireEvent.keyDown(shiftInput, { key: 'Escape' });
+    expect(screen.getByRole('complementary', { name: 'İş merkezi takvim ve kurallar düzenleme' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
+    openWorkCenterSettings();
+    const reopened = await screen.findByRole('complementary', { name: 'İş merkezi takvim ve kurallar düzenleme' });
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Detay panelini kapat' }));
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
+  });
   it('İş merkezleri empty list: adds from the empty state and filters with Durum', async () => {
     workCenters = [];
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
@@ -488,7 +499,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     const trigger = screen.getByRole("button", { name: "WC-01 satır işlemleri" });
     fireEvent.click(trigger);
     const menu = screen.getByRole("menu", { name: "WC-01 satır işlemleri" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Aç", "Düzenle", "Pasife al"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Görüntüle", "Düzenle", "Takvim ve kuralları düzenle", "Pasife al"]);
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(document.activeElement).toBe(trigger);
     expect(openMenu()).toEqual(expect.arrayContaining(["Sütun filtreleri", "Sütun görünürlüğü", "Pivot görünümü", "Yazdır"]));
@@ -534,9 +545,9 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
 
   it('İş merkezleri: the calendar and setup-rule PUT bodies', async () => {
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
-    const [cell] = await screen.findAllByText('Dolum hattı');
-    fireEvent.click(cell);
-    const pane = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
+    await screen.findByText('Dolum hattı');
+    openWorkCenterSettings();
+    const pane = await screen.findByRole('complementary', { name: 'İş merkezi takvim ve kurallar düzenleme' });
     fireEvent.click(within(pane).getByRole('tab', { name: 'Çalışma takvimi' }));
     const start = await within(pane).findByLabelText('Vardiya başlangıcı');
     await waitFor(() => expect((start as HTMLInputElement).disabled).toBe(false));
@@ -553,7 +564,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     });
     // Setup rules: one transition A → B, 15 minutes.
     let add: HTMLElement | null = null;
-    for (const tab of ['Genel', 'İstisnalar', 'Çalışma takvimi']) {
+    for (const tab of ['Kurulum kuralları', 'İstisnalar', 'Çalışma takvimi']) {
       fireEvent.click(within(pane).getByRole('tab', { name: tab }));
       add = within(pane).queryByRole('button', { name: 'Geçiş ekle' });
       if (add) break;
@@ -608,6 +619,39 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Plan geçmişi' }));
     expect(writes).toEqual([]);
     expect(command('refresh')).toBeTruthy();
+  }, 30000);
+
+  it('Malzeme planlama guides missing inputs and blocks duplicate requests without writing', async () => {
+    renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
+    const inputs = screen.getByRole('region', { name: 'Plan girdileri' });
+    const [scope, demands, action] = within(inputs).getAllByRole('heading', { level: 3 });
+    expect([scope, demands, action].map(heading => heading.textContent?.trim())).toEqual([
+      '1 Depo ve plan tarihi', '2 Planlanacak stok talepleri', '3 Planı oluştur',
+    ]);
+    const run = within(inputs).getByRole('button', { name: 'Planı hesapla ve kaydet' });
+    const hint = () => within(inputs).getByRole('status').textContent;
+    const fillStock = async (name: string) => {
+      fireEvent.click(within(screen.getByRole('group', { name })).getByRole('button', { name: 'Stok kartı' }));
+      fireEvent.click(await screen.findByRole('option', { name: /MAM-01.*Domates salçası/ }));
+    };
+    expect(hint()).toBe('Önce planlama deposunu seçin.');
+    expect(run.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(within(inputs).getByRole('button', { name: 'Planlama deposu' }));
+    fireEvent.click(await screen.findByRole('option', { name: /D03.*Üretim Deposu/ }));
+    expect(hint()).toBe('Talep 1: stok kartını seçin.');
+    expect(run.hasAttribute('disabled')).toBe(true);
+    await fillStock('Talep 1');
+    fireEvent.change(within(inputs).getByLabelText('Plan tarihi'), { target: { value: mrpDate } });
+    fireEvent.change(within(inputs).getByLabelText('İhtiyaç tarihi'), { target: { value: mrpDate } });
+    fireEvent.click(within(inputs).getByRole('button', { name: '+ Talep ekle (1/100)' }));
+    expect(hint()).toBe('Talep 2: stok kartını seçin.');
+    await fillStock('Talep 2');
+    expect(within(inputs).getByRole('alert').textContent).toBe('Aynı stok kartı ve ihtiyaç tarihi bir kez eklenebilir.');
+    expect(run.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Talep 2' })).getByRole('button', { name: 'Talebi kaldır' }));
+    expect(run.hasAttribute('disabled')).toBe(false);
+    expect(hint()).toMatch(/Plan sonucu/);
+    expect(writes).toEqual([]);
   }, 30000);
 
   it('Malzeme planlama keeps the plan payload, all grid rows, history and separated conversion', async () => {

@@ -93,6 +93,7 @@ const actionFamilies: Record<string, string> = {
   "finance.cash-budget": "Nakit bütçesi",
   "finance.credit-facility": "Kredi",
   "finance.exchange-rate": "Döviz kuru",
+  "finance.financing-institution": "Finansman kurumu",
   "finance.fx-revaluation": "Kur değerlemesi",
   "finance.general-ledger": "Genel muhasebe",
   "finance.instrument": "Çek veya senet",

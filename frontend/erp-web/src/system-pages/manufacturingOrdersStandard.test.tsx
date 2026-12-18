@@ -76,8 +76,19 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   const single = /^\/api\/manufacturing\/orders\/([^/]+)$/.exec(path);
   if (method === 'GET') {
-    if (path === '/api/manufacturing/orders')
-      return { items: orders(), page: 1, pageSize: 25, totalCount: 6, openOrderCount: 23, unscheduledOrderCount: 4, completedOrderCount: 7, openPlannedCostBase: 125000 };
+    if (path === '/api/manufacturing/orders') {
+      const params = new URLSearchParams(url.split('?')[1]);
+      const completed = params.get('completed');
+      const status = params.get('status');
+      const q = params.get('q')?.toLowerCase() ?? '';
+      const found = orders().filter(item =>
+        (completed === null || (item.status === 'Completed') === (completed === 'true'))
+        && (!status || item.status === status) && item.code.toLowerCase().includes(q));
+      const pageSize = Number(params.get('pageSize') ?? 25);
+      const page = Math.min(Number(params.get('page') ?? 1), Math.max(1, Math.ceil(found.length / pageSize)));
+      return { items: found.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: found.length,
+        openOrderCount: 23, unscheduledOrderCount: 4, completedOrderCount: 7, openPlannedCostBase: 125000 };
+    }
     if (single) return orders().find((item) => item.id === single[1]);
     if (path === '/api/manufacturing/operators') return [{ id: E1, code: 'P-01', fullName: 'Ayşe Demir' }];
   } else if (method === 'POST') {
@@ -227,6 +238,38 @@ describe('Üretim emirleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.keyDown(search, { key: 'Enter' });
     await waitFor(() => expect(lists().some((call) => query(call.url).get('q') === 'URE-00')).toBe(true), T);
     expect(lists().length).toBeGreaterThan(before);
+  });
+
+  it('uses a native tri-state completion filter independently of Durum and resets both', async () => {
+    setup();
+    await cell('URE-001');
+    const completed = screen.getByRole('combobox', { name: 'Tamamlanan' }) as HTMLSelectElement;
+    expect(Array.from(completed.options).map(option => [option.value, option.textContent])).toEqual([['', 'Tümü'], ['true', 'Evet'], ['false', 'Hayır']]);
+    expect(query(lists()[0].url).has('completed')).toBe(false);
+    const choose = (value: string) => fireEvent.change(completed, { target: { value } });
+    choose('true');
+    await waitFor(() => expect(query(lists().at(-1)!.url).get('completed')).toBe('true'), T);
+    await cell('URE-004');
+    expect(screen.queryByText('URE-001', { selector: GRID })).toBeNull();
+    choose('false');
+    await waitFor(() => expect(query(lists().at(-1)!.url).get('completed')).toBe('false'), T);
+    await cell('URE-001');
+    expect(screen.queryByText('URE-004', { selector: GRID })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Durum' }), { target: { value: 'Completed' } });
+    await waitFor(() => {
+      const args = query(lists().at(-1)!.url);
+      expect([args.get('page'), args.get('completed'), args.get('status')]).toEqual(['1', 'false', 'Completed']);
+    }, T);
+    const panel = completed.closest('aside')!;
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => {
+      const args = query(lists().at(-1)!.url);
+      expect(args.get('page')).toBe('1');
+      expect(args.has('completed')).toBe(false);
+      expect(args.get('status') ?? '').toBe('');
+    }, T);
+    expect(completed.value).toBe('');
+    expect(writes()).toEqual([]);
   });
 
   it('selected-row steps appear on the action bar only when allowed', async () => {

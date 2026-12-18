@@ -679,6 +679,9 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasMaxLength(24)
                         .HasColumnType("nvarchar(24)");
 
+                    b.Property<Guid?>("FinancingInstitutionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("LenderName")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -704,6 +707,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "FinancingInstitutionId");
 
                     b.HasIndex("TenantId", "Status", "MaturityDate");
 
@@ -9657,6 +9662,53 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         });
                 });
 
+            modelBuilder.Entity("AIERP.Platform.Domain.FinancingInstitution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(5)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("FinancingInstitutions", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinancingInstitutions_Kind", "[Kind] IN ('Bank','Other')");
+                        });
+                });
+
             modelBuilder.Entity("AIERP.Platform.Domain.FixedAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10762,7 +10814,7 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("LocationId")
+                    b.Property<Guid?>("LocationId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("MovementFingerprint")
@@ -21006,6 +21058,12 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
             modelBuilder.Entity("AIERP.Platform.Domain.CreditFacility", b =>
                 {
+                    b.HasOne("AIERP.Platform.Domain.FinancingInstitution", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FinancingInstitutionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AIERP.Platform.Domain.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -21539,6 +21597,17 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("AIERP.Platform.Domain.FinancingInstitution", b =>
+                {
+                    b.HasOne("AIERP.Platform.Domain.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("AIERP.Platform.Domain.FixedAsset", b =>
                 {
                     b.HasOne("AIERP.Platform.Domain.Tenant", null)
@@ -21867,12 +21936,18 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
             modelBuilder.Entity("AIERP.Platform.Domain.InventoryStockCount", b =>
                 {
+                    b.HasOne("AIERP.Platform.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WarehouseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AIERP.Platform.Domain.WarehouseLocation", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "WarehouseId", "LocationId")
                         .HasPrincipalKey("TenantId", "WarehouseId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.InventoryStockCountLine", b =>

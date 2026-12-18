@@ -1,0 +1,88 @@
+/* Approved native parameters treatment. Other Studio dialogs and tenant overrides remain unchanged. */
+#root .app-shell .tenant-page-dialog-backdrop:has(> .tenant-page-dialog--depreciation-parameters) {
+  place-items: center;
+  padding: 12px;
+}
+#root .app-shell .tenant-page-dialog--depreciation-parameters {
+  --dep-parameter-line: color-mix(in srgb, var(--nx-line) 82%, var(--nx-text));
+  --dep-parameter-control: 39px;
+  width: min(656px, 100%);
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  border: 1px solid var(--dep-parameter-line);
+  border-radius: 10px !important;
+  box-shadow: none;
+}
+#root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-header {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 21px 17px;
+}
+.depreciation-parameters-identity { display: grid; gap: 5px; }
+#root .app-shell .depreciation-parameters-identity > strong { color: var(--nx-text); font-size: 23px; font-weight: 700; line-height: 1.12; }
+#root .app-shell .depreciation-parameters-identity > small { color: var(--nx-muted); font-size: 13px; font-weight: 400; line-height: 1.45; }
+#root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-close { width: 34px; height: 34px; border-radius: 6px; }
+#root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-body { padding: 18px 21px 19px; }
+.depreciation-parameters-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 14px;
+  min-width: 0;
+}
+.dep-parameters-field { min-width: 0; }
+.dep-parameters-field--aciklama, .dep-parameters-field--gerileriAl { grid-column: 1 / -1; }
+.dep-parameters-field--gerileriAl {
+  border-block: 1px solid var(--nx-line);
+  padding-block: 12px;
+}
+#root .app-shell .depreciation-parameters-fields .tenant-page-input { display: grid; gap: 4px; min-width: 0; }
+#root .app-shell .depreciation-parameters-fields .tenant-page-input > label { gap: 5px; }
+#root .app-shell .depreciation-parameters-fields .tenant-page-input > label > span {
+  color: var(--nx-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+#root .app-shell .depreciation-parameters-fields .tenant-page-field-help { color: var(--nx-muted); font-size: 12px; line-height: 1.45; }
+#root .app-shell .depreciation-parameters-fields :is(input[type="text"], .erp-date-input) {
+  box-sizing: border-box;
+  height: var(--dep-parameter-control);
+  min-height: var(--dep-parameter-control);
+  border-radius: 6px;
+}
+#root .app-shell .dep-parameters-field--gerileriAl .tenant-page-input { position: relative; padding-inline-end: 55px; }
+#root .app-shell .dep-parameters-field--gerileriAl .tenant-page-input > label { position: static; }
+#root .app-shell .dep-parameters-field--gerileriAl input[role="switch"] {
+  appearance: none !important;
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  width: 43px;
+  min-width: 43px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #a9b7c9 !important;
+  border-radius: 20px !important;
+  background: radial-gradient(circle at 11px center, #fff 0 7px, #b7c4d3 7.25px 8px, transparent 8.25px), #e6ebf1 !important;
+}
+#root .app-shell .dep-parameters-field--gerileriAl input[role="switch"]:checked {
+  border-color: var(--nx-brand-ink) !important;
+  background: radial-gradient(circle at 31px center, var(--nx-brand-accent) 0 7px, transparent 7.25px), var(--nx-brand-ink) !important;
+}
+#root .app-shell .dep-parameters-field--gerileriAl input[role="switch"]:focus-visible { outline: 2px solid var(--nx-brand-focus); outline-offset: 2px; }
+#root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-footer {
+  align-items: center;
+  padding: 13px 21px;
+  background: var(--nx-surface-muted, var(--nx-canvas));
+}
+.depreciation-parameters-note { margin: 0; color: var(--nx-muted); font-size: 12px; line-height: 1.45; }
+#root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-footer > button { flex: none; min-height: 37px; padding-inline: 16px; }
+@media (max-width: 580px) {
+  #root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-header { padding: 15px 15px 12px; }
+  #root .app-shell .depreciation-parameters-identity > strong { font-size: 20px; }
+  #root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-body { padding: 14px 15px; }
+  .depreciation-parameters-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-footer { align-items: flex-end; padding: 12px 15px; }
+}

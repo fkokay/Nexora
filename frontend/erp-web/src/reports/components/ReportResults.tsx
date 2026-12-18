@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { PagedTableFooter } from "../../custom-page/PagedTableFooter";
+import "../../custom-page/data-table-grid.css";
+import "../../page-templates/list-workspace.css";
+import "./report-results-workspace.css";
 import { BooleanCell } from "../../list-page/BooleanCell";
 import { ArrowLeft } from "lucide-react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
@@ -6,6 +11,7 @@ import type { Column, Definition, Result, Source } from "../reportTypes";
 
 type Props = {
   result: Result;
+  standardGrid?: boolean;
   source?: Source;
   columns: Column[];
   resultGroupingFields: string[];
@@ -21,6 +27,7 @@ type Props = {
 
 export function ReportResults({
   result,
+  standardGrid = false,
   source,
   columns,
   resultGroupingFields,
@@ -33,6 +40,16 @@ export function ReportResults({
   onDrillIntoGroup,
   onPageChange,
 }: Props) {
+  const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
+  const resultWidths = isGrouped
+    ? [...resultGroupingFields.map(() => 156), 112, ...(result.aggregate === "count" ? [] : [124])]
+    : result.columns.map(column => {
+      if (column.dataType === "boolean") return 96;
+      if (column.dataType === "date" || column.dataType === "number" || column.dataType === "decimal") return 124;
+      if (/name|description|address/i.test(column.code)) return 184;
+      if (/code|currency|status/i.test(column.code)) return 122;
+      return 148;
+    });
   const localizeValue = (value: unknown) => {
     if (typeof value !== "string" || locale.toLocaleLowerCase().startsWith("en"))
       return value;
@@ -76,41 +93,33 @@ export function ReportResults({
         </div>
       </div>
       <div
-        className="report-table-wrap"
-        role="region"
-        tabIndex={0}
-        aria-label={tx(
+        className={standardGrid ? "report-results-grid tenant-page-data-grid tenant-page-data-grid--single-frame tenant-page-embedded-grid" : "report-table-wrap"}
+        role={standardGrid ? undefined : "region"}
+        tabIndex={standardGrid ? undefined : 0}
+        aria-label={!standardGrid ? tx(
           "Rapor sonuçları; yatay kaydırmak için ok tuşlarını kullanın",
           "Report results; use arrow keys to scroll horizontally",
-        )}
+        ) : undefined}
       >
-        <AdvancedDataGrid externalPagination enableRowSelection={false}>
+        <AdvancedDataGrid externalPagination enableRowSelection={false} {...(standardGrid ? {
+          "aria-label": tx("Rapor sonuçları", "Report results"), className: "customer-table tenant-page-grid-table",
+          workspaceSettings: true, retainWorkspaceToolbar: true, settingsContainer: settingsHost, hideFooter: true, fillColumns: true,
+          initialColumnWidths: resultWidths,
+        } : {})}>
           <caption className="report-visually-hidden">
             {tx("Rapor sonuçları", "Report results")}
           </caption>
           <thead>
             <tr>
-              {isGrouped ? (
-                <>
-                  {resultGroupingFields.map((field) => (
-                    <th scope="col" key={field}>
-                      {localizedCatalogLabel(
-                        columns.find((c) => c.code === field)?.label ?? field,
-                      )}
-                    </th>
-                  ))}
-                  <th scope="col">{tx("Kayıt sayısı", "Record count")}</th>
-                  {result.aggregate !== "count" && (
-                    <th scope="col">
-                      {localizedCatalogLabel(
-                        source?.aggregates.find(
-                          (option) => option.code === result.aggregate,
-                        )?.label ?? tx("Değer", "Value"),
-                      )}
-                    </th>
-                  )}
-                </>
-              ) : (
+              {isGrouped ? [
+                ...resultGroupingFields.map(field => (
+                  <th scope="col" key={field}>{localizedCatalogLabel(columns.find(c => c.code === field)?.label ?? field)}</th>
+                )),
+                <th scope="col" key="group-count">{tx("Kayıt sayısı", "Record count")}</th>,
+                ...(result.aggregate === "count" ? [] : [<th scope="col" key="group-aggregate">
+                  {localizedCatalogLabel(source?.aggregates.find(option => option.code === result.aggregate)?.label ?? tx("Değer", "Value"))}
+                </th>]),
+              ] : (
                 result.columns.map((c) => (
                   <th scope="col" key={c.code}>
                     {localizedCatalogLabel(c.label)}
@@ -185,19 +194,23 @@ export function ReportResults({
                         (result.aggregate === "count" ? 0 : 1)
                       : Math.max(result.columns.length, 1)
                   }
-                  className="report-empty"
+                  className={standardGrid ? "table-empty" : "report-empty"}
                 >
-                  {tx(
+                  <span className={standardGrid ? "embedded-grid-empty-text" : undefined}>{tx(
                     "Filtreye uygun kayıt bulunamadı.",
                     "No records match the filters.",
-                  )}
+                  )}</span>
                 </td>
               </tr>
             )}
           </tbody>
         </AdvancedDataGrid>
+        {standardGrid && <PagedTableFooter workspace page={result.page} pageSize={result.pageSize}
+          total={isGrouped ? result.totalGroups ?? 0 : result.totalCount} meta={[]} onPage={onPageChange} loading={busy}
+          locale={locale.startsWith("en") ? "en" : "tr"}
+          settings={<div ref={setSettingsHost} className="list-workspace-settings" />} />}
       </div>
-      <nav
+      {!standardGrid && <nav
         className="report-pagination"
         aria-label={tx("Sonuç sayfaları", "Result pages")}
       >
@@ -230,7 +243,7 @@ export function ReportResults({
             {tx("Sonraki", "Next")}
           </button>
         </div>
-      </nav>
+      </nav>}
     </section>
   );
 }

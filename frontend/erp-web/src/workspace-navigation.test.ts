@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { knownPageTitle, workspacePageLabel } from './workspace-navigation';
+import { knownPageTitle, newStockCardTabTitle, workspacePageLabel } from './workspace-navigation';
 
 describe('knownPageTitle', () => {
   it('names a page that is not an open tab (ör. URL ile açılan sistem sayfası önizlemesi)', () => {
@@ -20,6 +20,13 @@ describe('knownPageTitle', () => {
     expect(knownPageTitle('sales-purchase-invoice-entry', 'tr')).toBe('Mal kabul faturası girişi');
     expect(knownPageTitle('sales-purchase-invoice-entry', 'en')).toBe('Purchase invoice entry');
   });
+});
+
+it('uses a service draft title only when opened from the service catalog', () => {
+  expect(newStockCardTabTitle('inventory-stock-create', 'tr', undefined, 'inventory-services')).toBe('Yeni Hizmet Kartı');
+  expect(newStockCardTabTitle('inventory-stock-create', 'en', undefined, 'inventory-services')).toBe('New Service Item');
+  expect(newStockCardTabTitle('inventory-stock-create', 'tr', undefined, 'inventory-stock')).toBeUndefined();
+  expect(newStockCardTabTitle('inventory-stock-create', 'tr', 'record-1', 'inventory-services')).toBeUndefined();
 });
 
 describe('workspacePageLabel', () => {

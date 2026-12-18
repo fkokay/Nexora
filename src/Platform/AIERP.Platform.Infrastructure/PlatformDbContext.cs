@@ -51,6 +51,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public DbSet<FxRevaluationVoucher> FxRevaluationVouchers => Set<FxRevaluationVoucher>();
     public DbSet<FxRevaluationVoucherLine> FxRevaluationVoucherLines => Set<FxRevaluationVoucherLine>();
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
+    public DbSet<FinancingInstitution> FinancingInstitutions => Set<FinancingInstitution>();
     public DbSet<CreditFacility> CreditFacilities => Set<CreditFacility>();
     public DbSet<CreditFacilitySchedule> CreditFacilitySchedules => Set<CreditFacilitySchedule>();
     public DbSet<CreditFacilityMovement> CreditFacilityMovements => Set<CreditFacilityMovement>();
@@ -2680,6 +2681,18 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasOne<FinancialAccountTransaction>().WithMany().HasForeignKey(x => new { x.TenantId, x.FinancialAccountTransactionId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<FinancingInstitution>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(40).IsUnicode(false).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(5).IsUnicode(false).IsRequired();
+            e.Property(x => x.RowVersion).IsConcurrencyToken();
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable("FinancingInstitutions", t => t.HasCheckConstraint("CK_FinancingInstitutions_Kind", "[Kind] IN ('Bank','Other')"));
+        });
         modelBuilder.Entity<CreditFacility>(e =>
         {
             e.HasKey(x => x.Id);
@@ -2701,6 +2714,8 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
                 t.HasCheckConstraint("CK_CreditFacilities_Rate", "[AnnualInterestRatePercent] IS NULL OR [AnnualInterestRatePercent] >= 0");
                 t.HasCheckConstraint("CK_CreditFacilities_Status", "[Status] IN (1,2)");
             });
+            e.HasOne<FinancingInstitution>().WithMany().HasForeignKey(x => new { x.TenantId, x.FinancingInstitutionId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<CreditFacilitySchedule>(e =>

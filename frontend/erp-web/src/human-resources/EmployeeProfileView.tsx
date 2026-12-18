@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Eye, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ViewActiveContext } from "../commands/CommandProvider";
+import { ViewActiveContext, ViewKeyContext, useOptionalCommandRegistry } from "../commands/CommandProvider";
 import { useVisibleContentTab } from "../design/useVisibleContentTab";
 import { openWorkspacePage } from "../pageNavigation";
 import { useEmployeeOverviewWidgetsHidden } from "../shell/workspaceWidgets";
@@ -31,8 +31,8 @@ const leaveLabels: Record<string, [string, string]> = {
 function TableCard({ title, columns, rows, empty, action, footer, kind }: {
   title: string; columns: string[]; rows: { key: string; cells: ReactNode[] }[]; empty: string; action?: ReactNode; footer?: ReactNode; kind?: "leave";
 }) {
-  return <section className="hr-profile-card" data-profile-card={kind}>
-    <div className="hr-profile-card-title"><h2>{title}</h2>{action}</div>
+  return <section className="hr-profile-frame" data-profile-card={kind}>
+    <div className="hr-profile-section-title"><h2>{title}</h2>{action}</div>
     <table className="hr-profile-table" aria-label={title}>
       <thead><tr>{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody>{rows.length ? rows.map(row => <tr key={row.key}>{row.cells.map((cell, i) => <td key={columns[i]}>{cell}</td>)}</tr>)
@@ -69,11 +69,19 @@ export default function EmployeeProfileView({ employeeId, token, locale, leavePa
   const [leaveResult, setLeaveResult] = useState<{ items: EmployeeLeaveItem[]; totalCount: number } | null>(null);
   const [leaveStatus, setLeaveStatus] = useState<"loading" | "ready" | "failed">("loading");
   const active = useContext(ViewActiveContext);
+  const viewKey = useContext(ViewKeyContext);
+  const commandRegistry = useOptionalCommandRegistry();
+  const refresh = () => setRevision(v => v + 1);
   const previouslyActive = useRef(active);
   const tabList = useRef<HTMLDivElement>(null);
   const tabId = useId();
   useEmployeeOverviewWidgetsHidden(employeeId);
   useVisibleContentTab(tabList, identityStatus === "ready" ? tab : "loading");
+  useEffect(() => commandRegistry?.registerGlobal({
+    id: `${viewKey}:employee-profile-refresh`, shortcut: "F5",
+    when: () => commandRegistry.getActiveView() === viewKey,
+    run: () => setRevision(v => v + 1),
+  }), [commandRegistry, viewKey]);
   useEffect(() => {
     if (active && !previouslyActive.current) setRevision(v => v + 1);
     previouslyActive.current = active;
@@ -167,12 +175,12 @@ export default function EmployeeProfileView({ employeeId, token, locale, leavePa
         page: "hr-employees", from: EMPLOYEE_PROFILE_PAGE, params: {}, replace: false, keepParams: true,
       })}>{t("Personel", "Employees")}</button><ChevronRight size={13} aria-hidden /><strong>{t("Görüntüleme", "View")}</strong>
     </nav>
-    <header className="hr-profile-hero">
+    <header className="hr-profile-header">
       <div className="hr-profile-identity"><span className="hr-profile-avatar" aria-hidden>{initials}</span>
         <div><h1>{employee.fullName}</h1><p><b>{employee.personnelCode}</b>{employee.department ? " · " + employee.department : ""}</p></div>
       </div>
       <div className="hr-profile-actions">
-        <button type="button" aria-label={t("Yenile", "Refresh")} className="hr-profile-button hr-profile-refresh" onClick={() => setRevision(v => v + 1)}><RefreshCw size={14} aria-hidden />{t("Yenile", "Refresh")}</button>
+        <button type="button" aria-label={t("Yenile", "Refresh")} className="hr-profile-button" onClick={refresh}><RefreshCw size={14} aria-hidden />{t("Yenile", "Refresh")}</button>
         {overview?.access.editEmployee === true && <button type="button" className="hr-profile-button is-primary" onClick={() => openEmployeeEditor(employeeId, editorOpen)}><Pencil size={14} aria-hidden />{t("Düzenle", "Edit")}</button>}
       </div>
     </header>
@@ -191,8 +199,8 @@ export default function EmployeeProfileView({ employeeId, token, locale, leavePa
     {overviewFailed && <p role="status" className="hr-profile-fetch-note">{t("Ek personel bilgileri şu anda görüntülenemiyor.", "Additional employee information is unavailable.")}</p>}
     <section className="hr-profile-pane" key={shownTab} role="tabpanel" id={tabId + "-panel-" + shownTab} aria-labelledby={tabId + "-" + shownTab}>
       {shownTab === "general" && <>
-        <div className={"hr-profile-summary" + (validDebt ? " with-debt" : "")}>
-          <section className="hr-profile-card"><div className="hr-profile-card-title"><h2>{t("Personel Bilgileri", "Employee Information")}</h2></div>
+        <div className="hr-profile-summary">
+          <section className="hr-profile-frame"><div className="hr-profile-section-title"><h2>{t("Personel Bilgileri", "Employee Information")}</h2></div>
             <dl className="hr-profile-details">{[
               info(t("Görev", "Job title"), employee.jobTitle), info(t("Departman", "Department"), employee.department),
               info(t("İşe giriş", "Hire date"), dates(employee.hireDate)), info(t("Çalışan kategorisi", "Employment category"), employee.employmentCategory),
@@ -223,8 +231,8 @@ export default function EmployeeProfileView({ employeeId, token, locale, leavePa
       </>}
       {shownTab === "assets" && <div className="hr-profile-full">{assetCard(false)}</div>}
       {shownTab === "payroll" && <div className="hr-profile-full">{payrollCard(false)}</div>}
-      {shownTab === "debt" && <section className="hr-profile-card hr-profile-full">
-        <div className="hr-profile-card-title"><h2>{t(...TEXT.debt)}</h2></div>
+      {shownTab === "debt" && <section className="hr-profile-frame hr-profile-full">
+        <div className="hr-profile-section-title"><h2>{t(...TEXT.debt)}</h2></div>
         <p className="hr-profile-note">{validDebt ?? t("Doğrulanmış personel borcu verisi bulunamadı.", "No verified employee debt data.")}</p>
       </section>}
     </section>

@@ -1,0 +1,20 @@
+#root .work-center-read-only .wc-view-layout {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px;
+  width: 100%; min-width: 0;
+}
+#root .work-center-read-only .wc-view-sheet,
+#root .work-center-read-only .wc-view-message {
+  min-width: 0; margin: 0; padding: 15px 16px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card, 8px);
+  background: var(--nx-surface); box-shadow: none;
+}
+#root .work-center-read-only .wc-view-sheet h2 { font-size: 17px; margin: 0 0 12px; }
+#root .work-center-read-only .wc-view-sheet dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+#root .work-center-read-only .wc-view-sheet .wc-view-wide { grid-column: 1 / -1; }
+#root .work-center-read-only .wc-view-sheet dt, #root .work-center-read-only .wc-view-sheet p { color: var(--nx-muted); font-size: 12px; }
+#root .work-center-read-only .wc-view-sheet dd { margin: 4px 0 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#root .work-center-read-only .wc-view-sheet strong { font-size: 19px; }
+#root .work-center-read-only .wc-view-sheet p { margin: 12px 0 0; }
+@media (max-width: 760px) {
+  #root .work-center-read-only .wc-view-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #root .work-center-read-only .wc-view-sheet, #root .work-center-read-only .wc-view-message { padding: 12px; }
+}

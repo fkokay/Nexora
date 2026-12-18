@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Power, SlidersHorizontal } from "lucide-react";
+import { FileSpreadsheet, Pencil, Plus, Power, SlidersHorizontal } from "lucide-react";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { api } from "./erpApi";
 import type * as AppTypes from "./erp-types";
@@ -291,9 +291,11 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
   }
 
   // Use the shell commands so keyboard shortcuts still work and Excel uses the same rows as the visible grid.
+  const canExportDistricts = !loading && visibleDistricts.length > 0;
+  const exportDistricts = () => { if (canExportDistricts) void districtExport.current?.exportExcel(); };
   const commands: PageCommands = {
     refresh: { run: load, disabledReason: busy || loading ? "İşleniyor…" : undefined },
-    export: { run: () => districtExport.current?.exportExcel(), disabledReason: loading || !visibleDistricts.length ? "Aktarılacak ilçe yok" : undefined },
+    export: { run: exportDistricts, disabledReason: canExportDistricts ? undefined : "Aktarılacak ilçe yok" },
   };
 
   return (
@@ -313,6 +315,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
           totalCount={definitions.provinces.length}
           districtCounts={districtCounts}
           selectedProvinceId={selectedProvinceId}
+          selectedProvinceName={selectedProvince?.name}
           loading={loading}
           query={provinceQuery}
           status={provinceStatus}
@@ -321,16 +324,25 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
           onSelect={selectProvince}
           onNew={openNewProvince}
         />
-        <section className="cld-panel cld-districts" data-nx-search-scope aria-labelledby="cld-districts-title">
-          <header className="cld-panel-head">
-            <div className="cld-panel-title">
+        <section className="cld-section cld-districts" data-nx-search-scope aria-labelledby="cld-districts-title">
+          <header className="cld-section-head">
+            <div className="cld-section-title">
               <h2 id="cld-districts-title">
                 {selectedProvince ? `${selectedProvince.name} ilçeleri` : "İlçeler"}
               </h2>
               <span className="cld-count">{selectedDistricts.length} ilçe</span>
             </div>
+          </header>
+          <div className="cld-district-toolbar" role="group" aria-label="İlçe işlem çubuğu">
+            <LocationFilters query={districtQuery} status={districtStatus} searchLabel="İlçe ara" searchPlaceholder="İlçe adına göre ara"
+              statusLabel="İlçe durumu" resetLabel="İlçe filtrelerini sıfırla" onQueryChange={setDistrictQuery} onStatusChange={setDistrictStatus} />
+            <div className="cld-head-actions">
+              <button type="button" className="secondary small-button" onClick={exportDistricts}
+                disabled={!canExportDistricts} title={canExportDistricts ? undefined : "Aktarılacak ilçe yok"}>
+                <FileSpreadsheet size={15} aria-hidden="true" /> Excel
+              </button>
             {selectedProvince && (
-              <div className="cld-head-actions">
+              <>
                 <button type="button" className="primary small-button" onClick={openNewDistrict}>
                   <Plus size={17} aria-hidden="true" /> Yeni ilçe
                 </button>
@@ -341,14 +353,11 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
                   { id: "district-tools", label: districtToolsOpen ? "Tablo araçlarını gizle" : "Tablo araçları", icon: SlidersHorizontal, visible: () => true,
                     disabled: () => null, run: () => setDistrictToolsOpen((open) => !open) },
                 ]} />
-              </div>
+              </>
             )}
-          </header>
-          <div className="cld-district-filters">
-            <LocationFilters query={districtQuery} status={districtStatus} searchLabel="İlçe ara"
-              statusLabel="İlçe durumu" resetLabel="İlçe filtrelerini sıfırla" showStatusPrefix onQueryChange={setDistrictQuery} onStatusChange={setDistrictStatus} />
-            <div ref={setDistrictToolsSlot} className="cld-advanced-tools" hidden={!districtToolsOpen} />
+            </div>
           </div>
+          <div ref={setDistrictToolsSlot} className="cld-advanced-tools" hidden={!districtToolsOpen} />
           <DistrictGrid
             key={selectedProvinceId}
             districts={visibleDistricts}
@@ -361,13 +370,13 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
             exportActionsRef={districtExport}
             emptyMessage={
               !selectedProvince
-                ? "Soldan bir il seçin."
+                ? "İlçeleri görmek için bir il seçin."
                 : selectedDistricts.length
                   ? "Arama ve filtreyle eşleşen ilçe yok."
                   : "Bu ile henüz ilçe eklenmedi."
             }
           />
-          <footer className="cld-district-footer" aria-live="polite">{visibleDistricts.length} ilçe</footer>
+          <footer className="cld-district-footer" aria-live="polite">{visibleDistricts.length} ilçe gösteriliyor</footer>
         </section>
       </div>
       </div>

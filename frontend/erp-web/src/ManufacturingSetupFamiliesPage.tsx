@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { FileSpreadsheet, Filter, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { FileSpreadsheet, Filter, Pencil, Plus, X } from "lucide-react";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { ViewActiveContext } from "./commands/CommandProvider";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -137,7 +137,7 @@ export default function ManufacturingSetupFamiliesPage({ token }: { token: strin
   const [editorError, setEditorError] = useState("");
   const [notice, setNotice] = useState("");
   const viewActive = useContext(ViewActiveContext);
-  const root = useRef<HTMLElement>(null);
+  const searchHost = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const writes = useRef(false);
   const currentLoad = useRef<AbortController | null>(null);
@@ -158,7 +158,7 @@ export default function ManufacturingSetupFamiliesPage({ token }: { token: strin
     }
   }, [token]);
   useEffect(() => { void load(); return () => currentLoad.current?.abort(); }, [load]);
-  const fallbackFocus = useCallback(() => root.current?.querySelector<HTMLInputElement>('input[type="search"]') ?? null, []);
+  const fallbackFocus = useCallback(() => searchHost.current?.querySelector<HTMLInputElement>('input[type="search"]') ?? null, []);
   const focusSearch = () => { const search = fallbackFocus(); search?.focus(); search?.select(); };
   const applySearch = (value: string) => { setQuery(value); setSearchRevision(revision => revision + 1); };
   const normalizedQuery = query.trim().toLocaleLowerCase("tr-TR");
@@ -239,30 +239,28 @@ export default function ManufacturingSetupFamiliesPage({ token }: { token: strin
     } },
   };
 
-  return <main className="manufacturing-setup-families-page list-v2" ref={root}>
+  return <main className="manufacturing-setup-families-page list-v2">
     <PageCommandsSlot commands={commands} />
     <NativeListWorkspace title="Kurulum aileleri" description="Reçete rotalarında ve iş merkezi geçiş kurallarında kullanılan aile kodlarını tanımlayın."
+      search={<div ref={searchHost} className="setup-family-header-search">
+        <NativeListSearch label="Kurulum ailesi ara" placeholder="Kod veya ad" value={query} onChange={applySearch} />
+        {query && <FilterResetButton label="Aramayı sıfırla" enabled run={() => { applySearch(""); fallbackFocus()?.focus(); }} />}
+      </div>}
       notices={<>{listError && <div className="alert inline-alert" role="alert">{listError}</div>}
         {notice && <div className="notice" role="status">{notice}</div>}</>}
       commands={<div className="page-shell-bar setup-family-toolbar" role="toolbar" aria-label="Kurulum aileleri işlemleri">
         <div className="page-shell-bar-left">
           <button className="page-shell-action page-shell-action--normal" type="button" disabled={!!commands.new?.disabledReason}
             onClick={event => open({ mode: "new" }, event.currentTarget)}><Plus size={15} aria-hidden="true" /> Yeni</button>
-          <button className="page-shell-action page-shell-action--normal" type="button" disabled={!!commands.refresh?.disabledReason}
-            onClick={() => void load()}><RefreshCw size={15} aria-hidden="true" /> Yenile</button>
           <button className="page-shell-action page-shell-action--normal" type="button" onClick={focusSearch}><Filter size={15} aria-hidden="true" /> Filtre</button>
           <button className="page-shell-action page-shell-action--normal" type="button" disabled={!!commands.export?.disabledReason}
             onClick={() => void commands.export?.run?.()}><FileSpreadsheet size={15} aria-hidden="true" /> Excel</button>
-        </div>
-        <div className="setup-family-toolbar-search">
-          <NativeListSearch label="Kurulum ailesi ara" placeholder="Kod veya ad" value={query} onChange={applySearch} />
-          {query && <FilterResetButton enabled run={() => { applySearch(""); fallbackFocus()?.focus(); }} />}
         </div>
       </div>}>
       <div className="tenant-page-data-grid" aria-busy={loading}>
         <AdvancedDataGrid gridId="manufacturing-setup-families" aria-label="Kurulum aileleri" initialColumnWidths={[135, 305, 140, 90, 103, 110]}
           minimumColumnWidths={[100, 190, 120, 68, 88, 98]} fillColumns workspaceSettings hideSearch hideFilters hidePivot hideExport hideExportCommand
-          enableRowSelection={false} selectionResetKey={searchRevision} clientWorkspaceFooter={{ loading }}>
+          enableRowSelection={false} selectionResetKey={searchRevision} clientWorkspaceFooter={{ loading, refresh: { id: "refresh", kind: "normal", label: "Yenile", run: load, disabled: loading || !!editor } }}>
           <thead><tr><th>Kod</th><th>Ad</th><th className="nx-num">Reçete op.</th><th className="nx-num">Kural</th><th>Durum</th><th>İşlem</th></tr></thead>
           <tbody>
             {!loading && !listError && !visible.length && <tr><td colSpan={6} className="advanced-grid-empty">

@@ -22,6 +22,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Download, FileSpreadsheet, FileText, Filter, Maximize2, Minimize2, MoveHorizontal, Printer, Search, Settings, SlidersHorizontal, Table2, X } from "lucide-react";
+import { LIST_SEARCH_SHORTCUT, ListSearchShortcutHint } from "./list-page/ListSearchShortcut";
 import "./advanced-data-grid.css";
 import { openModals, usePageCommands } from "./commands/CommandProvider";
 import { BulkActionBar, type BulkAction } from "./list-page/BulkActionBar";
@@ -115,10 +116,12 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   settingsContainer?: HTMLElement | null;
   /** Optional existing view tools to dock in the workspace settings menu instead of a second toolbar. */
   workspaceAppearanceActions?: ReactNode;
-  clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[] };
+  clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[]; summary?: ReactNode };
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
   hideSearch?: boolean;
+  /** Move the same grid search into the page heading without changing its query. */
+  searchContainer?: HTMLElement | null;
   enableRowSelection?: boolean;
   /**
    * List selection (design language): a checkbox column with a tri-state "Tümünü seç" header, a keyboard current row
@@ -150,6 +153,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   onEditRows?: (rows: EditedRow[]) => void | Promise<void>;
   /** Renders the toolbar into this element (e.g. a page-level toolbar row) instead of above the table. */
   toolbarContainer?: HTMLElement | null;
+  /** A native workspace can share its command row with retained grid tools, while settings remain in the footer. */
+  dockWorkspaceToolbar?: boolean;
   /** Optional heading slot for the live result and selection count. Fullscreen keeps its own count. */
   countContainer?: HTMLElement | null;
   /** Opt-in grids keep individual tools visible and wrap the toolbar on narrow layouts. */
@@ -640,6 +645,7 @@ export default function AdvancedDataGrid({
   fixedPageSize: providedPageSize,
   inlineDraftRow,
   hideSearch: providedHideSearch = false,
+  searchContainer,
   enableRowSelection = true,
   selectable = false,
   bulkActions,
@@ -654,6 +660,7 @@ export default function AdvancedDataGrid({
   onImportRows,
   onEditRows,
   toolbarContainer,
+  dockWorkspaceToolbar = false,
   countContainer,
   wrapToolbarTools = false,
   hideExport = false,
@@ -673,6 +680,7 @@ export default function AdvancedDataGrid({
 }: Props) {
   const compactDetail = useContext(CommerceDetailGridContext);
   const hideSearch = compactDetail || providedHideSearch;
+  const gridSearchRef = useRef<HTMLInputElement>(null);
   const hideFilters = compactDetail || providedHideFilters;
   const hideColumnChooser = compactDetail || providedHideColumnChooser;
   const fixedPageSize = providedPageSize ?? (compactDetail && !serverData ? 25 : undefined);
@@ -2323,7 +2331,7 @@ export default function AdvancedDataGrid({
   // In fullscreen the grid covers the page, so the toolbar must come back inside it.
   const dockSettingsInFooter = workspaceSettings && !fullscreen && !hideColumnChooser;
   const footerSettings = dockSettingsInFooter ? settingsContainer ?? clientSettingsHost : null;
-  const toolbarTarget = fullscreen || dockSettingsInFooter ? null : toolbarContainer ?? null;
+  const toolbarTarget = fullscreen || (dockSettingsInFooter && !dockWorkspaceToolbar) ? null : toolbarContainer ?? null;
   const placeToolbar = (toolbar: ReactElement) =>
     toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter && !embedded && !retainWorkspaceToolbar ? null : toolbar;
   const pivotAllowed = !hidePivot && filteredRows.length > 0;
@@ -2536,17 +2544,28 @@ export default function AdvancedDataGrid({
         document.body,
       )}
       {footerSettings && columnSettings && createPortal(columnSettings, footerSettings)}
+      {!hideSearch && searchContainer && !fullscreen && createPortal(
+        <label className="list-workspace-search">
+          <Search size={15} aria-hidden="true" />
+          <input ref={gridSearchRef} type="search" value={query}
+            onChange={(event) => updateQuery(event.target.value)} placeholder={labels.search}
+            aria-label={labels.search} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} />
+          <ListSearchShortcutHint />
+        </label>,
+        searchContainer,
+      )}
       {!(compactDetail && hideSearch && hideFilters && hideExport && !toolbarLeading && !toolbarToggles?.length && !onImportRows && !onEditRows) && placeToolbar(
       <div
         className={`advanced-grid-toolbar${toolbarTarget ? " is-external" : ""}${pageToolsRef && !fullscreen ? " is-page-tools" : ""}${toolsCollapsed ? ` ${collapsedToolsClass}` : ""}`}
         ref={toolbarRef}
       >
         {toolbarLeading}
-        {!hideSearch && (
+        {!hideSearch && (!searchContainer || fullscreen) && (
           <label className="advanced-grid-search">
             <Search size={15} aria-hidden="true" />
             <input
               className="input-field"
+              ref={gridSearchRef}
               type="search"
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
@@ -3056,7 +3075,7 @@ export default function AdvancedDataGrid({
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={(event) => {
           if (event.key === "/" && event.target === event.currentTarget) {
-            const search = toolbarRef.current?.querySelector<HTMLInputElement>(".advanced-grid-search input");
+            const search = gridSearchRef.current;
             if (search) {
               event.preventDefault();
               search.focus();
@@ -3196,6 +3215,7 @@ export default function AdvancedDataGrid({
           )}
         </section>
       )}
+      {clientWorkspaceFooter?.summary}
       {clientWorkspaceFooter && !fullscreen && !hideFooter && !serverData && !externalPagination &&
         <PagedTableFooter workspace page={currentPage} pageSize={pageSize} total={totalRows} meta={clientWorkspaceFooter.meta ?? []} onPage={goPage}
           onPageSize={fixedPageSize ? undefined : updatePageSize} refresh={clientWorkspaceFooter.refresh} loading={clientWorkspaceFooter.loading}

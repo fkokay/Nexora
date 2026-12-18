@@ -16,18 +16,20 @@ const accounts = [
   account('b2', 'BNK-02', 'Kredi kartı hesabı', 'Bank', -1000, 2),
   account('b3', 'BNK-03', 'Yeni banka', 'Bank', 0, 0),
   account('b4', 'BNK-04', 'Eski banka', 'Bank', -50, 0, false),
-  account('c1', 'KASA-01', 'Merkez kasa', 'Cash', 800, 3),
+  account('c1', 'KASA-01', 'Merkez kasa', 'Cash', 800, 51),
+  account('c2', 'KASA-02', 'Boş kasa', 'Cash', 0, 0),
 ];
 const movement = (id: string, direction: 'Inflow' | 'Outflow', amount: number, sourceType: string | null, extra: Record<string, unknown> = {}) => ({
   id, transactionDate: '2026-11-10', direction, amount, currencyCode: 'TRY', description: `${id} açıklaması`, reference: null, sourceType,
   sourceCode: null, reversalOfId: null, createdAt: '2026-11-10T10:00:00Z', transferId: null, cashFlowCategory: 'Unclassified', ...extra,
 });
-const detailOf = (id: string) => {
+const detailOf = (id: string, url: string) => {
   const row = accounts.find((item) => item.id === id)!;
+  const page = Number(new URL(url, 'http://example.test').searchParams.get('page') || 1);
   return {
     id: row.id, code: row.code, name: row.name, type: row.type, currencyCode: row.currencyCode, isActive: row.isActive, balance: row.balance,
-    createdAt: row.createdAt, transactionPage: 1, transactionPageSize: 50, transactionTotalCount: 3,
-    transactions: [
+    createdAt: row.createdAt, transactionPage: page, transactionPageSize: 50, transactionTotalCount: row.type === 'Bank' ? 3 : row.transactionCount,
+    transactions: id === 'c2' ? [] : page === 2 ? [movement('m51', 'Inflow', 10, 'Manuel hareket')] : [
       movement('m1', 'Inflow', 3000, 'Manuel hareket'),
       movement('m2', 'Outflow', 500, 'Hesap transferi', { transferId: 't1', sourceCode: 'TR-1' }),
       movement('m3', 'Outflow', 100, null, { reversalOfId: 'm0' }),
@@ -39,7 +41,7 @@ function respond(url: string): unknown {
   const path = url.split('?')[0];
   if (path === '/api/finance/accounts') return accounts;
   const m = path.match(/^\/api\/finance\/accounts\/([^/]+)$/);
-  if (m) return detailOf(m[1]);
+  if (m) return detailOf(m[1], url);
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
   return {};
 }
@@ -129,6 +131,7 @@ describe('Bankalar / Kasalar list', () => {
     expect(within(grid()).queryByText('BNK-01')).toBeNull();
     expect(within(grid()).getByText('BNK-02')).toBeTruthy();
     expect(within(grid()).getByText('BNK-04')).toBeTruthy();
+    expect(within(bar()).queryByRole('button', { name: 'Hareketler' })).toBeNull();
     chooseFilter('Durum', 'Aktif');
     expect(within(grid()).queryByText('BNK-04')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Hesap ara' }), { target: { value: '12345' } });
@@ -172,6 +175,46 @@ describe('Bankalar / Kasalar list', () => {
 });
 
 describe('Hesap ekstresi', () => {
+  it('opens only a deliberately selected cash statement through the toolbar and uses one server pager', async () => {
+    renderScreen(<FinancePage token="t" role="TenantAdmin" section="finance-accounts" />);
+    await settle();
+    const shortcut = within(bar()).getByRole('button', { name: 'Hareketler' });
+    expect(shortcut.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(shortcut);
+    expect(apiMock.mock.calls.some(([url]) => String(url).includes('/accounts/c1?'))).toBe(false);
+    fireEvent.click(row('KASA-01').cells[2]);
+    expect(shortcut.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(shortcut);
+    const modal = await screen.findByRole('dialog', { name: 'Kasa ekstresi' });
+    expect(within(modal).getByText('Merkez kasa')).toBeTruthy();
+    expect(within(modal).getByText('KASA-01 · TRY ·')).toBeTruthy();
+    const table = within(modal).getByRole('table', { name: 'Kasa hareketleri tablosu' });
+    expect(table.closest('.advanced-grid')).toBeTruthy();
+    expect(within(modal).getAllByRole('navigation', { name: 'Sayfalama' })).toHaveLength(1);
+    expect(within(modal).queryByRole('searchbox')).toBeNull();
+    expect(within(modal).queryByRole('button', { name: /Excel|CSV|Pivot/ })).toBeNull();
+    expect(within(table).getByText('m1 açıklaması')).toBeTruthy();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Sonraki' }));
+    expect(await within(table).findByText('m51 açıklaması')).toBeTruthy();
+    expect(apiMock.mock.calls.some(([url]) => url === '/api/finance/accounts/c1?page=2&pageSize=50')).toBe(true);
+    expect(apiMock.mock.calls.some(([, , init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
+    fireEvent.keyDown(within(modal).getByRole('button', { name: 'Kapat' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Kasa ekstresi' })).toBeNull();
+  });
+
+  it('keeps an empty cash statement and the selected-account toolbar available to a read-only role', async () => {
+    renderScreen(<FinancePage token="t" role="TenantUser" section="finance-accounts" />);
+    await settle();
+    fireEvent.click(row('KASA-02').cells[2]);
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Hareketler' }));
+    const modal = await screen.findByRole('dialog', { name: 'Kasa ekstresi' });
+    expect(within(modal).getByText('Boş kasa')).toBeTruthy();
+    expect(within(modal).getByText('Hesap hareketi yok.')).toBeTruthy();
+    expect((within(modal).getByRole('button', { name: 'Sonraki' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(apiMock.mock.calls.some(([url]) => url === '/api/finance/accounts/c2?page=1&pageSize=50')).toBe(true);
+    expect(apiMock.mock.calls.some(([url]) => String(url).includes('/accounts/c1?'))).toBe(false);
+  });
+
   it('a double click opens the statement; reversals act on the selected movement with today\'s conditions', async () => {
     renderScreen(<FinancePage token="t" role="TenantAdmin" section="finance-banks" />);
     await settle();

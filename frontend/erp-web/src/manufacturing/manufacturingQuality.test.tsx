@@ -32,6 +32,13 @@ describe("manufacturing quality inspections",()=>{
    expect(workspace?.querySelectorAll(".advanced-grid")).toHaveLength(1);
    expect(workspace?.querySelectorAll(".list-workspace-pager")).toHaveLength(1);
    expect(screen.getAllByRole("button",{name:"Sonraki"})).toHaveLength(1);
+   expect(screen.getByRole("searchbox",{name:"Arama"}).closest(".nx-page-heading")).toBeTruthy();
+   expect(document.querySelector(".nx-summary-row")).toBeNull();
+   const reload=within(workspace!.querySelector(".list-workspace-pager") as HTMLElement).getByRole("button",{name:"Yenile"});
+   const beforeRefresh=calls.length;
+   fireEvent.click(reload);
+   await waitFor(()=>expect(calls).toHaveLength(beforeRefresh+1));
+   await waitFor(()=>expect((reload as HTMLButtonElement).disabled).toBe(false));
    fireEvent.click(screen.getByRole("button",{name:"Sonraki"}));
    expect(await screen.findByRole("button",{name:"KK-2"})).toBeTruthy();
    fireEvent.change(screen.getByRole("searchbox",{name:"Arama"}),{target:{value:"KK"}});

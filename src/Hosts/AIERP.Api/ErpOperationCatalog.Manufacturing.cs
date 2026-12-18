@@ -43,7 +43,7 @@ internal static partial class ErpOperationCatalog
 
         // ---- Üretim emirleri ----
         yield return Read(ManufacturingModule, "uretim.emir.listele", "Üretim emirlerini listele", orders,
-            [Query("q", "text"), Query("status", "text"), .. paging],
+            [Query("q", "text"), Query("status", "text"), Query("completed", "bool"), .. paging],
             List(orderColumns, "items") with
             {
                 // The counters are company-wide (every order of the tenant, whatever the filters).

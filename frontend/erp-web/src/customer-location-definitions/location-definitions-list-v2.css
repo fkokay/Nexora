@@ -1,286 +1,135 @@
-/* The approved address workspace has one perimeter; the rail and table are unframed inside it. */
+/* Adres Tanımları: the compact master–detail grid owns one frame. */
 #root .customer-location-definitions-page.cld-v2 {
-  --cld-control: clamp(40px, 3vw, 50px);
-  --cld-row: clamp(39px, 3.4vw, 57px);
+  --cld-ink: var(--nx-brand-ink);
+  --cld-gold: var(--nx-brand-accent);
+  --cld-paper: #f8f9fa;
+  --cld-action-ink: var(--nx-brand-ink);
+  --cld-line: color-mix(in srgb, var(--cld-ink) 18%, var(--cld-paper));
+  --cld-muted: color-mix(in srgb, var(--cld-ink) 70%, var(--cld-paper));
+  --cld-wash: color-mix(in srgb, var(--cld-ink) 5%, var(--cld-paper));
+  --cld-master: color-mix(in srgb, var(--cld-ink) 2%, var(--cld-paper));
+  --cld-tint: color-mix(in srgb, var(--cld-gold) 17%, var(--cld-paper));
+  --cld-control: 34px;
+  --cld-row: 42px;
   display: block;
   min-inline-size: 0;
 }
-#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 14px; }
-#root .cld-v2 .cld-workspace {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  height: max(600px, calc(100dvh - 116px));
-  border: 1px solid var(--nx-line);
-  background: var(--nx-surface);
-}
-#root .app-shell .cld-v2 .cld-heading {
-  flex: none;
-  min-height: clamp(59px, 4.8vw, 76px);
-  margin: 0;
-  padding: 9px clamp(16px, 1.85vw, 30px);
-  border-bottom: 1px solid var(--nx-line);
-  background: transparent !important;
-}
+html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld-ink: #f8f9fa; --cld-paper: var(--nx-brand-ink); }
+#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 20px 26px; }
+#root .cld-v2 .cld-workspace { display: grid; gap: 15px; min-width: 0; }
+#root .app-shell .cld-v2 .cld-heading { min-height: 45px; margin: 0; padding: 0; background: transparent !important; }
+#root .app-shell .cld-v2 .cld-heading .nx-page-heading__identity h1 { font-size: 28px !important; letter-spacing: -.035em; color: var(--cld-ink); }
 #root .cld-v2 .cld-heading .list-v2-export-slot,
-#root .cld-v2 .cld-heading .heading-actions:has(> .list-v2-export-slot:only-child) { display: none; }
-#root .app-shell .cld-v2 .cld-heading .nx-action-bar {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-#root .app-shell .cld-v2 .cld-heading .nx-action-bar__button {
-  font-size: clamp(14px, 1.1vw, 17px) !important;
-  padding-inline: 9px;
-  height: var(--cld-control);
-  border-color: transparent !important;
-  background: transparent !important;
-}
-#root .app-shell .cld-v2 .cld-heading .nx-action-bar__button:hover { background: var(--nx-line-soft) !important; }
+#root .cld-v2 .cld-heading .heading-actions:has(> .list-v2-export-slot:only-child),
+#root .cld-v2 .cld-heading [data-command="export"],
 #root .cld-v2 .cld-heading .nx-action-bar__sep { display: none; }
-#root .cld-v2 .cld-heading .nx-action-bar__button svg { inline-size: 18px; block-size: 18px; }
+#root .app-shell .cld-v2 .cld-heading .nx-action-bar { min-height: 34px; background: transparent; border: 0; box-shadow: none; }
+#root .app-shell .cld-v2 .cld-heading .nx-action-bar__button { min-height: var(--cld-control); height: var(--cld-control); border: 1px solid var(--cld-line); border-radius: 4px; font-size: 12px !important; }
+
 #root .cld-v2 .cld-layout {
   display: grid;
-  grid-template-columns: minmax(224px, 21.2%) minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  flex: 1 1 auto;
+  grid-template-columns: 256px minmax(0, 1fr);
+  min-inline-size: 0;
+  height: clamp(554px, calc(100dvh - 346px), 760px);
+  border: 1px solid var(--cld-line);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--cld-paper);
 }
-#root .cld-v2 .cld-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  padding-inline: clamp(12px, 1.45vw, 24px);
-  background: transparent !important;
-}
-#root .cld-v2 .cld-provinces { border-inline-end: 1px solid var(--nx-line); }
-#root .app-shell .cld-v2 .cld-panel .cld-panel-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: clamp(13px, 1.45vw, 24px) clamp(12px, 1.15vw, 19px);
-  background: transparent !important;
-  border-radius: 0 !important;
-}
-#root .app-shell .cld-v2 .cld-panel-head .cld-panel-title {
-  min-width: 0;
-  background: transparent !important;
-  border-radius: 0 !important;
-}
-#root .app-shell .cld-v2 .cld-panel-title h2 {
-  margin: 0;
-  color: var(--nx-text);
-  font-size: clamp(19px, 2vw, 30px) !important;
-  line-height: 1.13;
-  font-weight: 730;
-  overflow-wrap: anywhere;
-}
-#root .cld-v2 .cld-count { display: block; margin-top: 5px; color: var(--nx-muted); font-size: clamp(13px, 1.2vw, 18px); }
-#root .cld-v2 .cld-head-actions { display: flex; flex: none; align-items: center; gap: 10px; }
-#root .app-shell .cld-v2 :is(.cld-head-actions, .cld-panel-head) > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: var(--cld-control);
-  white-space: nowrap;
-  font-size: clamp(14px, 1.1vw, 17px) !important;
-  box-shadow: none;
-}
-#root .app-shell .cld-v2 .cld-head-action {
-  background: transparent !important;
-  color: var(--nx-text) !important;
-  border-color: transparent !important;
-  padding-inline: 4px;
-}
-#root .app-shell .cld-v2 .cld-head-actions > .primary {
-  min-inline-size: clamp(92px, 10.55vw, 176px);
-  padding-inline: clamp(11px, 1.8vw, 27px);
-  border-color: var(--nx-primary) !important;
-  border-radius: 4px;
-  background: var(--nx-primary) !important;
-  color: var(--nx-on-primary) !important;
-  font-weight: 690;
-}
-#root .app-shell .cld-v2 .cld-head-action:hover { background: var(--nx-line-soft) !important; }
-#root .app-shell .cld-v2 .cld-head-actions > .primary:hover {
-  border-color: var(--nx-primary-hover) !important;
-  background: var(--nx-primary-hover) !important;
-}
-#root .app-shell .cld-v2 .list-row-menu-trigger {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 32px;
-  block-size: 34px;
-  padding: 0;
-  border: 1px solid transparent !important;
-  border-radius: 4px;
-  background: transparent !important;
-  color: var(--nx-text);
-  box-shadow: none;
-}
-#root .cld-v2 .list-row-menu-trigger svg { inline-size: 20px; block-size: 20px; transform: rotate(90deg); }
-#root .app-shell .cld-v2 .list-row-menu-trigger:hover { background: var(--nx-line-soft) !important; }
-#root .app-shell .cld-v2 .list-row-menu-trigger:focus-visible,
-#root .app-shell .cld-v2 .cld-province:focus-visible,
-#root .app-shell .cld-v2 .cld-reset:focus-visible { outline: 2px solid var(--nx-primary-strong); outline-offset: -2px; }
+#root .cld-v2 .cld-section { display: flex; flex-direction: column; min-height: 0; min-inline-size: 0; color: var(--cld-ink); background: transparent !important; }
+#root .app-shell .cld-v2 .cld-layout > .cld-section { border-width: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+#root .app-shell .cld-v2 .cld-layout > .cld-provinces { border-inline-end: 1px solid var(--cld-line) !important; background: var(--cld-master) !important; }
+#root .cld-v2 .cld-province-content { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+#root .cld-v2 .cld-mobile-province { display: none; }
+#root .app-shell .cld-v2 .cld-section .cld-section-head { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; gap: 8px; min-height: 53px; padding: 9px 14px; border: 0 !important; border-block-end: 1px solid var(--cld-line) !important; box-shadow: none !important; background: transparent !important; border-radius: 0 !important; }
+#root .app-shell .cld-v2 .cld-section-title { display: flex; align-items: center; min-width: 0; gap: 11px; background: transparent !important; }
+#root .app-shell .cld-v2 .cld-section-title h2 { margin: 0; font-size: 17px !important; font-weight: 680; line-height: 1.2; letter-spacing: -.014em; color: var(--cld-ink); overflow-wrap: anywhere; }
+#root .cld-v2 .cld-count { color: var(--cld-muted); font-size: 12px; white-space: nowrap; padding-inline-start: 10px; border-inline-start: 1px solid var(--cld-line); }
+#root .cld-v2 .cld-district-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 9px; padding: 9px 14px 10px; border-block-end: 1px solid var(--cld-line); }
+#root .cld-v2 .cld-head-actions { display: flex; align-items: center; flex: none; gap: 6px; }
+#root .app-shell .cld-v2 :is(.cld-head-actions, .cld-section-head, .cld-mobile-province) > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--cld-control); padding: 5px 9px; border: 1px solid var(--cld-line) !important; border-radius: 4px !important; background: var(--cld-paper) !important; color: var(--cld-ink) !important; box-shadow: none; font-size: 12px !important; font-weight: 650; white-space: nowrap; }
+#root .app-shell .cld-v2 .cld-head-actions > .primary { background: var(--cld-gold) !important; border-color: var(--cld-gold) !important; color: var(--cld-action-ink) !important; }
+#root .app-shell .cld-v2 :is(.cld-head-actions, .cld-section-head, .cld-mobile-province) > button:not(:disabled):hover { background: var(--cld-tint) !important; }
+#root .app-shell .cld-v2 .list-row-menu-trigger { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent !important; border-radius: 4px !important; background: transparent !important; color: var(--cld-ink); box-shadow: none; }
+#root .app-shell .cld-v2 .cld-head-actions .list-row-menu-trigger { height: var(--cld-control); border-color: var(--cld-line) !important; }
+#root .cld-v2 .list-row-menu-trigger svg { width: 16px; height: 16px; transform: rotate(90deg); }
+#root .app-shell .cld-v2 .list-row-menu-trigger:is(:hover, [aria-expanded="true"]) { background: var(--cld-tint) !important; border-color: var(--cld-line) !important; }
+#root .app-shell .cld-v2 :is(.list-row-menu-trigger, .cld-province, .cld-reset, .cld-mobile-province button):focus-visible { outline: 2px solid var(--cld-ink); outline-offset: -2px; }
 
-#root .cld-v2 .cld-filters {
-  display: grid;
-  align-items: center;
-  gap: clamp(8px, 1.18vw, 18px);
-  padding-block: 6px clamp(11px, 1.32vw, 22px);
-  min-width: 0;
-}
-#root .cld-v2 .cld-provinces .cld-filters { grid-template-columns: minmax(0, 1fr); }
+#root .cld-v2 .cld-filters { display: grid; align-items: end; gap: 8px; min-inline-size: 0; }
+#root .cld-v2 .cld-provinces .cld-filters { grid-template-columns: minmax(0, 1fr); padding: 11px 13px 12px; }
 #root .cld-v2 .cld-provinces .cld-filters[data-filter-active] { grid-template-columns: minmax(0, 1fr) auto; }
-#root .cld-v2 .cld-provinces .cld-search { grid-column: 1 / -1; }
-#root .cld-v2 .cld-districts .cld-filters { grid-template-columns: minmax(0, 440px) minmax(0, 350px) auto; justify-content: start; }
-#root .cld-v2 .cld-district-filters:has(.cld-advanced-tools:not([hidden])) { padding-bottom: 8px; }
-#root .app-shell .cld-v2 .cld-filters > label {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  position: relative;
-  gap: 8px;
-  min-width: 0;
-  height: var(--cld-control);
-  margin: 0;
-  border: 1px solid var(--nx-line);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--nx-text);
-}
-#root .app-shell .cld-v2 .cld-search { padding: 0 11px; }
-#root .cld-v2 .cld-search > svg { flex: none; }
-#root .cld-v2 .cld-filters > label:focus-within { outline: 2px solid var(--nx-primary-strong); outline-offset: -1px; }
-#root .app-shell .cld-v2 .cld-filters :is(input[type="search"], select) {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  height: 100% !important;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0 !important;
-  outline: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  appearance: none;
-  color: var(--nx-text);
-  font: 400 clamp(14px, 1.12vw, 17px)/1.25 var(--nx-font) !important;
-}
-#root .app-shell .cld-v2 .cld-filters select { padding-inline: 11px 31px !important; }
-#root .cld-v2 .cld-filters select option { background: var(--nx-surface); color: var(--nx-text); }
-#root .cld-v2 .cld-status-select svg { position: absolute; inset-inline-end: 10px; pointer-events: none; }
-#root .cld-v2 .cld-search > input::placeholder { color: var(--nx-muted); opacity: 1; }
-#root .app-shell .cld-v2 .cld-reset {
-  display: grid;
-  place-items: center;
-  width: var(--cld-control);
-  height: var(--cld-control);
-  padding: 0;
-  border: 1px solid var(--nx-line);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--nx-text);
-}
-#root .cld-v2 .cld-province-list { margin: 0; padding: 6px 0 0; min-height: 0; overflow-y: auto; list-style: none; }
-#root .cld-v2 .cld-province-list > li + li { border-block-start: 1px solid var(--nx-line); }
-#root .app-shell .cld-v2 button.cld-province {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: var(--cld-row);
-  margin: 0;
-  padding: 6px 5px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--nx-text);
-  font: 500 clamp(14px, 1.15vw, 18px)/1.25 var(--nx-font);
-  text-align: left;
-}
-#root .app-shell .cld-v2 button.cld-province:hover { background: var(--nx-line-soft); }
-#root .app-shell .cld-v2 button.cld-province.is-selected {
-  padding-inline-start: 7px;
-  border-inline-start: 3px solid var(--nx-primary);
-  background: var(--nx-primary-soft) !important;
-  color: var(--nx-text);
-  font-weight: 700;
-}
-#root .cld-v2 .cld-province.is-inactive .cld-province-name, #root .cld-v2 .cld-tag.is-off { color: var(--nx-muted); }
-#root .cld-v2 .cld-tag { font-size: 11px; }
+#root .cld-v2 .cld-provinces .cld-field:first-child { grid-column: 1 / -1; }
+#root .cld-v2 .cld-districts .cld-filters { flex: 0 1 414px; grid-template-columns: minmax(94px, 255px) minmax(88px, 151px) auto; }
+#root .cld-v2 .cld-field { display: grid; min-width: 0; gap: 4px; margin: 0; color: var(--cld-muted); font-size: 11px; font-weight: 600; }
+#root .app-shell .cld-v2 :is(.cld-search, .cld-status-select) { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--cld-control); border: 1px solid var(--cld-line); border-radius: 4px; color: var(--cld-ink); background: var(--cld-paper); }
+#root .app-shell .cld-v2 .cld-search { padding-inline: 8px; }
+#root .app-shell .cld-v2 :is(.cld-search, .cld-status-select):focus-within { outline: 2px solid var(--cld-ink); outline-offset: 1px; }
+#root .app-shell .cld-v2 .cld-filters :is(input[type="search"], select) { width: 100%; min-width: 0; height: 100% !important; min-height: 0; margin: 0; padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; box-shadow: none !important; appearance: none; color: var(--cld-ink); font: 500 13px/1.2 var(--nx-font) !important; }
+#root .app-shell .cld-v2 .cld-filters select { padding-inline: 8px 24px !important; }
+#root .app-shell .cld-v2 .cld-filters select option { background: var(--cld-paper); color: var(--cld-ink); }
+#root .cld-v2 .cld-status-select svg { position: absolute; inset-inline-end: 6px; pointer-events: none; }
+#root .cld-v2 .cld-search input::placeholder { color: var(--cld-muted); opacity: 1; }
+#root .app-shell .cld-v2 .cld-reset { display: grid; width: var(--cld-control); height: var(--cld-control); place-items: center; border: 1px solid var(--cld-line); border-radius: 4px; padding: 0; color: var(--cld-ink); background: var(--cld-paper); }
+
+#root .cld-v2 .cld-province-list { margin: 0; padding: 0; min-height: 0; overflow-y: auto; list-style: none; }
+#root .cld-v2 .cld-province-list > li { border-block-end: 1px solid var(--cld-line); }
+#root .app-shell .cld-v2 button.cld-province { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--cld-row); margin: 0; padding: 5px 13px 5px 10px; border: 0; border-inline-start: 3px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--cld-ink); font: 500 13px/1.25 var(--nx-font); text-align: start; }
+#root .app-shell .cld-v2 button.cld-province:hover { background: var(--cld-wash); }
+#root .app-shell .cld-v2 button.cld-province.is-selected { border-inline-start-color: var(--cld-gold); background: var(--cld-tint) !important; font-weight: 700; }
 #root .cld-v2 .cld-province-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#root .cld-v2 .cld-province-count { font-size: .87em; font-variant-numeric: tabular-nums; }
-#root .cld-v2 .cld-empty { padding: 14px 4px; color: var(--nx-muted); font-size: 13px; }
+#root .cld-v2 .cld-province-count, #root .cld-v2 .cld-province .cld-tag { color: var(--cld-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+#root .cld-v2 .cld-empty { padding: 11px 13px; color: var(--cld-muted); font-size: 12px; }
 #root .cld-v2 .cld-advanced-tools[hidden] { display: none !important; }
-#root .cld-v2 .cld-grid {
-  --nx-grid-text-size: clamp(14px, 1.16vw, 18px);
-  --nx-grid-text-weight: 500;
-  --nx-grid-heading-weight: 730;
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-}
-#root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen),
-#root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { height: 100%; min-height: 0; }
-#root .app-shell .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
-  border: 0 !important;
-  border-radius: 0 !important;
-  max-height: none;
-  background: transparent;
-}
-#root .cld-v2 .cld-grid .advanced-grid-active-filters { position: relative; background: var(--nx-surface); }
+#root .cld-v2 .cld-advanced-tools:not([hidden]) { padding: 7px 14px; border-block-end: 1px solid var(--cld-line); }
+#root .cld-v2 .cld-grid { --nx-grid-text-size: 13px; --nx-grid-text-weight: 500; --nx-grid-heading-weight: 650; flex: 1 1 auto; min-height: 0; min-width: 0; }
+#root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen), #root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { height: 100%; min-height: 0; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { border: 0 !important; border-radius: 0 !important; max-height: none; background: transparent; }
+#root .cld-v2 .cld-grid .advanced-grid-active-filters { position: relative; background: var(--cld-paper); }
 #root .app-shell .cld-v2 .cld-grid .advanced-grid-table { width: 100% !important; min-width: 0 !important; }
-#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td) {
-  height: var(--cld-row);
-  padding-inline: 9px;
-  color: var(--nx-text);
-  border: 0 !important;
-  border-block-end: 1px solid var(--nx-line) !important;
-  background: var(--nx-surface) !important;
-  font: 500 clamp(14px, 1.16vw, 18px)/1.2 var(--nx-font) !important;
-  text-transform: none;
-}
-#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th { background: var(--nx-table-head) !important; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td) { height: var(--cld-row); padding: 4px 14px !important; color: var(--cld-ink); border: 0 !important; border-block-end: 1px solid var(--cld-line) !important; background: var(--cld-paper) !important; font: 500 13px/1.2 var(--nx-font) !important; text-transform: none; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th { color: var(--cld-muted); background: var(--cld-wash) !important; }
 #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th,
-#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th .advanced-grid-sort { font: 730 clamp(14px, 1.16vw, 18px)/1.2 var(--nx-font) !important; }
-#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > tbody > tr[data-grid-row]:hover > td { background: var(--nx-line-soft) !important; }
-#root .cld-v2 .cld-grid .advanced-grid-table th:last-child,
-#root .cld-v2 .cld-grid .cld-district-cell--actions { text-align: center; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th .advanced-grid-sort { font: 650 12px/1.2 var(--nx-font) !important; }
+#root .app-shell .cld-v2 .cld-grid .advanced-grid-table > tbody > tr[data-grid-row]:hover > td { background: var(--cld-wash) !important; }
+#root .cld-v2 .cld-grid .advanced-grid-table th:last-child, #root .cld-v2 .cld-grid .cld-district-cell--actions { text-align: center; }
 #root .cld-v2 .cld-grid .advanced-grid-table th:last-child .advanced-grid-heading { justify-content: center; }
-#root .cld-v2 .cld-grid .cld-district-cell--actions .list-row-menu { justify-content: center; }
-#root .app-shell .cld-v2 .cld-grid tr.cld-inactive-row > .cld-district-cell--status { color: var(--nx-muted) !important; }
-#root .cld-v2 .cld-district-footer {
-  flex: none;
-  padding-block: 16px 18px;
-  color: var(--nx-muted);
-  font-size: clamp(13px, 1vw, 16px);
-}
+#root .app-shell .cld-v2 .cld-grid .cld-district-cell--name { font-weight: 600 !important; }
+#root .cld-v2 .cld-district-cell--status .cld-tag { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; }
+#root .cld-v2 .cld-district-cell--status .cld-tag::before { content: ""; width: 6px; height: 6px; border: 1px solid var(--cld-ink); border-radius: 50%; }
+#root .cld-v2 .cld-district-cell--status .cld-tag.is-ok::before { background: var(--cld-gold); }
+#root .cld-v2 .cld-district-cell--status .cld-tag.is-off { color: var(--cld-muted); }
+#root .cld-v2 .cld-district-footer { flex: none; min-height: 35px; padding: 8px 14px; border-block-start: 1px solid var(--cld-line); color: var(--cld-muted); font-size: 12px; background: var(--cld-wash); }
 #root .modal.cld-modal { width: min(440px, calc(100vw - 32px)); max-width: none; }
 #root .modal.cld-modal .rf-identity { grid-template-columns: minmax(0, 1fr); }
 
-@media (max-width: 740px) {
-  #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 8px; }
-  #root .cld-v2 .cld-workspace { height: auto; min-height: 0; }
-  #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); }
-  #root .cld-v2 .cld-provinces { border-inline-end: 0; border-block-end: 1px solid var(--nx-line); }
-  #root .cld-v2 .cld-province-list { max-height: 168px; }
-  #root .cld-v2 .cld-provinces .cld-filters { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
-  #root .cld-v2 .cld-provinces .cld-filters[data-filter-active] { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) auto; }
-  #root .cld-v2 .cld-provinces .cld-search { grid-column: auto; }
-  #root .cld-v2 .cld-districts .cld-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
-  #root .cld-v2 .cld-grid { --nx-grid-text-size: 13px; min-height: 188px; }
-  #root .app-shell .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { max-block-size: 50dvh; }
-  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td),
-  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > thead > tr > th .advanced-grid-sort { padding-inline: 5px; font-size: 13px !important; min-width: 0 !important; }
-  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th, td):nth-child(2) { width: 82px !important; }
-  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th:last-child, td.cld-district-cell--actions) { width: 64px !important; }
+@media (max-width: 1020px) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding-inline: 17px; }
+  #root .cld-v2 .cld-layout { grid-template-columns: 210px minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  #root .customer-location-definitions-page.cld-v2 { --cld-control: 32px; --cld-row: 39px; }
+  #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 12px; }
+  #root .app-shell .cld-v2 .cld-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  #root .app-shell .cld-v2 .cld-heading > .nx-page-heading__actions { grid-column: 2; grid-row: 2; }
+  #root .app-shell .cld-v2 .cld-heading .nx-page-heading__identity h1 { font-size: 23px !important; }
+  #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); height: auto; }
+  #root .app-shell .cld-v2 .cld-layout > .cld-provinces { border-inline-end: 0 !important; border-block-end: 1px solid var(--cld-line) !important; }
+  #root .cld-v2 .cld-mobile-province { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; min-height: 47px; }
+  #root .cld-v2 .cld-mobile-province small { display: block; color: var(--cld-muted); font-size: 10px; }
+  #root .cld-v2 .cld-province-content:not(.is-open) { display: none; }
+  #root .cld-v2 .cld-province-list { max-height: 200px; }
+  #root .app-shell .cld-v2 .cld-section .cld-section-head { padding: 8px 10px; min-height: 43px; }
+  #root .app-shell .cld-v2 .cld-section-title h2 { font-size: 15px !important; }
+  #root .cld-v2 .cld-district-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 7px 10px 8px; }
+  #root .cld-v2 .cld-districts .cld-filters { grid-template-columns: minmax(0, 1fr) minmax(86px, 112px) auto; gap: 6px; }
+  #root .cld-v2 .cld-head-actions { justify-content: end; }
+  #root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen), #root .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { height: auto; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { max-block-size: 55dvh; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 10px !important; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th, td):nth-child(2) { width: 86px !important; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table th:nth-child(2) .advanced-grid-sort { padding-inline: 0 !important; gap: 3px; }
+  #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th:last-child, td.cld-district-cell--actions) { width: 86px !important; }
   #root .app-shell .cld-v2 .cld-grid .advanced-grid-table :is(th, td):first-child { width: auto !important; }
+  #root .cld-v2 .cld-district-footer { padding: 7px 10px; }
 }

@@ -34,6 +34,13 @@
   font-weight: 400;
 }
 .manufacturing-capacity .mcap-filter > :is(input, select, .searchable-record-trigger) { inline-size: 100%; }
+.manufacturing-capacity .mcap-range-filter { position: relative; }
+.manufacturing-capacity .mcap-range-filter > select { appearance: none; padding-inline-end: 38px; }
+.mcap-range-chevron { position: absolute; inset-inline-end: 13px; inset-block-end: calc((var(--mcap-control-size) - 14px) / 2); color: var(--nx-muted); pointer-events: none; }
+@media (forced-colors: active) {
+  .manufacturing-capacity .mcap-range-filter > select { appearance: auto; padding-inline-end: 9px; }
+  .mcap-range-chevron { display: none; }
+}
 .manufacturing-capacity .mcap-reset { padding-inline: 16px; }
 .mcap-reset:disabled { opacity: .6; }
 

@@ -113,4 +113,41 @@ describe("ManufacturingRecipeDocument", () => {
     expect(JSON.parse(String(save.body))).toMatchObject({ productStockItemId: "product", rowVersion: "base64-version",
       lines: [{ componentStockItemId: "inactive", quantity: 1.0625, standardUnitCostBase: 4.125 }] });
   });
+  it("keeps the optional route selection beneath the required fields and preserves the exact status action", async () => {
+    vi.mocked(loadAllPages).mockResolvedValue([]);
+    const preferred = { id: "center-a", code: "IM-A", name: "İlk merkez", isActive: true };
+    const alternative = { id: "center-b", code: "IM-B", name: "Alternatif merkez", isActive: true };
+    const workLine = Object.freeze({ sequence: 1, workCenterId: preferred.id, setupMinutes: 12, runMinutesPerOutputUnit: 8,
+      minimumWaitDaysAfterPrevious: 0, setupFamilyCode: "MON", plannedEnergyKwhPerOutput: 1.5,
+      plannedEnergyCostPerKwhBase: 2.25, eligibleWorkCenterIds: Object.freeze([preferred.id, alternative.id]) });
+    const recipe = Object.freeze({ id: "existing", code: "REC-280-A", name: "Örnek reçete", productStockItemId: "product", productName: "Örnek mamul", outputQuantity: 1,
+      isActive: true, rowVersion: "unchanged", lines: [], operations: Object.freeze([workLine]) });
+    vi.mocked(api).mockImplementation(async path => {
+      if (path === "/api/manufacturing/work-centers/") return [preferred, alternative] as never;
+      if (path === "/api/manufacturing/boms/existing/document") return { recipe, activity: [{ step: "Oluşturuldu", message: null, createdAt: "2026-12-18" }] } as never;
+      if (path === "/api/manufacturing/boms/existing/deactivate") return undefined as never;
+      throw new Error(`unexpected request: ${path}`);
+    });
+    render(<ManufacturingRecipeDocument id="existing" token="tok" />);
+    const banner = screen.getByRole("banner");
+    await within(banner).findByRole("heading", { name: "Üretim Reçetesi", level: 1 });
+    expect(within(banner).getByText("REC-280-A")).toBeTruthy();
+    expect(within(banner).getAllByRole("button").map(button => button.textContent)).toEqual(["Pasife al", "Kaydet"]);
+    const routeTable = screen.getByRole("table", { name: "Rota satırları" });
+    const center = within(routeTable).getByRole("combobox", { name: "Tercih edilen iş merkezi 1" });
+    const alternatives = within(routeTable).getByRole("button", { name: /^Alternatif iş merkezleri 1:/ });
+    expect((center as HTMLSelectElement).required).toBe(true);
+    expect(center.closest("tr")?.nextElementSibling).toBe(alternatives.closest("tr"));
+    expect(alternatives.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(screen.getByText("Oluşturuldu")).toBeTruthy();
+    expect(vi.mocked(api).mock.calls.filter(([, , init]) => !!init?.method)).toHaveLength(0);
+    fireEvent.click(within(banner).getByRole("button", { name: "Pasife al" }));
+    await within(banner).findByRole("button", { name: "Etkinleştir" });
+    expect(vi.mocked(api).mock.calls.filter(([, , init]) => !!init?.method)).toEqual([
+      ["/api/manufacturing/boms/existing/deactivate", "tok", { method: "POST" }],
+    ]);
+    expect(recipe.isActive).toBe(true);
+    expect(workLine.eligibleWorkCenterIds).toEqual([preferred.id, alternative.id]);
+  });
+
 });

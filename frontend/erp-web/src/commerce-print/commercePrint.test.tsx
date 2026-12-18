@@ -186,10 +186,62 @@ describe("commercial print", () => {
     const write = api.mock.calls.find((call) => call[2]?.method === "PUT")!;
     expect(write[0]).toBe("/api/settings/document-print-templates/sales-order/tenant-copy");
     expect(JSON.parse(write[2].body)).toMatchObject({ blockOrder: ["company", "subtitle", "notes", "after-lines", "footer"] });
+    expect(JSON.parse(write[2].body)).not.toHaveProperty("salesOrderDesign");
     fireEvent.click(within(dialog).getByText("Tasarımı düzenle"));
     expect(within(within(dialog).getByRole("region", { name: "Üst alan", hidden: true })).getByText("Açıklama")).toBeTruthy();
+    fireEvent.click(within(dialog).getByLabelText("Rapor yapısını aç"));
     fireEvent.click(within(dialog).getByText("Standart sıra"));
     expect(within(within(dialog).getByRole("region", { name: "Alt alan", hidden: true })).getByText("Açıklama")).toBeTruthy();
+  });
+
+  it("preserves existing printing when the new designer is untouched and renders only authorized ordered fields and columns", () => {
+    const record = preparePrintableDocument("sales-order", sample)!;
+    const template = standardPrintTemplate("sales-order");
+    const standard = buildCommercePrintHtml(record, template);
+    expect(buildCommercePrintHtml(record, { ...template, salesOrderDesign: { version: 1, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"] } })).toBe(standard);
+    const design = { version: 1 as const, headerFields: ["customerName"] as ["customerName"], footerFields: ["documentNo"] as ["documentNo"],
+      lineColumns: ["total", "item", "quantity", "price"] as ["total", "item", "quantity", "price"] };
+    const html = buildCommercePrintHtml({ ...record, party: '<img src="https://bad.test/a">' }, { ...template, salesOrderDesign: design });
+    expect(html).toContain('<th>#</th><th class="num">Tutar</th><th>Stok / Hizmet</th>');
+    expect(html.match(/&lt;img src=&quot;https:\/\/bad\.test/g)).toHaveLength(2);
+    expect(html).not.toContain('<img');
+    expect(html).toContain("Genel toplam");
+    expect(html.lastIndexOf("Belge no")).toBeGreaterThan(html.indexOf("Genel toplam"));
+    expect(buildCommercePrintHtml(record, { ...template, salesOrderDesign: { ...design, footerFields: ["customerName"] } })).toBe(standard);
+    const invoice = preparePrintableDocument("sales-invoice", sample)!;
+    expect(buildCommercePrintHtml(invoice, { ...template, salesOrderDesign: design })).toBe(buildCommercePrintHtml(invoice, template));
+  });
+
+  it("saves an authorized field, checks the returned v1 design, then sends null to restore the legacy print", async () => {
+    let saved = { ...standardPrintTemplate("sales-order"), id: "fixture-design", name: "Firma kopyası" };
+    api.mockImplementation(async (_url: string, _token: string, options?: RequestInit) => {
+      if (options?.method === "PUT") {
+        const values = JSON.parse(String(options.body));
+        if (values.salesOrderDesign === null) delete values.salesOrderDesign;
+        saved = { id: saved.id, ...values };
+        return saved;
+      }
+      return { kind: "sales-order", defaultTemplateId: saved.id, templates: [saved] };
+    });
+    render(<CommercePrintButton token="fixture" kind="sales-order" data={sample} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    const dialog = within(screen.getByRole("dialog", { hidden: true }));
+    fireEvent.click(await dialog.findByText("Tasarımı düzenle"));
+    fireEvent.click(dialog.getByLabelText("Belge alanlarını aç"));
+    fireEvent.click(dialog.getByText("Belge no"));
+    fireEvent.click(dialog.getByText("Üst alana ekle"));
+    expect(api.mock.calls.some(call => call[2]?.method)).toBe(false);
+    fireEvent.click(dialog.getByText("Tasarımı kaydet"));
+    await dialog.findByText("Firma tasarımı kaydedildi.");
+    const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT").map(call => JSON.parse(call[2].body));
+    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: ["documentNo"], footerFields: [], lineColumns: ["item", "quantity", "price", "total"] });
+    fireEvent.click(dialog.getByText("Tasarımı düzenle"));
+    fireEvent.click(dialog.getByText("Alan ve sütunları sıfırla"));
+    fireEvent.click(dialog.getByText("Tasarımı kaydet"));
+    await dialog.findByText("Firma tasarımı kaydedildi.");
+    expect(writes()[1].salesOrderDesign).toBeNull();
+    expect(saved).not.toHaveProperty("salesOrderDesign");
+    expect(dialog.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).not.toContain("Belge no");
   });
 
   it("does not carry an unsaved layout or copy across an identity change", async () => {

@@ -840,6 +840,10 @@ html[data-theme="dark"] #root .hr-page .hr-status--muted { border-color: #34445c
   border-width: 0 0 1px !important;
   border-radius: 0 !important;
 }
+.hr-payroll-rule-search { width: min(320px, 44vw); }
+@media (max-width: 640px) {
+  .hr-payroll-rule-search { width: min(320px, calc(100vw - 56px)); }
+}
 #root .hr-page.list-v2 .hr-def-switch { display: flex; flex-wrap: wrap; gap: 6px; }
 #root .app-shell .hr-page.list-v2 .hr-def-switch > button {
   min-height: 28px; margin: 0; padding: 0 12px; border: 1px solid var(--nx-line); border-radius: 999px;

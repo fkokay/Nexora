@@ -32,6 +32,12 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("finance-maturities", {})).toBe(true);
   });
 
+  it("hides widgets only in the report builder, not in adjacent reporting routes or the list builder", () => {
+    expect(workspacePageUsesWidgets("reports", {})).toBe(false);
+    for (const route of ["custom-lists", "ready-reports", "customer-balance-report", "foreign-trade-reports"])
+      expect(workspacePageUsesWidgets(route, {})).toBe(true);
+  });
+
   it("keeps the foreign trade cases full width without changing the reports rail", () => {
     expect(workspacePageUsesWidgets("foreign-trade", {})).toBe(false);
     expect(workspacePageUsesWidgets("foreign-trade-reports", {})).toBe(true);
@@ -80,6 +86,8 @@ describe("workspace widgets", () => {
   it("does not mount widgets on the redesigned work center list", () => {
     expect(workspacePageUsesWidgets("manufacturing-work-centers", {})).toBe(false);
     expect(workspacePageUsesWidgets("manufacturing-oee", {})).toBe(false);
+    expect(workspacePageUsesWidgets("address-definitions", {})).toBe(false);
+    expect(workspacePageUsesWidgets("customers", {})).toBe(true);
     expect(workspacePageUsesWidgets("manufacturing-orders", {})).toBe(true);
     expect(workspacePageUsesWidgets("manufacturing-recipes", {})).toBe(true);
   });

@@ -1,6 +1,8 @@
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Download, FileText, Table2 } from "lucide-react";
 import { useViewPageCommands } from "../commands/CommandProvider";
+import { PagedTableFooter } from "../custom-page/PagedTableFooter";
+import type { ShellAction } from "./PageShell";
 import { CSV_EXPORT_COMMAND_ID } from "../custom-page/pageActions";
 import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
 import "./report-template.css";
@@ -14,9 +16,19 @@ type Props = {
   result: ReactNode;
   notes: ReactNode;
   state: ResultState;
-  depreciation?: { onReset: () => void; periodHint: string; invalidRange: boolean; rowCount: number };
+  depreciation?: { onReset: () => void; periodHint: string; invalidRange: boolean; showGrid: boolean; refresh: ShellAction };
 };
 
+export function DepreciationReportExcel({ ready }: { ready: boolean }) {
+  const excel = useViewPageCommands()?.export;
+  if (excel?.hidden === true) return null;
+  const enabled = ready && !!excel?.run && !excel.disabledReason;
+  return <div className="nx-report-export"><button type="button" disabled={!enabled} aria-keyshortcuts="Control+E"
+    title={enabled ? "Excel · Ctrl+E" : excel?.disabledReason || "Aktarılacak rapor satırı yok."}
+    onClick={() => { if (enabled) void excel.run?.(); }}>
+    <Table2 size={16} aria-hidden="true" /> Excel
+  </button></div>;
+}
 /** A reusable body underneath the common FreeTemplate heading. All controls are supplied by the runtime. */
 export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, state, depreciation }: Props) {
   const results = useRef<HTMLElement>(null);
@@ -39,15 +51,16 @@ export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, s
     <section ref={results} className="nx-report-results" aria-label="Sonuçlar" aria-busy={state === "loading"}>
       <header className="nx-report-results-heading">
         <h2>Sonuçlar</h2>
-        {excel?.hidden !== true && <div className="nx-report-export">
+        {!depreciation && excel?.hidden !== true && <div className="nx-report-export">
           <button type="button" disabled={!canExport} aria-keyshortcuts="Control+E" title={!canExport ? excel?.disabledReason || "Aktarılacak rapor satırı yok." : "Excel · Ctrl+E"}
             onClick={() => { if (canExport) void excel.run?.(); }}>
-            {depreciation ? <Table2 size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />} Excel
+            <Download size={16} aria-hidden="true" /> Excel
           </button>
-          {!depreciation && canExport && csv?.run && <button type="button" onClick={() => void csv.run?.()}>CSV</button>}
+          {canExport && csv?.run && <button type="button" onClick={() => void csv.run?.()}>CSV</button>}
         </div>}
       </header>
-      {state === "results" || state === "error" ? <div className="nx-report-grid">{result}</div> : (
+      {depreciation && !depreciation.showGrid && <div className="advanced-grid-toolbar nx-report-empty-toolbar"><DepreciationReportExcel ready={false} /></div>}
+      {(depreciation?.showGrid ?? state === "results") || state === "error" ? <div className="nx-report-grid">{result}</div> : (
         <div className="nx-report-empty" role="status">
           <FileText size={depreciation ? 72 : 30} strokeWidth={1.55} aria-hidden="true" />
           <div>
@@ -56,8 +69,8 @@ export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, s
           </div>
         </div>
       )}
-      {(state === "results" || state === "empty") && notes}
-      {depreciation && <footer className="nx-depreciation-result-count" aria-live="polite">{depreciation.rowCount.toLocaleString("tr-TR")} kayıt</footer>}
+      {(!depreciation && state === "results" || state === "empty") && notes}
+      {depreciation && !depreciation.showGrid && <PagedTableFooter workspace page={1} pageSize={25} total={0} meta={[]} onPage={() => {}} refresh={depreciation.refresh} loading={state === "loading"} unavailable={state !== "empty"} />}
     </section>
   </div>;
 }

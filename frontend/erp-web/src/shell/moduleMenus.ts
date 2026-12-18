@@ -42,12 +42,14 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "finance-instrument-create": "finance-instruments",
   "finance-account-create": "finance-accounts",
   "finance-credit-facility-create": "finance-credit-facilities",
+  "finance-credit-institutions": "finance-credit-facilities",
   "finance-credit-schedule-create": "finance-credit-facilities",
   "finance-credit-movement-create": "finance-credit-facilities",
   "finance-credit-repayment-create": "finance-credit-facilities",
   "finance-credit-security-create": "finance-credit-facilities",
   "manufacturing-recipe-document": "manufacturing-recipes",
   "manufacturing-work-center-create": "manufacturing-work-centers",
+  "manufacturing-work-center-view": "manufacturing-work-centers",
   "manufacturing-order-create": "manufacturing-orders",
   "fixed-asset-create": "fixed-assets",
   "fixed-asset-card": "fixed-assets",
@@ -116,7 +118,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "finance",
     title: ["Finans", "Finance"],
-    pages: [...Object.keys(financePageTitles), "finance-account-create", "finance-journal-voucher-document", "finance-instrument-create"],
+    pages: [...Object.keys(financePageTitles), "finance-account-create", "finance-journal-voucher-document", "finance-instrument-create", "finance-credit-institutions"],
   },
   {
     railId: "manufacturing",
@@ -149,7 +151,7 @@ export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | 
 export type WorkspaceMenuRail = WorkCenterRail | SharedDefinitionRail;
 
 export function isWorkCenterPage(page: string): boolean {
-  return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create";
+  return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create" || page === "manufacturing-work-center-view";
 }
 
 export function workCenterRailForPage(page: string, rail?: string): WorkCenterRail | undefined {

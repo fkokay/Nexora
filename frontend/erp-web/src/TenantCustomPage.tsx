@@ -15,9 +15,11 @@ import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, sales
 import { StockMovementStockFilter, movementStockFilter, movementStockOption } from "./system-pages/StockMovementStockFilter";
 import { AssignmentField, useAssignmentFilterOptions } from "./system-pages/AssetAssignmentFilters";
 import "./system-pages/depreciation-run-workspace.css";
+import "./system-pages/workplace-calendar-create.css";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
+import { ManufacturingCostRecordFacts } from "./manufacturing-cost-variance/components/ManufacturingCostRecordFacts";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
@@ -35,19 +37,19 @@ import { commandsBarOf, compatibleDeliveryListOverride, deliveryFilterChips, has
 import { WorkspaceFilterSelect } from "./custom-page/WorkspaceFilterSelect";
 import { ListTemplate } from "./page-templates/ListTemplate";
 import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
-import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
+import { ActionButton as PageShellActionButton, type ShellAction, type ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
 import { commerceDocumentDialogOpen, useCommerceDocumentWidgetsHidden, useCustomerOverviewWidgetsHidden, WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
-import { ReportTemplate } from "./page-templates/ReportTemplate";
+import { DepreciationReportExcel, ReportTemplate } from "./page-templates/ReportTemplate";
 import { DepreciationBookControl, DepreciationCategoryControl, DepreciationMonthControl, reportMonth } from "./page-templates/DepreciationReportInputs";
 import { depreciationRunReasonLabel, depreciationRunReasonLabels } from "./system-pages/depreciationRunReasons";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Download, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { CommercePrintByIdButton } from "./commerce-print/CommercePrintButton";
 import type { PrintKind } from "./commerce-print/commercePrint";
@@ -111,6 +113,8 @@ import { countedGridState, filledGridState, gridEngineReducer, lockedColumns, lo
 import { customFieldSpecs, customFieldValues, validateCustomFields, type CustomFieldSpec } from "./custom-page/customFields";
 import { countVariantDrafts } from "./inventory/variantDrafts";
 import { PageDialog, type ActionStatus } from "./custom-page/PageDialog";
+import { depreciationParameterFields, matchesDepreciationParametersForm } from "./fixed-assets/depreciationParametersForm";
+import "./fixed-assets/depreciation-parameters-modal.css";
 import { SalesInvoiceDetailHeader, SalesInvoiceDetailLines } from "./sales/SalesInvoiceDetailPresentation";
 
 import { PageImage } from "./custom-page/PageImage";
@@ -352,7 +356,15 @@ const commercePrintKinds: Readonly<Record<string, PrintKind>> = {
   "@sales-requests": "purchase-request", "@sales-purchasing": "purchase-order", "@sales-purchase-delivery-notes": "purchase-delivery", "@sales-purchase-invoices": "purchase-invoice",
 };
 const commerceDetailLines = new Set(["satirTablosu", "kalemTablosu", "belgeSatirlari", "faturaSatirlari"]);
+const WORKPLACE_GRIDS = {
+  calendarList: { query: "calendars", button: "newButton" },
+  assignmentList: { query: "assignments", button: "newAssignmentButton" },
+  overrideList: { query: "overrides", button: "newOverrideButton" },
+} as const;
+type WorkplaceGrid = keyof typeof WORKPLACE_GRIDS;
+
 type PageRuntime = {
+  workplaceGrids?: { refresh: (query: string) => void; actions?: ShellAction[] };
   commerceDetailDialog?: string;
   compactCommerceDetail?: boolean;
   commerceDocumentGrid?: boolean;
@@ -381,6 +393,7 @@ type PageRuntime = {
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void; state: InventoryCategoryTreeState };
   depreciationRunPreview?: boolean;
   depreciationRunWorkspace?: boolean;
+  depreciationReportGrid?: { id: string; refresh: ShellAction; notes: ReactNode; exportReady: boolean };
   dockGridExcel?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
@@ -1412,7 +1425,7 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries, customerCardField }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries, customerCardField, presentation }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
@@ -1421,11 +1434,13 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   trailingUnit?: string;
   customerCodeSeries?: PageRuntime["customerCodeSeries"];
   customerCardField?: "group" | "parent" | "recipient-alias";
+  presentation?: { help: string; switch?: boolean };
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
   const inputId = `page-input-${component.id}`;
   const searchableErrorId = useId();
+  const descriptionId = presentation?.help ? searchableErrorId + "-help" : undefined;
   // Zorunlu giriş (required veya tutan requiredWhen) etiketin ardında "*" ile işaretlenir (CSS ::after; erişilebilir ad değişmez).
   const requiredClass = props.required === true && inputType !== "checkbox" ? " is-required" : "";
   if (inputType === "lookup" && component[customerLedgerPresentation] === "picker" && lookup) {
@@ -1457,12 +1472,12 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   // Erişilebilir ad sarmalayan etiketten de gelir; `aria-label` onu etiket ağacını izlemeyen araçlar (ve tarih girişinin
   // parçalı denetimi) için de açık kılar.
   const locked = disabled && lockedReason ? lockedReason : undefined;
-  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, "aria-description": trailingUnit, onBlur, title: locked };
+  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, "aria-description": trailingUnit, "aria-describedby": descriptionId, onBlur, title: locked };
   const limit = (value: number | string | undefined) =>
     value === undefined ? undefined : inputType === "number" ? (typeof value === "number" ? value : undefined) : inputType === "date" ? (typeof value === "string" ? value : undefined) : undefined;
   let control;
   if (inputType === "checkbox") {
-    control = <input {...common} type="checkbox" checked={raw === true} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
+    control = <input {...common} type="checkbox" role={presentation?.switch ? "switch" : undefined} checked={raw === true} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
   } else if (inputType === "select" && props.searchable === true) {
     const choices = selectOptions(props, optionsState);
     return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style}>
@@ -1492,7 +1507,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     control = <textarea {...common} rows={3} disabled={disabled} maxLength={rules.maxLength}
       placeholder={textValue(props.placeholder)} value={typeof raw === "string" ? raw : ""} onChange={(event) => onChange(applyTyping(rules, event.target.value))} />;
   } else if (inputType === "date") {
-    control = <DateInput id={common.id} aria-label={common["aria-label"]} aria-invalid={common["aria-invalid"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
+    control = <DateInput id={common.id} aria-label={common["aria-label"]} aria-invalid={common["aria-invalid"]} aria-describedby={descriptionId} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
       placeholder={textValue(props.placeholder) || undefined} value={typeof raw === "string" ? raw : ""} onChange={(iso) => onChange(applyTyping(rules, iso))} />;
   } else {
     const htmlType = inputType === "number" || inputType === "date" ? inputType : inputType === "datetime" ? "datetime-local" : "text";
@@ -1553,6 +1568,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   const presets = !inline && (inputType === "text" || inputType === "number") ? parsePresets(props.presets) : [];
   return <div className={`tenant-page-input tenant-page-input-${inputType}${props.multiline === true ? " tenant-page-input-multiline" : ""}${requiredClass}${invalid ? " is-invalid" : ""}${locked ? " is-locked" : ""}${customerCardField === "recipient-alias" ? " customer-card-recipient-alias" : ""}`} style={style} title={locked}>
     {field}
+    {descriptionId && <small id={descriptionId} className="tenant-page-field-help">{presentation?.help}</small>}
     {presets.length > 0 && <div className="tenant-page-presets" role="group" aria-label={label ? `${label}: hazır değerler` : "Hazır değerler"}>
       {presets.map((preset) => <button key={preset.value} type="button" disabled={disabled} aria-pressed={String(raw ?? "") === preset.value}
         onClick={() => onChange(preset.value)}>{preset.label}</button>)}
@@ -1591,7 +1607,7 @@ function isAttendanceEmployeeLookup(component: ComponentDefinition, props: Recor
 }
 
 function renderPageInput(component: ComponentDefinition, boundProps: Record<string, unknown>, style: CSSProperties, runtime?: PageRuntime, inline = false,
-  lockedReason?: string, trailingUnit?: string) {
+  lockedReason?: string, trailingUnit?: string, presentation?: { help: string; switch?: boolean }) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
   if (runtime?.stockCardEditorHeader && component.id === "kartTuru") {
@@ -1658,7 +1674,7 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime) || Boolean(addressPrerequisite)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason ?? addressPrerequisite} trailingUnit={trailingUnit} customerCodeSeries={series} customerCardField={customerCardField} />;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason ?? addressPrerequisite} trailingUnit={trailingUnit} customerCodeSeries={series} customerCardField={customerCardField} presentation={presentation} />;
 }
 
 /**
@@ -2402,6 +2418,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           || component.id === "gecmisTablosu" && depreciationQuery === "duranVarlik.amortisman.topluGecmis"
         );
         const depreciationDetail = runtime.depreciationRunWorkspace && component.id === "detayTablosu" && depreciationQuery === "duranVarlik.amortisman.topluDetay";
+        const reportGrid = runtime.depreciationReportGrid?.id === component.id ? runtime.depreciationReportGrid : undefined;
         const depreciationGrid = runtime.depreciationRunWorkspace && (depreciationSingleFrame || depreciationDetail);
         const skippedReasonLabels = depreciationSingleFrame && depreciationQuery === "duranVarlik.amortisman.topluAtlanan"
           ? depreciationRunReasonLabels(state.rows) : undefined;
@@ -2433,9 +2450,22 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
             actions={rowActions} status={runtime.tableStatus[component.id]} state={runtime.inventoryCategoryView.state} />;
         }
+        const workplaceGrid = runtime.workplaceGrids && Object.hasOwn(WORKPLACE_GRIDS, component.id)
+          ? WORKPLACE_GRIDS[component.id as WorkplaceGrid] : undefined;
+        const dockedWorkplace = workplaceGrid && props.query === workplaceGrid.query && runtime.workplaceGrids;
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
-          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery),
+          embedded={dockedWorkplace && workplaceGrid ? {
+            refresh: () => dockedWorkplace.refresh(workplaceGrid.query), hideHeading: true, fillViewport: true,
+            leading: (actions) => <>
+              {workplaceGrid.button === "newButton" ? <WorkplaceCalendarGridNew /> : dockedWorkplace.actions?.filter(action => action.id === workplaceGrid.button)
+                .map(action => <PageShellActionButton key={action.id} action={action} />)}
+              <PageShellActionButton action={{ id: "workplace-grid-excel", command: "export", label: "Excel", kind: "normal",
+                icon: <Download size={14} aria-hidden="true" />,
+                disabled: state.loading || state.rows.length === 0 || !runtime.queryAllowed(workplaceGrid.query),
+                run: () => { void actions.current?.exportExcel(); } }} />
+            </>,
+          } : stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery),
             leading: stockUnitTools ? (actions) => <StockUnitConversionTools key={stockUnitId} token={token} stockId={stockUnitId}
               selected={logicalUnit} loading={state.loading} hasRows={state.rows.length > 0} actions={actions} onRefresh={() => stockGridRefresh("birimler")}
               canEdit={!runtime.readOnly && !!stockUnitId && runtime.rights.update === true && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin"
@@ -2443,12 +2473,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
               newButton={unitAdd && renderComponent({ ...unitAdd, props: { ...unitAdd.props, text: "Yeni", icon: "plus" } }, forms, token, pageCode, runtime)} /> : undefined,
           } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
           recordGridFrame={!workbench && (runtime.recordGridFrame || depreciationGrid)}
-          singleOuterFrame={depreciationSingleFrame || depreciationDetail}
+          singleOuterFrame={depreciationSingleFrame || depreciationDetail || !!reportGrid}
+          reportWorkspace={reportGrid ? { refresh: reportGrid.refresh, toolbar: <DepreciationReportExcel ready={reportGrid.exportReady} />, notes: reportGrid.notes } : undefined}
           workspaceTable={depreciationGrid ? depreciationDetail ? "detail" : "result" : undefined}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
             : null : undefined}
-          gridSettingsOwner={workbench || embeddedStockTitle || embeddedGridRefresh ? sessionPreferenceOwner(token) : undefined}
+          gridSettingsOwner={workbench || embeddedStockTitle || embeddedGridRefresh || dockedWorkplace || reportGrid ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : cashGridRefresh ? CASH_STATEMENT_WIDTHS : documentWidths}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
@@ -2475,7 +2506,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
             ? (read) => runtime.registerVisibleGridColumns(component.id, read) : undefined}
           optionalColumnsRollout={idList(props.optionalColumnsRollout, 20)}
-          valueLabels={{ ...parseValueLabels(props.valueLabels), ...(skippedReasonLabels ? { reason: skippedReasonLabels } : undefined) }} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          valueLabels={{ ...parseValueLabels(props.valueLabels), ...(skippedReasonLabels ? { reason: skippedReasonLabels } : undefined) }} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={dockedWorkplace ? { ...NO_GRID_TOOLS, columns: true } : stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : reportGrid ? { ...NO_GRID_TOOLS, columns: true } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (!foreignTradeList && tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -2547,6 +2578,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         && ids.includes("hesapBasligi") && ids.includes("hareketler")
         && runtime.topLevelById.hesapBasligi?.type === "recordHeader"
         && runtime.topLevelById.hareketler?.type === "dataTable";
+      const depreciationParameters = runtime.depreciationRunWorkspace && component.id === "parametrePenceresi"
+        && saveIds.length === 0 && props.presentation === "dialog" && ids.length === 1 && ids[0] === "parametreler"
+        && matchesDepreciationParametersForm(runtime.topLevelById.parametreler, runtime.inputById);
       const compactCommerceDetail = !canSave && runtime.commerceDetailDialog === component.id;
       const printKind = !runtime.isPreview && !canSave && runtime.dialogs[component.id] && commerceDetailDialogs[pageCode] === component.id ? commercePrintKinds[pageCode] : undefined;
       const printId = printKind ? textValue(printKind === "sales-delivery"
@@ -2561,6 +2595,17 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         commerceDocumentGrid: !runtime.isPreview && commerceDocumentDialogOpen(pageCode.startsWith("@") ? pageCode.slice(1) : undefined, { [component.id]: true }),
       };
       const renderOwned = (id: string) => {
+        if (depreciationParameters && id === "parametreler")
+          return <div className="depreciation-parameters-fields">
+            {depreciationParameterFields.map(({ id: fieldId, label, placeholder, help, switch: isSwitch }) => {
+              const input = runtime.inputById[fieldId];
+              if (!input) return null;
+              const bound = bindProps(input.props ?? {}, runtime.scope);
+              const body = renderPageInput(input, { ...bound, label, ...(placeholder ? { placeholder } : {}) },
+                {}, inner, false, lockedReason(input, bound, inner), undefined, { help, switch: isSwitch });
+              return body === null ? null : <div key={fieldId} className={`dep-parameters-field dep-parameters-field--${fieldId}`}>{body}</div>;
+            })}
+          </div>;
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
         const owned = runtime.topLevelById[id];
         // Pencere yalnız üst düzey bileşen sahiplenir; pencere içinde pencere ve İşlem Çubuğu çizilmez.
@@ -2578,15 +2623,20 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       };
       // Kalıplı sayfa: sabit iskelet (özet üstte, sekmeler sonda, pencerenin düğmeleri alt satırda Kaydet'in solunda).
       const parts = runtime.unplaced ? orderDialogParts(ids, (id) => runtime.topLevelById[id]?.type) : null;
-      const footerStart = parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
+      const footerStart = depreciationParameters
+        ? <p className="depreciation-parameters-note">Dönem, kategori ve eksik ay seçimi önizlemeyi günceller. Bu pencereden fiş kaydedilmez.</p>
+        : parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
       // Kayıt penceresi açıkken (kısayollar pencere içinde çalışmaz) F2 İşlem Çubuğu'nun Yeni komutunu çalıştırır.
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
       const newCustomerAddress = runtime.customerCardStandard && component.id === "yeniAdresPenceresi";
+      const workplaceCreate = !!runtime.workplaceGrids && component.id === "createDialog" && props.saveQuery === "createCalendar";
       const addressCardCode = newCustomerAddress ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
       return <CommerceDetailGridContext.Provider key={component.id} value={compactCommerceDetail}><PageDialog id={component.id} title={compactInvoice ? "Satış faturası" : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
-        titleContent={newCustomerAddress ? <span className="cari-address-dialog-identity">
+        trapFocus={depreciationParameters || undefined}
+        className={workplaceCreate ? "tenant-page-dialog--workplace-calendar" : depreciationParameters ? "tenant-page-dialog--depreciation-parameters" : newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
+        titleContent={depreciationParameters ? <span className="depreciation-parameters-identity"><strong>{title}</strong>
+          <small>Dönem amortismanı önizlemesinin kapsamını belirleyin.</small></span> : newCustomerAddress ? <span className="cari-address-dialog-identity">
           <span className="cari-address-dialog-icon"><MapPin size={19} aria-hidden="true" /></span>
           <span><strong>Yeni adres</strong>{addressCardCode && <small>Cari Kod <b>{addressCardCode}</b></small>}</span>
         </span> : undefined}
@@ -2639,6 +2689,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
       const raw = control ? runtime.inputValues[control.id] : props.value;
       return <WeeklySchedule key={component.id} value={textValue(raw)} mode={props.mode === "edit" ? "edit" : "display"}
+        workplaceCreate={!!runtime.workplaceGrids && component.id === "weeklyEdit" && props.controlInput === "weeklyInput"}
         onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
     }
     case "dateOverrides": {
@@ -2648,6 +2699,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const raw = control ? runtime.inputValues[control.id] : props.value;
       const weeklyRaw = weekly ? runtime.inputValues[weekly.id] : "{}";
       return <DateOverrides key={component.id} value={textValue(raw)} weeklyValue={textValue(weeklyRaw)} mode={props.mode === "edit" ? "edit" : "display"}
+        workplaceCreate={!!runtime.workplaceGrids && component.id === "dateOverrideEdit" && props.controlInput === "dateOverrideInput"}
         onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
     }
     default: return null;
@@ -3308,12 +3360,18 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
  * okur, sayfa düğmeleriyle sabit sıraya dizer ve kalıba "⋯" menüsüyle verir. Yalnız komut çubuğu varken çizilir; çubuksuz kalıplı
  * sayfa kabuğa menü vermez ve Alt+İ'yi üstlenmez.
  */
-function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, children }: {
-  barId: string; pageButtons: ShellAction[]; keepPagePrimary?: boolean;
+function WorkplaceCalendarGridNew() {
+  const action = shellCommandActions(useViewPageCommands(), []).actions.find(item => item.command === "new");
+  return action ? <PageShellActionButton action={action} /> : null;
+}
+
+function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, dockWorkplace, children }: {
+  barId: string; pageButtons: ShellAction[]; keepPagePrimary?: boolean; dockWorkplace?: boolean;
   children: (actions: ShellAction[], commands: ShellCommandsProps) => ReactNode;
 }) {
   const { actions, menu, moreMenuHidden } = shellCommandActions(useViewPageCommands(), pageButtons, { keepPagePrimary });
-  return <>{children(actions, { menu, moreMenuHidden, barAnchor: <AnchorMark id={barId} /> })}</>;
+  return <>{children(dockWorkplace ? actions.filter(action => !["new", "refresh", "export"].includes(action.command ?? "")) : actions,
+    { menu, moreMenuHidden, barAnchor: <AnchorMark id={barId} /> })}</>;
 }
 
 /** Sayfa içeriği: v2 tanımlarda sorguları çalıştırır, girişleri ve ızgara seçimini tutar, bağlama kapsamını kurar. v1'de bağlama yoktur. */
@@ -5461,6 +5519,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const stockChart = stockEditorStandard ? erpOperations.operations?.get(STOCK_LEDGER_CHART) : undefined;
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
+    workplaceGrids: workplaceCalendarStandard && freeLayout && rights.view ? {
+      refresh: (query) => { if (queryById[query]?.kind === "read" && runtimeQueryAllowed(query)) void runRead(query); },
+    } : undefined,
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     commerceDetailDialog: !previewId && !onCanvas && page.source === "standard" ? commerceDetailDialogs[page.code] : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
@@ -5810,7 +5871,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
    */
   const templateBar = listLayout || recordLayout || freeLayout ? commandsBarOf(components) : null;
   const templateCommands = (runtime: PageRuntime, extra: { afterSaveFallback?: () => void; afterDeleteFallback?: () => void; hide?: StandardCommandId[]; exportRequiresRows?: boolean } = {}) =>
-    templateBar && <PageActionCommands barProps={templateBarProps(templateBar.props ?? {})} runtime={runtime} page={page} token={token} flat={flat}
+    templateBar && <PageActionCommands barProps={templateBarProps(runtime.workplaceGrids
+      ? { ...templateBar.props, exportTable: activeTabLabel === "Personel atamaları" ? "assignmentList" : activeTabLabel === "Kişisel istisnalar" ? "overrideList" : "calendarList" }
+      : templateBar.props ?? {})} runtime={runtime} page={page} token={token} flat={flat}
       loadIds={loadIds} onStatus={setActionStatus} onBusy={setActionBusy} busy={actionBusy} rootRef={contentRef} shell {...extra} />;
   /** Komut çubuğunun çalıştırdığı düğmeler (moreButtons, newButton, openButton, afterSaveButton) kabukta ayrıca çizilmez. */
   const withoutBarButtons = (buttons: ComponentDefinition[], runtime: PageRuntime) => buttons.filter((button) => !runtime.movedButtons.has(button.id));
@@ -5980,13 +6043,28 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         ? { ...inlineReport.run, props: { ...inlineReport.run.props, disabledWhen: "1 == 1", disabledReason: periodHint } }
         : inlineReport.run;
       const reportFilterKey = JSON.stringify([...inlineReport.fields, ...(inlineReport.toggle ? [inlineReport.toggle] : [])].map((item) => runtime.inputValues[item.id]));
+      const reportQuery = runtime.queryById[inlineReport.query.id];
+      // A pager is purely client-side; only an explicitly applied, still-matching read can refresh.
+      const appliedReport = !!reportQuery && !!state?.ranWith && !invalidRange && !missingPeriod &&
+        Object.entries(resolveQueryParameters(reportQuery, runtime.scope)).every(([key, value]) => Object.is(value, state.ranWith?.[key]));
+      const canRefreshReport = depreciation && runtime.rights.view === true && runtime.queryAllowed(inlineReport.query.id)
+        && !!state?.ran && !state.error && !state.loading && appliedReport;
+      const refreshReport: ShellAction = { id: "depreciation-report-refresh", kind: "normal", label: "Yenile",
+        disabled: !canRefreshReport, disabledReason: "Önce geçerli filtrelerle raporu getirin.",
+        run: () => { if (canRefreshReport) runtime.rerun([inlineReport.query.id]); } };
+      const showReportGrid = depreciation && appliedReport && !!tableState?.rows.length && !state?.error;
+      const reportNotes = inlineReport.notes.map(renderSlot);
+      const resultTable = { ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } };
+      const depreciationGridRuntime = showReportGrid ? { ...runtime, depreciationReportGrid: {
+        id: resultTable.id, refresh: refreshReport, notes: reportNotes, exportReady: reportState === "results",
+      } } : runtime;
       const report = <ReportTemplate
         fields={inlineReport.fields.map((component) => ({ id: component.id, element: input(component) }))}
         toggle={inlineReport.toggle ? input(inlineReport.toggle) : undefined} dateHelp={dateHelp}
         run={depreciation ? <div key={reportFilterKey}>{renderSlot(reportAction)}</div> : renderSlot(inlineReport.run)}
-        result={renderSlot({ ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } })}
-        notes={inlineReport.notes.map(renderSlot)}
-        state={reportState} depreciation={depreciation ? { onReset: resetReport, invalidRange, periodHint, rowCount: reportState === "results" ? tableState?.rows.length ?? 0 : 0 } : undefined} />;
+        result={renderComponent(resultTable, page.forms ?? [], token, page.code, depreciationGridRuntime)}
+        notes={reportNotes}
+        state={reportState} depreciation={depreciation ? { onReset: resetReport, invalidRange, periodHint, showGrid: showReportGrid, refresh: refreshReport } : undefined} />;
       return <div className={depreciation ? "free-template-page is-depreciation-report-page" : "free-template-page"} ref={contentRef}>
         {templateCommands(runtime, { exportRequiresRows: true })}
         <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={[]} reportBody={report}
@@ -5997,8 +6075,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           </>} />
       </div>;
     }
-    const pageButtons = shellActionsFor(withoutBarButtons(freeLayout.actions, runtime), runtime);
-    const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
+    const allButtons = shellActionsFor(withoutBarButtons(freeLayout.actions, runtime), runtime);
+    const dockedButtons = [WORKPLACE_GRIDS.assignmentList.button, WORKPLACE_GRIDS.overrideList.button] as string[];
+    const dockWorkplace = !!runtime.workplaceGrids && !!templateBar;
+    const pageButtons = dockWorkplace ? allButtons.filter(action => !dockedButtons.includes(action.id)) : allButtons;
+    const freeRuntime: PageRuntime = dockWorkplace && runtime.workplaceGrids
+      ? { ...runtime, workplaceGrids: { ...runtime.workplaceGrids, actions: allButtons.filter(action => dockedButtons.includes(action.id)) } }
+      : runtime;
+    const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, freeRuntime);
     const free = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={shellActions} commands={commands} count={templateTitleCount} listTitle={workplaceCalendarStandard}
         notices={<>
@@ -6007,10 +6091,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
         </>} />;
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir (Liste ve Kayıt kartı gibi).
-    return <div className="free-template-page" ref={contentRef}>
+    return <div className={`free-template-page${dockWorkplace ? " workplace-calendar-grids" : ""}`} ref={contentRef}>
       {templateBar ? <>
         {templateCommands(runtime)}
-        <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons}>{free}</TemplateShellCommands>
+        <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons} dockWorkplace={dockWorkplace}>{free}</TemplateShellCommands>
       </> : free(pageButtons)}
     </div>;
   }
@@ -6022,6 +6106,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Kayıt sayısı tablonun (süzülmüş) satır sayısıdır; yüklenirken, hatada ya da hiç çalışmamışken gösterilmez.
     const count = listState && !listState.loading && !listState.error && !neverRan(listState) ? runtime.visibleRows(list, listState).rowCount : null;
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
+    // These two primary asset lists use a grid Excel lane, without a shell action bar.
+    // Refresh only the already-bound list read, keeping the active filter and paging scope.
+    const assetListRead = dockGridExcel && !templateBar && listQueryId ? runtime.queryById[listQueryId] : undefined;
+    if (assetListRead?.kind === "read" && assetListRead.runOn === "load" && assetListRead.operation
+      && runtime.rights.view && runtime.operationAllowed(assetListRead.operation)) {
+      pageButtons.push({ id: "asset-list-refresh", command: "refresh", label: "Yenile", kind: "normal",
+        disabled: listState?.loading, run: () => runtime.rerun([assetListRead.id]) });
+    }
     if (standardWorkspace === "customers" && runtime.rights.view) {
       pageButtons.push({ id: "customer-account-closing", label: "Hesap Kapatma",
         icon: <ClipboardList size={15} aria-hidden="true" />, kind: "normal", run: () => openCustomerAccountClosing(undefined, tabKey) });
@@ -6174,18 +6266,24 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const detailError = detailResponses.some((response) => response.error);
     const standardSalesRequestFacts = standardWorkspace === "standard-list" && !runtime.isPreview
       && page.source === "standard" && page.code === "@sales-customer-requests";
+    const standardCostFacts = standardWorkspace === "standard-list" && !runtime.isPreview
+      && systemScreenKey === "manufacturing-cost-variance" && page.source === "standard" && page.code === "@manufacturing-cost-variance"
+      && list.id === "liste" && list.props?.query === "rapor" && queryById.rapor?.operation === "uretim.maliyetAnalizi"
+      && listLayout.detail?.id === "detayKarti";
     const factsQuery = (name: string): FactsQuery => {
       const query = detailQueries.find((item) => item.name === name);
       if (!query || !runtime.queryAllowed(name)) return { rows: [], state: "forbidden" };
       const response = detailResponse(query);
       return { rows: response.rows, state: response.pending ? "loading" : response.error ? "error" : "ready" };
     };
-    const recordFacts = listLayout.detail && selectedFacts ? <PageDialog id={factsDialogId} title="Kayıt bilgileri"
-      open presentation="dialog" size="lg" trapFocus hideCloseFooter={!standardSalesRequestFacts} status={null} returnFocus={selectedFacts.opener}
-      className={standardSalesRequestFacts ? "sales-record-dialog" : undefined}
+    const recordFacts = listLayout.detail && selectedFacts ? <PageDialog id={factsDialogId} title={standardCostFacts ? "Kayıt Bilgileri" : "Kayıt bilgileri"}
+      open presentation="dialog" size="lg" trapFocus hideCloseFooter={!standardSalesRequestFacts && !standardCostFacts} status={null} returnFocus={selectedFacts.opener}
+      className={standardSalesRequestFacts ? "sales-record-dialog" : standardCostFacts ? "manufacturing-cost-record-dialog" : undefined}
       onClose={() => setFactsSelection(null)} ids={[listLayout.detail.id]} renderOwned={() =>
         standardSalesRequestFacts ? <SalesRequestRecordFacts header={factsQuery("talep")} lines={factsQuery("satirlar")} quotes={factsQuery("teklifler")} />
           : detailPending ? <p role="status">Kayıt bilgileri yükleniyor…</p> : detailError ? <p role="alert">Kayıt bilgileri yüklenemedi.</p>
+          : standardCostFacts ? <ManufacturingCostRecordFacts row={selectedFacts.row} baseCurrency={runtime.states.rapor?.meta?.baseCurrencyCode}
+            status={labeledCell(parseValueLabels(list.props?.valueLabels), "status", selectedFacts.row.status, "status")} />
           : renderComponent(listLayout.detail!, page.forms ?? [], token, page.code, runtime, undefined, components.filter((item) => item.type === "button"))} /> : null;
     // Older published category copies may still use the original default casing.
     const listTitle = pageTitle || (fixedAssetCategoryWorkspace && page.name === "Duran varlık kategorileri"

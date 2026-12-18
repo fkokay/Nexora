@@ -13,6 +13,30 @@
   margin: 0;
 }
 
+/* The shared header search owns the only frame and focus ring. */
+#root .app-shell .payment-instruments-page .pi-workspace .nx-page-heading .list-v2-export-slot:empty { display: none; }
+#root .app-shell .payment-instruments-page .pi-workspace .nx-page-heading .list-workspace-search {
+  box-sizing: border-box;
+  height: 38px;
+}
+#root .app-shell .payment-instruments-page .pi-workspace .nx-page-heading .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+#root .app-shell .payment-instruments-page .pi-workspace .list-workspace-search > svg { flex: none; }
+
+@container nx-list-workspace (max-width: 500px) {
+  #root .app-shell .payment-instruments-page .pi-workspace .nx-page-heading :is(.nx-page-heading__actions, .heading-actions),
+  #root .app-shell .payment-instruments-page .pi-workspace .nx-page-heading .list-workspace-search { width: 100%; }
+}
+
 /* Summary cards: several currencies stack inside one value (never added together). */
 #root .pi-page .pi-card-amounts { display: flex; flex-direction: column; gap: 1px; font-variant-numeric: tabular-nums; }
 #root .pi-page .pi-card-amounts small { margin-right: 4px; color: var(--nx-muted); font-size: 11px; font-weight: 400; }

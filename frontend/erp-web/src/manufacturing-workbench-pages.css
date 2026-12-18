@@ -30,19 +30,44 @@
 .mwb-operation-dialog .mwb-dialog { box-sizing: border-box; width: 100%; box-shadow: none; }
 .mwb-operation-dialog .mwb-dialog-actions { flex-wrap: wrap; }
 
-/* Operation queue is a native workspace; its existing range controls sit in the common filter lane. */
-.operation-queue-filters { display: grid; min-width: 0; gap: 10px; }
-.operation-queue-filters label { display: grid; min-width: 0; gap: 4px; color: var(--nx-muted); font-size: 12px; font-weight: 600; }
-.operation-queue-filters :is(input, select) { inline-size: 100%; min-inline-size: 0; min-height: 36px; border: 1px solid var(--nx-border); border-radius: 7px; background: var(--nx-surface); color: var(--nx-text); padding: 0 8px; font: inherit; }
-
-.manufacturing-operations .list-workspace { --list-workspace-filter-width: 224px; }
+/* Use the standard search frame and rail. Only the wrapper paints the search border/focus. */
 #root .app-shell .manufacturing-operations .nx-page-heading .list-workspace-search > input[type="search"] {
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
   border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  outline: 0;
   box-shadow: none !important;
-  border-radius: 0;
-  padding-inline: 0;
 }
-@media (max-width: 600px) {
-  #root .manufacturing-operations .nx-summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #root .manufacturing-operations .nx-summary-item { min-width: 0; }
+.manufacturing-operations .operation-queue-grid-tools {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-inline-start: auto;
+}
+#root .app-shell .manufacturing-operations .operation-queue-grid-tools .advanced-grid-toolbar.is-external {
+  justify-content: flex-end;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#root .app-shell .manufacturing-operations .list-workspace-filters .list-v2-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+/* The pager already announces the count. Avoid a second count wrapping the docked controls on mobile. */
+#root .app-shell .manufacturing-operations .operation-queue-grid-tools .advanced-grid-count { display: none; }
+html[data-theme="dark"] #root .app-shell .manufacturing-operations .list-workspace-filters .tenant-page-filter-bar.is-sidebar label.list-v2-filter > :is(input, select) {
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface) !important;
+  color-scheme: dark;
 }

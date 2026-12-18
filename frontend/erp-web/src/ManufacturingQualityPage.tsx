@@ -1,7 +1,7 @@
 import AdvancedDataGrid, { type GridPageTools } from "./AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardList, Maximize2, Percent, Printer } from "lucide-react";
+import { Maximize2, Printer } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
@@ -9,7 +9,6 @@ import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
-import { ListSummaryCards } from "./list-page/ListSummaryCards";
 import { StatusTag } from "./list-page/StatusTag";
 import { QualityQuarantineReleasePanel, type QuarantineReleaseState } from "./manufacturing/QualityQuarantineReleasePanel";
 import { confirmDialog } from "./confirmDialog";
@@ -51,7 +50,7 @@ export default function ManufacturingQualityPage({token}:{token:string}){
  const loadSeq=useRef(0);
  const [page, setPage] = useState(1);
  const [loading, setLoading] = useState(true);
- const [filtersOpen, setFiltersOpen] = useState(true);
+ const [filtersOpen, setFiltersOpen] = useState(() => typeof matchMedia !== "function" || matchMedia("(min-width: 768px)").matches);
  const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
  const gridTools = useRef<GridPageTools | null>(null);
  const filterCount = Number(!!stage) + Number(status !== defaultStatus);
@@ -102,36 +101,31 @@ export default function ManufacturingQualityPage({token}:{token:string}){
  async function cancel(){if(!selected)return;try{await request(`/api/manufacturing/quality-inspections/${selected.id}/cancel`,{method:"POST",body:JSON.stringify({reason:cancelReason})});setCancelOpen(false);setSelected(null);await load()}catch(e){setError((e as Error).message)}}
  async function beginCancel(){if(!selected||!(await confirmDialog({title:"Kalite kontrolünü iptal et",message:`${selected.code} iptal edilsin mi?`,tone:"danger",confirmLabel:"Devam et"})))return;setCancelReason("");setCancelOpen(true)}
  useEffect(()=>{const f=(e:KeyboardEvent)=>{if(e.key==="F2"){e.preventDefault();startNew()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&(creating||selected?.status===1)){e.preventDefault();void save()}};window.addEventListener("keydown",f);return()=>window.removeEventListener("keydown",f)});
- const commands:PageCommands={new:{run:startNew,primary:!creating&&!selected},save:{run:()=>void save(),disabledReason:busy||(!creating&&selected?.status!==1)?"Kaydedilemez":undefined,primary:creating||selected?.status===1},refresh:{run:()=>void load()},export:{run:async()=>{const x=await import("xlsx");const s=x.utils.json_to_sheet((data?.items??[]).map(r=>({Kod:r.code,Tarih:r.createdAt,Aşama:labels.stage[r.stage],Stok:r.stockCode,Emir:r.orderCode,Kontrol:r.inspectedQuantity,Kabul:r.acceptedQuantity,Red:r.rejectedQuantity,Sonuç:labels.result[r.result],Durum:labels.status[r.status]})));const b=x.utils.book_new();x.utils.book_append_sheet(b,s,"Kalite kontrol");x.writeFileXLSX(b,"kalite-kontrol.xlsx")}},more:selected?.status===1?[{id:"close",label:"Kapat",run:()=>void beginClose()},{id:"cancel",label:"İptal et",run:()=>void beginCancel()}]:[]};
+ const commands:PageCommands={new:{run:startNew,primary:!creating&&!selected},save:{run:()=>void save(),disabledReason:busy||(!creating&&selected?.status!==1)?"Kaydedilemez":undefined,primary:creating||selected?.status===1},refresh:{run:()=>void load(),disabledReason:loading?"Yükleniyor":undefined},export:{run:async()=>{const x=await import("xlsx");const s=x.utils.json_to_sheet((data?.items??[]).map(r=>({Kod:r.code,Tarih:r.createdAt,Aşama:labels.stage[r.stage],Stok:r.stockCode,Emir:r.orderCode,Kontrol:r.inspectedQuantity,Kabul:r.acceptedQuantity,Red:r.rejectedQuantity,Sonuç:labels.result[r.result],Durum:labels.status[r.status]})));const b=x.utils.book_new();x.utils.book_append_sheet(b,s,"Kalite kontrol");x.writeFileXLSX(b,"kalite-kontrol.xlsx")}},more:selected?.status===1?[{id:"close",label:"Kapat",run:()=>void beginClose()},{id:"cancel",label:"İptal et",run:()=>void beginCancel()}]:[]};
  const paneOpen=creating||!!selected;const isOpen=creating||selected?.status===1;
- const filterFields = <div className="quality-list-filters" role="group" aria-label="Kalite kontrol süzgeçleri">
-  <label>Aşama<select value={stage} onChange={event => { setStage(event.target.value); setPage(1); }}><option value="">Tümü</option><option value="1">Giriş</option><option value="2">Ara</option><option value="3">Son</option></select></label>
-  <label>Durum<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="1">Açık</option><option value="2">Kapalı</option><option value="3">İptal</option><option value="">Tümü</option></select></label>
+ const filterFields = <div className="tenant-page-filter-bar is-sidebar" role="group" aria-label="Kalite kontrol süzgeçleri">
+  <div className="tenant-page-filter-row">
+  <label className="list-v2-filter"><span>Aşama</span><select value={stage} onChange={event => { setStage(event.target.value); setPage(1); }}><option value="">Tümü</option><option value="1">Giriş</option><option value="2">Ara</option><option value="3">Son</option></select></label>
+  <label className="list-v2-filter"><span>Durum</span><select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="1">Açık</option><option value="2">Kapalı</option><option value="3">İptal</option><option value="">Tümü</option></select></label>
+  </div>
  </div>;
  return <main className="manufacturing-page list-v2 nx-quality">
  <PageCommandsSlot commands={commands}/>
  <ListPageHeader title="Kalite kontrol" renderBelowHeading={slot => <>
  {paneOpen && <div className="quality-detail-actions">{slot}</div>}
  {error&&!closeOpen&&<p role="alert" className="mwb-error">{error}</p>}
- <ListSummaryCards cards={[
-  {id:"open",label:"Açık kontrol",value:data?.openCount??0,icon:ClipboardList},
-  {id:"closed",label:"Kapanan",value:data?.closedCount??0,icon:CheckCircle2,tone:"ok"},
-  {id:"rejected",label:"Red miktarı",value:amount(data?.totalRejectedQuantity??0),icon:AlertTriangle,tone:(data?.totalRejectedQuantity??0)>0?"warn":"primary"},
-  {id:"rate",label:"Red oranı",value:`%${amount(data?.rejectionRatePercent??0)}`,icon:Percent},
- ]}/>
  <DefinitionLayout className="quality-definition" paneOpen={paneOpen} paneLabel="Kalite kontrol kaydı" list={
   <NativeListWorkspace embedded title="Kalite kontrol" className="quality-native-list"
-   commands={<>
-    <NativeListSearch label="Arama" placeholder="Kod, stok veya emir" value={q} onChange={value => { setQ(value); setPage(1); }} />
-    <div className="quality-list-actions">{!paneOpen && slot}<div ref={setSettingsHost} className="quality-grid-settings" /></div>
-   </>}
+   commands={!paneOpen && <div className="quality-list-actions">{slot}</div>}
    filters={{ id:"quality-list-filters", label:"Filtreler", open:filtersOpen, content:filterFields, count:filterCount,
     leadingToggle:() => setFiltersOpen(open => !open), reset:{ label:"Sıfırla", enabled:!!filterCount || !!q, run:resetQualityFilters } }}
    footer={<PagedTableFooter workspace page={page} pageSize={data?.pageSize||pageSize} total={data?.totalCount??0} meta={[]}
     loading={loading} onPage={setPage} unavailable={!!error&&!data}
-    settings={<span className="quality-page-size">Her sayfada {data?.pageSize||pageSize} kayıt</span>} />}
+    refresh={{ id:"quality-list-refresh", kind:"normal", label:"Yenile", shortcut:"F5", run:() => void load() }}
+    settings={<><span className="quality-page-size">Her sayfada {data?.pageSize||pageSize} kayıt</span>
+      <div ref={setSettingsHost} className="quality-grid-settings" /></>} />}
   >
-  <AdvancedDataGrid gridId="manufacturing-quality" aria-label="Kalite kontrol kayıtları" className="mwb-grid quality-grid"
+  <AdvancedDataGrid gridId="manufacturing-quality" aria-label="Kalite kontrol kayıtları" className="mwb-grid quality-grid customer-table tenant-page-grid-table"
    initialColumnWidths={qualityColumns} initialPinned={{ 0:"left" }} fillColumns workspaceSettings settingsContainer={settingsHost}
    hideSearch hideFilters hidePivot hideExport hideExportCommand enableRowSelection={false} pageToolsRef={gridTools}
    workspaceAppearanceActions={<div className="quality-view-options">
@@ -156,7 +150,10 @@ export default function ManufacturingQualityPage({token}:{token:string}){
     await request(`/api/manufacturing/quality-inspections/${selected.id}/quarantine/${action}`,{method:"POST",body:JSON.stringify(body)});
     await open(selected);
    }}/>}{isOpen&&<button className="primary" disabled={busy} onClick={()=>void save()}>Kaydet</button>}</section>:null}/>
- </>} />
+ </>}>
+  {!paneOpen && <NativeListSearch label="Arama" placeholder="Kod, stok veya emir" value={q}
+    onChange={value => { setQ(value); setPage(1); }} />}
+ </ListPageHeader>
  {closeOpen&&<div className="mwb-overlay"><section className="mwb-dialog" role="dialog" aria-modal="true" aria-label="Kontrolü kapat">
   <h2>Kalite kontrolü kapat</h2>
   <p>Kontrol miktarı: {amount(selected?.inspectedQuantity??0)}</p>

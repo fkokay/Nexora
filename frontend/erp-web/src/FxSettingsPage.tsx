@@ -351,7 +351,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
   const visibleRates = (filter === "latest" ? latestRates : filter === "manual" ? manualRates : rates).filter(
     (row) =>
       !normalizedQuery ||
-      `${row.currencyCode} ${currencyNames[row.currencyCode] ?? ""} ${row.source ?? ""} ${row.rateDate}`
+      `${row.currencyCode} ${currencyNames[row.currencyCode] ?? ""} ${row.source ?? ""} ${row.source ? sourceLabel(row.source) : ""} ${row.rateDate} ${displayDate(row.rateDate)}`
         .toLocaleLowerCase("tr-TR")
         .includes(normalizedQuery),
   );
@@ -379,7 +379,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     (voucher) =>
       !normalizedVoucherQuery ||
       voucher.code.toLocaleLowerCase("tr-TR").includes(normalizedVoucherQuery) ||
-      voucher.asOfDate.includes(normalizedVoucherQuery),
+      voucher.asOfDate.includes(normalizedVoucherQuery) || displayDate(voucher.asOfDate).includes(normalizedVoucherQuery),
   );
 
   const ratesTab = tab === "rates";
@@ -630,8 +630,8 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
         title="Kur ve değerleme"
         description="Baz para birimini, döviz kurlarını ve dönem sonu değerlemelerini yönetin."
         search={ratesTab
-          ? <NativeListSearch label="Kur ara" placeholder="Döviz kodu, adı veya kaynak" value={query} onChange={setQuery} />
-          : <NativeListSearch label="Değerleme fişi ara" placeholder="Fiş kodu veya YYYY-AA-GG" value={voucherQuery} onChange={setVoucherQuery} />}
+          ? <NativeListSearch label="Kur ara" placeholder="Döviz, kaynak veya tarih" value={query} onChange={setQuery} />
+          : <NativeListSearch label="Değerleme fişi ara" placeholder="Fiş kodu veya tarih" value={voucherQuery} onChange={setVoucherQuery} />}
         filters={ratesTab ? {
           id: "fx-rate-filters",
           label: "Filtre",
@@ -699,7 +699,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
         </>}
         footer={<div className="tenant-page-pager list-workspace-pager fx-workspace-footer">
           <div className="list-workspace-pagination">
-            <button type="button" aria-label="Yenile" title="Yenile" onClick={refreshList}><RotateCw size={15} aria-hidden="true" /></button>
+            <button type="button" aria-label="Yenile" aria-keyshortcuts="F5" title="Yenile" onClick={refreshList}><RotateCw size={15} aria-hidden="true" /></button>
           </div>
           {ratesTab ? <span className="fx-workspace-tcmb" title={tcmbHelp}>
             TCMB · {lastTcmb ? `son alım ${displayDateTime(lastTcmb.createdAt)}` : "henüz kur alınmadı"}

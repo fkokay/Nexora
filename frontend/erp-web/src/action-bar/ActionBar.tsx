@@ -187,7 +187,7 @@ function BarItemButton({ item, locale, hints = true }: { item: MenuCommand; loca
   );
 }
 
-function ActionsMenu({ items, locale, open, onOpenChange, hints = true }: { items: MenuCommand[]; locale: Locale; open: boolean; onOpenChange: (open: boolean) => void; hints?: boolean }) {
+export function ActionsMenu({ items, locale, open, onOpenChange, hints = true }: { items: MenuCommand[]; locale: Locale; open: boolean; onOpenChange: (open: boolean) => void; hints?: boolean }) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: 0, right: 0 });
