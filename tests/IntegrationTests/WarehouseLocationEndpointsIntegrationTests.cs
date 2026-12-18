@@ -1,3 +1,5 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -108,5 +110,159 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/warehouses/{WarehouseId}/locations/{childId}/balances")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/warehouses/{WarehouseId}/location-reconciliation")).StatusCode);
         await app.StopAsync();
+    }
+
+    [Fact]
+    public Task Bulk_preserves_scope_validates_each_row_and_creates_the_whole_hierarchy() => ExerciseBulkAsync(null);
+
+    [SqlServerAcceptanceFact]
+    public Task Bulk_hierarchy_and_uniqueness_race_are_atomic_in_sql_server() =>
+        ExerciseBulkAsync(Environment.GetEnvironmentVariable("AIERP_REPORT_TEST_SQL_CONNECTION_STRING")!);
+
+    private static async Task ExerciseBulkAsync(string? sql)
+    {
+        var connection = sql is null ? null : new SqlConnectionStringBuilder(sql)
+        {
+            InitialCatalog = $"AIERP_BulkLocations_{Guid.NewGuid():N}", ConnectTimeout = 15, TrustServerCertificate = true
+        }.ConnectionString;
+        var database = $"bulk-locations-{Guid.NewGuid():N}";
+        var rendezvous = new BulkRaceGateInterceptor();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddDbContext<TenantDbContext>(options =>
+        {
+            if (connection is null) options.UseInMemoryDatabase(database);
+            else options.UseSqlServer(connection).AddInterceptors(rendezvous);
+        });
+        builder.Services.AddAuthentication("location-test")
+            .AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("location-test", _ => { });
+        builder.Services.AddAuthorization();
+        await using var app = builder.Build();
+        app.UseAuthentication(); app.UseAuthorization();
+        app.MapGroup("/api/warehouses").RequireAuthorization().MapWarehouseLocationEndpoints();
+        await app.StartAsync();
+
+        var tenant = new Tenant { Id = TenantA, Name = "Synthetic A", Slug = "bulk-test-a" };
+        var other = new Tenant { Id = TenantB, Name = "Synthetic B", Slug = "bulk-test-b" };
+        var warehouse = new Warehouse { Id = WarehouseId, TenantId = TenantA, Code = "WH-A", Name = "Main", IsActive = true };
+        var inactive = new Warehouse { TenantId = TenantA, Code = "WH-OFF", Name = "Inactive", IsActive = false };
+        var otherWarehouse = new Warehouse { TenantId = TenantA, Code = "WH-OTHER", Name = "Other", IsActive = true };
+        var foreign = new Warehouse { TenantId = TenantB, Code = "WH-FOREIGN", Name = "Foreign", IsActive = true };
+        var existing = new WarehouseLocation { TenantId = TenantA, WarehouseId = WarehouseId, Code = "EXISTING", Name = "Existing" };
+        var inactiveParent = new WarehouseLocation { TenantId = TenantA, WarehouseId = WarehouseId, Code = "INACTIVE", Name = "Inactive", IsActive = false };
+        var otherParent = new WarehouseLocation { TenantId = TenantA, WarehouseId = otherWarehouse.Id, Code = "OTHER", Name = "Other warehouse" };
+        var foreignParent = new WarehouseLocation { TenantId = TenantB, WarehouseId = foreign.Id, Code = "FOREIGN", Name = "Other tenant" };
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var createdDb = false;
+        try
+        {
+            createdDb = await db.Database.EnsureCreatedAsync();
+            Assert.True(createdDb);
+            db.Tenants.AddRange(tenant, other);
+            db.Warehouses.AddRange(warehouse, inactive, otherWarehouse, foreign);
+            db.WarehouseLocations.AddRange(existing, inactiveParent, otherParent, foreignParent);
+            await db.SaveChangesAsync();
+
+            using var client = app.GetTestClient();
+            client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+            var route = $"/api/warehouses/{WarehouseId}/locations/bulk";
+            static object Row(string code, string name = "Location", Guid? parentLocationId = null, string? parentCode = null) =>
+                new { code, name, parentLocationId, parentCode };
+            async Task Reject(HttpStatusCode status, string? errorKey, object[] rows, string? path = null)
+            {
+                using var response = await client.PostAsJsonAsync(path ?? route, new { items = rows });
+                Assert.Equal(status, response.StatusCode);
+                if (errorKey is null) return;
+                using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                Assert.True(body.RootElement.GetProperty("errors").TryGetProperty(errorKey, out _), body.RootElement.ToString());
+            }
+
+            client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+            await Reject(HttpStatusCode.Forbidden, null, [Row("DENIED")]);
+            client.DefaultRequestHeaders.Remove("X-Test-Role");
+            client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+            client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+            await Reject(HttpStatusCode.NotFound, null, [Row("DENIED")]);
+            client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+            client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+            await Reject(HttpStatusCode.Conflict, null, [Row("DENIED")], $"/api/warehouses/{inactive.Id}/locations/bulk");
+            await Reject(HttpStatusCode.BadRequest, "items", []);
+            await Reject(HttpStatusCode.BadRequest, "items", Enumerable.Range(0, 201).Select(i => Row($"BIN-{i}")).ToArray());
+            await Reject(HttpStatusCode.BadRequest, "items[1].name", [Row("NO-PARTIAL"), Row("EMPTY-NAME", " ")]);
+            await Reject(HttpStatusCode.BadRequest, "items[1].code", [Row(" DuPe "), Row("DUPE")]);
+            await Reject(HttpStatusCode.Conflict, "items[1].code", [Row("NO-PARTIAL"), Row(" existing ")]);
+            await Reject(HttpStatusCode.BadRequest, "items[1].parentLocationId", [Row("NO-PARTIAL"), Row("WITH-PARENT", parentLocationId: otherParent.Id)]);
+            await Reject(HttpStatusCode.BadRequest, "items[0].parentLocationId", [Row("WITH-PARENT", parentLocationId: foreignParent.Id)]);
+            await Reject(HttpStatusCode.BadRequest, "items[0].parentLocationId", [Row("WITH-PARENT", parentLocationId: inactiveParent.Id)]);
+            await Reject(HttpStatusCode.BadRequest, "items[0].parentCode", [Row("WITH-PARENT", parentLocationId: existing.Id, parentCode: "NEW"), Row("NEW")]);
+            await Reject(HttpStatusCode.BadRequest, "items[0].parentCode", [Row("WITH-PARENT", parentCode: "EXISTING")]);
+            await Reject(HttpStatusCode.BadRequest, "items[0].parentCode", [Row("SELF", parentCode: " self ")]);
+            await Reject(HttpStatusCode.BadRequest, "items[1].parentCode", [Row("NO-PARTIAL"), Row("CYCLE-A", parentCode: "CYCLE-B"), Row("CYCLE-B", parentCode: "CYCLE-A")]);
+            Assert.Equal(2, await db.WarehouseLocations.CountAsync(x => x.WarehouseId == WarehouseId));
+            Assert.False(await db.AuditEvents.AnyAsync(x => x.TenantId == TenantA && x.Action == "warehouse-location.created"));
+
+            using var success = await client.PostAsJsonAsync(route, new { items = new[] {
+                Row(" aisle-1-bin ", " Bin 1 ", parentCode: " Aisle-1 "), Row("shelf-a", parentCode: "Aisle-1-Bin"),
+                Row("aisle-1", "Main aisle"), Row("existing-child", parentLocationId: existing.Id) } });
+            success.EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.Created, success.StatusCode);
+            using var result = JsonDocument.Parse(await success.Content.ReadAsStringAsync());
+            var views = result.RootElement.GetProperty("created");
+            Assert.Equal(new[] { "AISLE-1-BIN", "SHELF-A", "AISLE-1", "EXISTING-CHILD" }, views.EnumerateArray().Select(x => x.GetProperty("code").GetString()));
+            Assert.Equal("Bin 1", views[0].GetProperty("name").GetString());
+            Assert.Equal(views[2].GetProperty("id").GetGuid(), views[0].GetProperty("parentLocationId").GetGuid());
+            Assert.Equal(views[0].GetProperty("id").GetGuid(), views[1].GetProperty("parentLocationId").GetGuid());
+            Assert.Equal(existing.Id, views[3].GetProperty("parentLocationId").GetGuid());
+            if (connection is not null) Assert.Equal(8, views[0].GetProperty("rowVersion").GetBytesFromBase64().Length);
+            Assert.Equal(4, await db.AuditEvents.CountAsync(x => x.TenantId == TenantA && x.Action == "warehouse-location.created"));
+
+            if (connection is null) return;
+            // Force both requests through the existing-code probe before either attempts its SaveChanges.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var racers = await Task.WhenAll(
+                client.PostAsJsonAsync(route, new { items = new[] { Row("UNIQUE-A"), Row("RACE-SAME") } }, timeout.Token),
+                client.PostAsJsonAsync(route, new { items = new[] { Row("UNIQUE-B"), Row("RACE-SAME") } }, timeout.Token));
+            try
+            {
+                Assert.Equal(2, rendezvous.Arrivals);
+                Assert.Single(racers, x => x.StatusCode == HttpStatusCode.Created);
+                Assert.Single(racers, x => x.StatusCode == HttpStatusCode.Conflict);
+                var winner = racers[0].StatusCode == HttpStatusCode.Created ? "UNIQUE-A" : "UNIQUE-B";
+                var loser = winner == "UNIQUE-A" ? "UNIQUE-B" : "UNIQUE-A";
+                Assert.Single(await db.WarehouseLocations.Where(x => x.WarehouseId == WarehouseId && x.Code == "RACE-SAME").ToListAsync());
+                Assert.Single(await db.WarehouseLocations.Where(x => x.WarehouseId == WarehouseId && x.Code == winner).ToListAsync());
+                Assert.False(await db.WarehouseLocations.AnyAsync(x => x.WarehouseId == WarehouseId && x.Code == loser));
+                Assert.False(await db.AuditEvents.AnyAsync(x => x.TenantId == TenantA && x.Resource == $"WH-A/{loser}"));
+                Assert.Equal(6, await db.AuditEvents.CountAsync(x => x.TenantId == TenantA && x.Action == "warehouse-location.created"));
+            }
+            finally
+            {
+                foreach (var response in racers) response.Dispose();
+            }
+        }
+        finally
+        {
+            if (createdDb && connection is not null) await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private sealed class BulkRaceGateInterceptor : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrivals;
+        public int Arrivals => _arrivals;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context?.ChangeTracker.Entries<WarehouseLocation>()
+                .Any(entry => entry.State == EntityState.Added && entry.Entity.Code == "RACE-SAME") == true)
+            {
+                if (Interlocked.Increment(ref _arrivals) == 2) _release.TrySetResult();
+                await _release.Task.WaitAsync(TimeSpan.FromSeconds(25), cancellationToken);
+            }
+            return result;
+        }
     }
 }

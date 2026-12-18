@@ -1,3 +1,5 @@
+using System.Data;
+using System.Text.Json;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using AIERP.Platform.Application;
@@ -45,6 +47,8 @@ public static class WarehouseLocationEndpoints
             return Results.Created($"/api/warehouses/{warehouseId}/locations/{location.Id}",
                 new WarehouseLocationView(location.Id, location.WarehouseId, location.Code, location.Name, location.ParentLocationId, location.IsActive, location.RowVersion));
         });
+
+        warehouses.MapPost("/{warehouseId:guid}/locations/bulk", CreateBulkAsync);
 
         warehouses.MapPut("/{warehouseId:guid}/locations/{locationId:guid}", async (Guid warehouseId, Guid locationId, WarehouseLocationUpdateRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
         {
@@ -140,6 +144,164 @@ public static class WarehouseLocationEndpoints
         });
         return warehouses;
     }
+
+    private static async Task<IResult> CreateBulkAsync(
+        Guid warehouseId, WarehouseLocationBulkRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct)
+    {
+        if (!TryGetTenantId(principal, out var tenantId) || principal.FindFirstValue("role") != "TenantAdmin") return Results.Forbid();
+        if (request.Items is not { Length: >= 1 and <= 200 } items)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["items"] = ["1 ile 200 arasında konum girilmelidir."] });
+
+        var errors = new Dictionary<string, string[]>();
+        var incomingByCode = new Dictionary<string, int>(StringComparer.Ordinal);
+        var codes = new string[items.Length];
+        var parents = new int?[items.Length];
+        static string Key(int index, string field) => $"items[{index}].{field}";
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (items[i] is not { } item)
+            {
+                errors[$"items[{i}]"] = ["Konum bilgisi zorunludur."];
+                continue;
+            }
+            var rowErrors = InventoryValidation.Validate(new WarehouseLocationWriteRequest(item.Code, item.Name, item.ParentLocationId));
+            if (rowErrors is not null)
+                foreach (var (field, messages) in rowErrors)
+                    errors[Key(i, field)] = messages;
+            if (item.ParentCode is not null && (string.IsNullOrWhiteSpace(item.ParentCode) || item.ParentCode.Trim().Length > 40))
+                errors[Key(i, "parentCode")] = ["Üst konum kodu boş olamaz ve en fazla 40 karakter olabilir."];
+            if (item.ParentCode is not null && item.ParentLocationId is not null)
+                errors[Key(i, "parentCode")] = ["Üst konum için yalnızca bir seçim yapılabilir."];
+            if (errors.ContainsKey(Key(i, "code"))) continue;
+            codes[i] = item.Code!.Trim().ToUpperInvariant();
+            if (!incomingByCode.TryAdd(codes[i], i))
+            {
+                errors[Key(i, "code")] = ["Bu konum kodu aynı listede birden fazla kez kullanılıyor."];
+                errors[Key(incomingByCode[codes[i]], "code")] = errors[Key(i, "code")];
+            }
+        }
+        if (errors.Count != 0) return Results.ValidationProblem(errors);
+
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (items[i]!.ParentCode is not { } parentCode) continue;
+            if (!incomingByCode.TryGetValue(parentCode.Trim().ToUpperInvariant(), out var parent))
+                errors[Key(i, "parentCode")] = ["Üst konum kodu bu listedeki yeni konumlardan biri olmalıdır."];
+            else if (parent == i)
+                errors[Key(i, "parentCode")] = ["Konum kendisinin üst konumu olamaz."];
+            else
+                parents[i] = parent;
+        }
+        if (errors.Count != 0) return Results.ValidationProblem(errors);
+
+        var visit = new byte[items.Length];
+        var order = new List<int>(items.Length);
+        bool Sort(int index)
+        {
+            if (visit[index] == 2) return true;
+            if (visit[index] == 1) return false;
+            visit[index] = 1;
+            if (parents[index] is { } parent && !Sort(parent)) return false;
+            visit[index] = 2;
+            order.Add(index);
+            return true;
+        }
+        for (var i = 0; i < items.Length; i++)
+            if (!Sort(i))
+                errors[Key(i, "parentCode")] = ["Üst konum ilişkisi döngü oluşturamaz."];
+        if (errors.Count != 0) return Results.ValidationProblem(errors);
+
+        try
+        {
+            // Keep the active warehouse/parent rows stable through the write. Missing codes are
+            // not range-locked: the unique index, plus rollback, handles concurrent inserts.
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+                : null;
+            var warehouse = await db.Warehouses.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == warehouseId, ct);
+            if (warehouse is null) return Results.NotFound();
+            if (!warehouse.IsActive) return Results.Conflict(new { error = "Pasif depoya konum eklenemez." });
+
+            var parentIds = items.Where(item => item!.ParentLocationId.HasValue).Select(item => item!.ParentLocationId!.Value).Distinct().ToArray();
+            if (parentIds.Length != 0)
+            {
+                var activeParents = (await db.WarehouseLocations.AsNoTracking()
+                    .Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.IsActive && parentIds.Contains(x.Id))
+                    .Select(x => x.Id).ToListAsync(ct)).ToHashSet();
+                for (var i = 0; i < items.Length; i++)
+                    if (items[i]!.ParentLocationId is { } parentId && !activeParents.Contains(parentId))
+                        errors[Key(i, "parentLocationId")] = ["Üst konum aynı etkin depoda bulunmalıdır."];
+                if (errors.Count != 0) return Results.ValidationProblem(errors);
+            }
+
+            if (db.Database.IsSqlServer())
+            {
+                // Check the submitted codes with the authoritative SQL collation in one round trip.
+                // All request content, warehouse and tenant IDs are bound parameters.
+                var checks = await db.Database.SqlQuery<BulkCodeCheck>($"""
+                    SELECT CONVERT(int, input.[key]) AS [Index],
+                        CAST(CASE WHEN EXISTS (
+                            SELECT 1 FROM OPENJSON({JsonSerializer.Serialize(codes)}) AS other
+                            WHERE other.[key] <> input.[key] AND other.[value] COLLATE DATABASE_DEFAULT = input.[value] COLLATE DATABASE_DEFAULT
+                        ) THEN 1 ELSE 0 END AS bit) AS [Repeated],
+                        CAST(CASE WHEN EXISTS (
+                            SELECT 1 FROM [dbo].[WarehouseLocations] AS stored
+                            WHERE stored.[TenantId] = {tenantId} AND stored.[WarehouseId] = {warehouseId}
+                                AND stored.[Code] = CONVERT(nvarchar(40), input.[value]) COLLATE DATABASE_DEFAULT
+                        ) THEN 1 ELSE 0 END AS bit) AS [InWarehouse]
+                    FROM OPENJSON({JsonSerializer.Serialize(codes)}) AS input
+                    """).ToListAsync(ct);
+                foreach (var check in checks.Where(x => x.Repeated))
+                    errors[Key(check.Index, "code")] = ["Bu konum kodu aynı listede birden fazla kez kullanılıyor."];
+                if (errors.Count != 0) return Results.ValidationProblem(errors);
+                foreach (var check in checks.Where(x => x.InWarehouse))
+                    errors[Key(check.Index, "code")] = ["Bu konum kodu bu depoda zaten kullanılıyor."];
+            }
+            else
+            {
+                var existing = await db.WarehouseLocations.AsNoTracking()
+                    .Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && codes.Contains(x.Code))
+                    .Select(x => x.Code).ToListAsync(ct);
+                foreach (var code in existing)
+                    errors[Key(incomingByCode[code], "code")] = ["Bu konum kodu bu depoda zaten kullanılıyor."];
+            }
+            if (errors.Count != 0) return Results.ValidationProblem(errors, statusCode: StatusCodes.Status409Conflict);
+
+            var locations = items.Select((item, index) => new WarehouseLocation
+            {
+                TenantId = tenantId, WarehouseId = warehouseId, ParentLocationId = item!.ParentLocationId,
+                Code = codes[index], Name = item.Name!.Trim()
+            }).ToArray();
+            // Explicit IDs are available for every row, including when a child preceded its parent.
+            foreach (var index in order)
+                if (parents[index] is { } parent)
+                    locations[index].ParentLocationId = locations[parent].Id;
+            db.WarehouseLocations.AddRange(order.Select(index => locations[index]));
+            var userId = GetUserId(principal);
+            db.AuditEvents.AddRange(locations.Select(location => new AuditEvent
+            {
+                TenantId = tenantId, UserId = userId, Action = "warehouse-location.created", Resource = $"{warehouse.Code}/{location.Code}"
+            }));
+            await db.SaveChangesAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+
+            var created = locations.Select(x => new WarehouseLocationView(x.Id, x.WarehouseId, x.Code, x.Name, x.ParentLocationId, x.IsActive, x.RowVersion)).ToArray();
+            return Results.Created($"/api/warehouses/{warehouseId}/locations", new { created });
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            return Results.Conflict(new { error = "Konum kodlarından en az biri bu depoda zaten kullanılıyor. Hiçbir konum eklenmedi." });
+        }
+        catch (Exception ex) when (ex is SqlException { Number: 1205 } or DbUpdateException { InnerException: SqlException { Number: 1205 } })
+        {
+            return Results.Conflict(new { error = "Depo konumları eşzamanlı olarak değiştirildi. Listeyi yenileyip yeniden deneyin." });
+        }
+    }
+
+    public sealed record WarehouseLocationBulkRequest(WarehouseLocationBulkItem?[]? Items);
+    public sealed record WarehouseLocationBulkItem(string? Code, string? Name, Guid? ParentLocationId = null, string? ParentCode = null);
+    private sealed record BulkCodeCheck(int Index, bool Repeated, bool InWarehouse);
 
     private static bool TryGetTenantId(ClaimsPrincipal principal, out Guid tenantId)
         => Guid.TryParse(principal.FindFirstValue("tenant_id"), out tenantId);
