@@ -77,6 +77,17 @@ describe('module menus', () => {
     expect(problems).toEqual([])
   })
 
+  it('keeps financing institutions under the credit list without adding a duplicate Finance row', () => {
+    const institutions = 'finance-credit-institutions'
+    const parent = 'finance-credit-facilities'
+    const finance = moduleForPage(institutions)!
+    expect(finance.railId).toBe('finance')
+    expect(finance).toBe(moduleForPage(parent))
+    expect(SUBROUTE_PARENTS[institutions]).toBe(parent)
+    expect(subNavRows(finance)).toContain(parent)
+    expect(subNavRows(finance)).not.toContain(institutions)
+  })
+
   it('moduleForPage maps screens to their rail module', () => {
     expect(moduleForPage('inventory-stock')?.railId).toBe('inventory')
     expect(moduleForPage('inventory-transfers')?.railId).toBe('warehouse')
