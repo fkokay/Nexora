@@ -255,7 +255,6 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         transform: "scale(" + (sheetWidth / (paper.widthMm * 96 / 25.4)) + ")" }}
       srcDoc={sheetBackdrop} onLoad={event => readBackdrop(event.currentTarget)} />
     <div className="nx-print-free-plane nx-print-full-plane" aria-label="Tam sayfa serbest yerleşim"
-      onClick={event => { if (event.target === event.currentTarget && (field || rowSelected)) selectField(null); }}
       style={{ inset: [margins.topMm / paper.heightMm, margins.rightMm / paper.widthMm,
         margins.bottomMm / paper.heightMm, margins.leftMm / paper.widthMm].map(side => (side * 100) + "%").join(" ") }}
       {...dropProps("field", "full-page", (item, event) => {
@@ -313,7 +312,13 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" aria-pressed={rowSelected} onClick={() => { setPreview(false); selectRows(true); }}><TableProperties size={19} aria-hidden="true" /></button>
       <button type="button" title="Belge alanları" aria-label="Belge alanlarını aç" onClick={() => { setPreview(false); selectField(null); }}><Database size={19} aria-hidden="true" /></button>
     </aside>
-    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali">
+    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali" onClick={event => {
+      if (preview || (!field && !rowSelected) || !(event.target instanceof Element)) return;
+      const target = event.target;
+      if (target === event.currentTarget
+        || target.matches(".nx-print-paper-scroll,.nx-print-artboard,.nx-print-whole-sheet,.nx-print-full-plane")
+        || target.closest(".nx-print-ruler")) selectField(null);
+    }}>
       <div className="nx-print-paper-scroll" hidden={preview}>
         <div className="nx-print-artboard" style={{ width: zoom === null
           ? "min(100%, " + (paper.widthMm * 2.7 + 18) + "px" + ", calc((var(--nx-print-fit-height) - 44px) * " + (paper.widthMm / paper.heightMm) + " + 18px)" + ")"

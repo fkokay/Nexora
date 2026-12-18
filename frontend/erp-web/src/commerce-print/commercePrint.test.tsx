@@ -73,7 +73,9 @@ describe("commercial print", () => {
     expect(within(designer).queryByText("Satır alanları")).toBeNull();
     fireEvent.change(within(titlePanel).getByLabelText("Başlık metni"), { target: { value: "Atölye Siparişi" } });
     expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Atölye Siparişi");
-    fireEvent.click(within(titlePanel).getByText("Alan listesine dön"));
+    fireEvent.click(within(designer).getByLabelText("Tam sayfa serbest yerleşim"));
+    expect(within(designer).queryByRole("region", { name: "Baskı başlığı" })).toBeNull();
+    expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Atölye Siparişi");
     expect(within(designer).getByText("Alan ekle")).toBeTruthy();
     expect(within(designer).queryByText("Satır alanları")).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Özellikler"));
