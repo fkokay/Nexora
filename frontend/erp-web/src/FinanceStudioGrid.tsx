@@ -39,6 +39,7 @@ export function FinanceStudioGrid({
   workspaceSettingsContainer,
   hideExport = false,
   embedded = false,
+  nativeReport,
   fixedPageSize,
   hideColumnChooser = false,
   exportActionsRef,
@@ -60,6 +61,8 @@ export function FinanceStudioGrid({
   hideExport?: boolean;
   /** Record detail mode: use the new grid chrome without replacing Studio columns or row controls. */
   embedded?: boolean;
+  /** A report's single-frame list can dock its own header tools without bypassing tenant screen-view fields. */
+  nativeReport?: { retainTools?: boolean; pager?: boolean; allowPivot?: boolean; appearanceActions?: ReactNode };
   fixedPageSize?: number;
   hideColumnChooser?: boolean;
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
@@ -98,6 +101,19 @@ export function FinanceStudioGrid({
     embedded: true, workspaceSettings: true, fillColumns: true, stretchDocumentColumns: true,
     hideFilters: true, hidePivot: true, hideExportCommand: true, hideFooter: true,
     serverData: statement.serverData, toolbarLeading: statement.toolbar, "aria-label": statement.label,
+  } : nativeReport ? {
+    "aria-label": nativeReport.label,
+    workspaceSettings: true,
+    retainWorkspaceToolbar: nativeReport.retainTools,
+    dockWorkspaceToolbar: nativeReport.retainTools,
+    fillColumns: true,
+    hideFilters: !nativeReport.retainTools,
+    hidePivot: !nativeReport.retainTools || nativeReport.allowPivot === false,
+    hideExportCommand: true,
+    hideFooter: !nativeReport.pager,
+    settingsContainer: workspaceSettingsContainer,
+    workspaceAppearanceActions: nativeReport.appearanceActions,
+    clientWorkspaceFooter: nativeReport.pager ? {} : undefined,
   } : embedded ? {
     embedded: true,
     workspaceSettings: true,
