@@ -20,63 +20,64 @@
 
 /* Approved quality-list layout: one shared frame for filters, tool lane, grid and server pager. */
 #root .nx-quality .quality-definition > .nx-def-list { border: 0; background: transparent; overflow: visible; }
-#root .nx-quality .quality-native-list .list-workspace { --list-workspace-filter-width: 218px; }
-#root .nx-quality .quality-native-list .list-workspace-commands { flex-wrap: wrap; gap: 6px; }
-#root .app-shell .nx-quality .quality-native-list .list-workspace-search { width: min(235px, 100%); }
-#root .app-shell .nx-quality .quality-native-list .list-workspace-search > input[type="search"] {
-  border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; padding-inline: 0;
+#root .app-shell .nx-quality .nx-page-heading .heading-actions { width: min(var(--dg-search-width, 350px), 100%); }
+#root .app-shell .nx-quality .nx-page-heading .list-workspace-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-muted);
+  background: var(--nx-surface);
 }
-#root .app-shell .nx-quality .quality-native-list .list-workspace-search > svg { order: 0; }
-.quality-list-actions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; min-width: 0; }
+#root .app-shell .nx-quality .nx-page-heading .list-workspace-search:focus-within {
+  outline: 2px solid var(--nx-field-focus-line, var(--nx-brand-focus));
+  outline-offset: -1px;
+}
+#root .app-shell .nx-quality .nx-page-heading .list-workspace-search > svg { order: 2; }
+#root .app-shell .nx-quality .nx-page-heading .list-workspace-search > input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.quality-list-actions { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
 .quality-detail-actions { display: flex; justify-content: flex-end; margin-block-end: 8px; }
-.quality-list-filters { display: grid; gap: 10px; min-width: 0; }
-.quality-list-filters label { display: grid; gap: 4px; min-width: 0; color: var(--nx-muted); font-size: 12px; font-weight: 600; }
-.quality-list-filters select { width: 100%; min-width: 0; min-height: 36px; padding: 0 8px; font: inherit; }
+#root .app-shell .nx-quality .quality-native-list .list-workspace-filters .list-v2-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+/* Preserve the F5 registration. The list has just one visible reload, in the standard footer. */
+#root .nx-quality .quality-list-actions [data-command="refresh"] { display: none; }
 .quality-list-status { display: inline-block; padding: 1px 6px; border: 1px solid var(--nx-line); border-radius: 4px; font-size: 11px; font-weight: 650; }
 .quality-list-status[data-quality-status="1"] { background: var(--nx-warn-bg); border-color: var(--nx-warn-line, var(--nx-line)); color: var(--nx-warn); }
 #root .app-shell .nx-quality .quality-list-actions [data-command="new"]:not(:disabled) {
   background: var(--nx-brand-accent); border-color: color-mix(in srgb, var(--nx-brand-accent) 86%, var(--nx-brand-ink)); color: var(--nx-brand-ink);
 }
 .quality-grid-settings { position: relative; }
-.quality-grid-settings:has(> details[open]) { z-index: 1001; }
-#root .app-shell .quality-grid-settings .list-workspace-settings-menu > summary {
-  box-sizing: border-box; width: 34px; min-width: 34px; padding-inline: 0;
-  border: 1px solid var(--nx-line); border-radius: 5px; background: var(--nx-surface);
-}
-#root .app-shell .quality-grid-settings .list-workspace-settings-menu > summary > svg { display: none; }
-#root .app-shell .quality-grid-settings .list-workspace-settings-menu > summary::after {
-  content: "⋮"; width: auto; height: auto; border: 0; transform: none;
-  font-size: 18px; font-weight: 700; color: var(--nx-text);
-}
-#root .app-shell .quality-grid-settings .list-workspace-settings-menu[open] > .list-workspace-appearance {
-  inset: calc(100% + 6px) 0 auto auto !important;
-}
 .quality-page-size { white-space: nowrap; }
 @media (max-width: 600px) {
-  #root .nx-quality .nx-summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #root .nx-quality .nx-summary-item { min-width: 0; }
-  #root .app-shell .nx-quality .quality-native-list .list-workspace-search { flex: 1; }
-  #root .nx-quality .quality-native-list .list-workspace[data-filters-open] {
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  #root .nx-quality .quality-native-list .list-workspace-results { display: contents; }
-  #root .app-shell .nx-quality .quality-native-list .list-workspace-commands {
-    grid-row: 1; block-size: auto; min-block-size: 0; padding-block: 5px;
-  }
-  #root .nx-quality .quality-native-list .list-workspace-filters { grid-row: 2; }
-  #root .nx-quality .quality-native-list .list-template-main { grid-row: 3; }
-  #root .nx-quality .quality-native-list .list-workspace-pager { grid-row: 4; }
-  .quality-list-actions { margin-inline-start: 0; flex-basis: 100%; justify-content: space-between; padding-inline-start: 7px; }
-  #root .app-shell .quality-list-actions .nx-action-bar__button:not(.nx-action-bar__more) {
-    padding-inline: 6px !important; min-inline-size: 0; min-block-size: 31px; gap: 4px; font-size: 11px;
-  }
-  #root .app-shell .quality-list-actions .nx-action-bar-slot:not(:empty) { padding-top: 0; }
-  #root .app-shell .quality-list-actions .nx-action-bar__button[data-command] > span:not(.nx-action-bar__sr) { display: inline; }
-  #root .app-shell .quality-list-actions .nx-action-bar__button > svg { width: 13px; height: 13px; }
-  #root .app-shell .quality-list-actions .nx-action-bar__button > kbd,
-  #root .app-shell .quality-list-actions .nx-action-bar__sep { display: none; }
-  .quality-list-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #root .app-shell .nx-quality .nx-page-heading .heading-actions { max-width: 100%; }
   .quality-page-size { display: none; }
 }
 .quality-view-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .quality-view-options button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid var(--nx-line); border-radius: 5px; background: var(--nx-surface); color: var(--nx-text); }
+
+html[data-theme="dark"] #root .app-shell .nx-quality .quality-native-list .list-workspace-filters select {
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface) !important;
+  color-scheme: dark;
+}
