@@ -118,6 +118,25 @@ export function alignPrintRectangles(rectangles: readonly PrintRectangle[], alig
     }
   });
 }
+export function distributePrintRectangles(rectangles: readonly PrintRectangle[], axis: "horizontal" | "vertical"): PrintRectangle[] | null {
+  if (rectangles.length < 3) return null;
+  const key = axis === "horizontal" ? "x" : "y";
+  const extent = axis === "horizontal" ? "width" : "height";
+  const ordered = rectangles.map((rect, index) => ({ rect, index }))
+    .sort((a, b) => a.rect[key] - b.rect[key]);
+  const first = ordered[0].rect, last = ordered[ordered.length - 1].rect;
+  const occupied = rectangles.reduce((sum, rect) => sum + rect[extent], 0);
+  const gap = (last[key] + last[extent] - first[key] - occupied) / (ordered.length - 1);
+  if (gap < 0) return null; // Keeping the endpoints fixed would require overlap.
+  const result = rectangles.map(rect => ({ ...rect }));
+  let edge = first[key] + first[extent];
+  for (const { rect, index } of ordered.slice(1, -1)) {
+    // Stored coordinates are whole percentages. Round cumulative positions so error never drifts.
+    result[index][key] = Math.round(edge + gap);
+    edge += gap + rect[extent];
+  }
+  return result;
+}
 export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
   left: x + "%", top: y + "%", width: width + "%", height: height + "%",
 });

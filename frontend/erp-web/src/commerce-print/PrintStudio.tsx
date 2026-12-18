@@ -1,9 +1,9 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
-import { alignPrintRectangles, clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, maxPrintTextBoxes, maxPrintTextLength, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
+import { alignPrintRectangles, distributePrintRectangles, clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, maxPrintTextBoxes, maxPrintTextLength, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
   type PrintAlignment, type PrintRectangle, type PrintTextBox, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderPageField } from "./salesOrderDesign";
 
 const transferType = "application/x-nexora-sales-order-layout";
@@ -117,14 +117,18 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     const rect = design.pagePositions?.[key] ?? backdropFields[key];
     return rect ? [{ id, rect }] : [];
   });
-  const alignGroup = (alignment: PrintAlignment) => {
+  const alignGroup = (alignment: PrintAlignment | "horizontal" | "vertical") => {
     if (disabled || selectedRects.length < 2) return;
-    const aligned = alignPrintRectangles(selectedRects.map(item => item.rect), alignment, paper);
+    const distribute = alignment === "horizontal" || alignment === "vertical";
+    const rectangles = selectedRects.map(item => item.rect);
+    const aligned = distribute ? distributePrintRectangles(rectangles, alignment) : alignPrintRectangles(rectangles, alignment, paper);
+    if (!aligned) { setStatus("Seçili alanları üst üste bindirmeden eşitlemek için yeterli yer yok."); return; }
     const positions = { ...design.positions }, pagePositions = { ...design.pagePositions };
     const valueOnly = new Set(design.valueOnlyFields);
     const textPositions = new Map<string, PrintRectangle>();
     const adjustedFields = new Set<SalesOrderPageField>();
-    selectedRects.forEach(({ id }, index) => {
+    selectedRects.forEach(({ id, rect }, index) => {
+      if (distribute && aligned[index].x === rect.x && aligned[index].y === rect.y) return;
       if (id.startsWith("text-")) { textPositions.set(id, aligned[index]); return; }
       const key = id as SalesOrderPageField;
       if (!design.pagePositions?.[key] && key !== "documentTitle" && key !== "copyStatus") valueOnly.add(key);
@@ -138,7 +142,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     if (adjustedFields.size) next.pagePositions = pagePositions;
     if (valueOnly.size) next.valueOnlyFields = [...valueOnly];
     if (textPositions.size) next.textBoxes = textBoxes.map(box => ({ ...box, position: textPositions.get(box.id) ?? box.position }));
-    patch(next, selectedRects.length + " alan hizalandı.");
+    if (distribute && !adjustedFields.size && !textPositions.size) {
+      setStatus("Seçili alanların aralıkları zaten eşit."); return;
+    }
+    patch(next, distribute ? "Seçili alanların aralıkları eşitlendi." : selectedRects.length + " alan hizalandı.");
   };
   const pageFields = salesOrderPageFieldIds.filter(id => id !== "copyStatus" || canPlaceCopyNotice(record));
   const getSelectionBox = (event: PointerEvent<HTMLDivElement>, start: { x: number; y: number }) => {
@@ -356,9 +363,9 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <Trash2 size={14} aria-hidden="true" /> Metni sil
     </button>
   </section>;
-  const alignButton = (direction: PrintAlignment, label: string, Icon: LucideIcon) => <button type="button"
+  const alignButton = (direction: PrintAlignment | "horizontal" | "vertical", label: string, Icon: LucideIcon, minimum = 2) => <button type="button"
     className="secondary nx-print-align-button" aria-label={label} title={label}
-    disabled={disabled || selectedRects.length < 2} onClick={() => alignGroup(direction)}><Icon size={17} aria-hidden="true" /></button>;
+    disabled={disabled || selectedRects.length < minimum} onClick={() => alignGroup(direction)}><Icon size={17} aria-hidden="true" /></button>;
   const groupFields = <section className="nx-print-title-inspector" aria-label="Çoklu alan hizalama">
     <button type="button" className="nx-print-title-back" onClick={() => selectField(null)}>
       <ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön
@@ -366,6 +373,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     <h3>Alanları hizala</h3>
     <p role="status">{selectedRects.length} alan seçili</p>
     <p>Boş alandan fareyle bir kutu çizin. Shift veya Ctrl ile tek tek de seçebilirsiniz.</p>
+    <p>Boşlukları eşitlemek için en az 3 alan seçin.</p>
     <details className="nx-print-inspector-group">
       <summary>Alan listesinden seç</summary>
       <div className="nx-print-group-picker">
@@ -380,10 +388,12 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <h4>Yatay</h4>
       <div className="nx-print-title-actions">
         {alignButton("left", "Sola hizala", AlignStartVertical)}{alignButton("hcenter", "Yatay ortala", AlignCenterVertical)}{alignButton("right", "Sağa hizala", AlignEndVertical)}
+        {alignButton("horizontal", "Yatay boşlukları eşitle", AlignHorizontalSpaceBetween, 3)}
       </div>
       <h4>Dikey</h4>
       <div className="nx-print-title-actions">
         {alignButton("top", "Üste hizala", AlignStartHorizontal)}{alignButton("vcenter", "Dikey ortala", AlignCenterHorizontal)}{alignButton("bottom", "Alta hizala", AlignEndHorizontal)}
+        {alignButton("vertical", "Dikey boşlukları eşitle", AlignVerticalSpaceBetween, 3)}
       </div>
     </div>
   </section>;
