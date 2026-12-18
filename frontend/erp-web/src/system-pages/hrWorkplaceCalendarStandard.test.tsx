@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import catalog from './hrWorkplaceCalendarOperations.fixture.json';
 import { createHarness, T } from './purchasingStandardHarness';
 import { isoToDisplay } from '../custom-page/dateInputModel';
@@ -76,6 +76,43 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     expect(within(panel).getAllByRole('heading', { name: 'Çalışma takvimleri' }).length).toBeGreaterThan(0);
     expect(within(panel).queryByRole('region', { name: 'Özet kartları' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Yeni takvim' }).closest('.advanced-grid-toolbar')).toBeNull();
+  });
+
+  it('keeps hidden columns and a delayed refresh isolated to the originating grid', async () => {
+    let delayAssignment = false;
+    let releaseAssignment!: (rows: unknown[]) => void;
+    const pending = new Promise<unknown[]>(resolve => { releaseAssignment = resolve; });
+    h.setup((route, method) => delayAssignment && method === 'GET' && route.replace(/\/$/, '').endsWith('/workplace-assignments')
+      ? pending : respond(route, method));
+    await h.cell('IST');
+    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
+    const assignmentPanel = screen.getByRole('tabpanel', { name: 'Personel atamaları' });
+    let table = await within(assignmentPanel).findByRole('table', { name: 'Personel atamaları' }, T);
+    expect(within(table).getByRole('columnheader', { name: /Sürüm/ })).toBeTruthy();
+    const menu = assignmentPanel.querySelector('details.list-workspace-settings-menu')!;
+    fireEvent.click(menu.querySelector('summary')!);
+    fireEvent.click(within(menu as HTMLElement).getByRole('checkbox', { name: 'Sürüm' }));
+    expect(within(table).queryByRole('columnheader', { name: /Sürüm/ })).toBeNull();
+    delayAssignment = true;
+    const endpoint = '/api/hr/payroll/workplace-assignments';
+    const before = h.gets(endpoint).length;
+    fireEvent.click(within(assignmentPanel).getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => expect(h.gets(endpoint)).toHaveLength(before + 1), T);
+    fireEvent.click(screen.getByRole('tab', { name: 'Çalışma takvimleri' }));
+    const calendarPanel = screen.getByRole('tabpanel', { name: 'Çalışma takvimleri' });
+    const calendarReads = h.gets('/api/hr/payroll/workplace-calendars').length;
+    fireEvent.click(within(calendarPanel).getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => expect(h.gets('/api/hr/payroll/workplace-calendars')).toHaveLength(calendarReads + 1), T);
+    await act(async () => releaseAssignment([{ ...assignment, employee: 'Gecikmeli QA Personeli' }]));
+    table = within(calendarPanel).getByRole('table', { name: 'Çalışma takvimleri' });
+    expect(within(table).getByRole('columnheader', { name: /Sürüm/ })).toBeTruthy();
+    expect(within(table).getByText('IST')).toBeTruthy();
+    expect(within(table).queryByText('Gecikmeli QA Personeli')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
+    table = await within(assignmentPanel).findByRole('table', { name: 'Personel atamaları' }, T);
+    expect(within(table).getByText('Gecikmeli QA Personeli')).toBeTruthy();
+    expect(within(table).queryByRole('columnheader', { name: /Sürüm/ })).toBeNull();
+    expect(h.writes()).toHaveLength(0);
   });
 
   it('shows the three tabs, calendar rows, approval state and weekly visual', async () => {
