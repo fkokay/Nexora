@@ -1,3 +1,6 @@
+import { PrintDesignWorkspacePage, PrintDesignWorkspaceProvider } from "./commerce-print/PrintDesignWorkspace";
+import { PRINT_DESIGN_PAGE } from "./commerce-print/printDesignRoute";
+import { TAB_LIMIT } from "./useWorkspaceTabs";
 import { payrollPage, type PayrollMenuAccess } from "./human-resources/usePayrollMenuAccess";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind, SALES_REQUEST_EDIT_PAGE } from "./request-create/requestCreateNavigation";
@@ -612,7 +615,7 @@ export function WorkspaceShellPage(props: Props) {
           onChangeCapture={(event) => {
             const target = event.target as HTMLElement;
             if (
-              !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && target.closest("form") &&
+              !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && page !== PRINT_DESIGN_PAGE && target.closest("form") &&
               !target.closest(".advanced-grid-search, input[type='search'], .tenant-page-filter") &&
               !target.closest(
                 ".customer-search, .customer-toolbar, .global-search-dialog",
@@ -637,8 +640,10 @@ export function WorkspaceShellPage(props: Props) {
             tabs={moduleTabs.filter((tab) => tab.id !== page).map((tab) => ({ id: tab.id, label: tab.label, dirty: dirtyTabs.has(tab.id), lastUsed: tabLastUsed[tab.id] ?? 0 }))}
             onCloseTab={onCloseTabForOpen} openTabCount={moduleTabs.length} />
           {/* Standalone forms can own the visible actions while keeping their scoped shortcuts. */}
-          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "customer-account-closing" && !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
+          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "customer-account-closing" && !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && page !== PRINT_DESIGN_PAGE && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
           <WorkspaceWidgetSignalContext.Provider value={registerWidgetSignal}>
+          <PrintDesignWorkspaceProvider key={tenant.id} openPages={moduleTabs.map(tab => tab.id)} atLimit={moduleTabs.length >= TAB_LIMIT}
+            token={token} onCloseTab={onCloseTab} onFormDirty={onFormDirty}>
           <KeepAliveViews
             activeKey={page}
             openKeys={moduleTabs.map((tab) => tab.id)}
@@ -646,7 +651,7 @@ export function WorkspaceShellPage(props: Props) {
             <Suspense
               fallback={<WorkspacePageLoading locale={locale} />}
             >
-              {page === payrollPage && payrollMenuAccess !== "allowed"
+              {page === PRINT_DESIGN_PAGE ? <PrintDesignWorkspacePage /> : page === payrollPage && payrollMenuAccess !== "allowed"
                 ? payrollMenuAccess === "checking"
                   ? <WorkspacePageLoading locale={locale} />
                   : <div className="alert inline-alert" role="status">{locale === "en"
@@ -680,6 +685,7 @@ export function WorkspaceShellPage(props: Props) {
               />}
             </Suspense>
           </KeepAliveViews>
+          </PrintDesignWorkspaceProvider>
           </WorkspaceWidgetSignalContext.Provider>
           </ActionBarSlotProvider>
           <WorkspaceSearchDialog

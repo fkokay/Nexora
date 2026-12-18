@@ -1,6 +1,6 @@
-import { Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties } from "lucide-react";
+import { ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
+import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
 import { clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderBandField, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
@@ -18,7 +18,6 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
   const paper = design.paper ?? defaultPrintPaper;
   const clampOnPaper = (rect: PrintRectangle) => clampPageRectangle(rect, paper);
   const rulerTicks = (dimension: number) => Array.from({ length: 5 }, (_, index) => Math.round(dimension * index / 4) / 10);
-  const [extraColumn, setExtraColumn] = useState("");
   const [band, setBand] = useState<keyof typeof sections>("title");
   const [field, setField] = useState<SalesOrderPageField | null>(null);
   const [column, setColumn] = useState<SalesOrderColumn>("item");
@@ -30,6 +29,7 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
   const [backdropColumns, setBackdropColumns] = useState<PrintRectangle | null>(null);
   const fieldInspectorRef = useRef<HTMLDivElement>(null);
   const propertiesRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLIFrameElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [sheetWidth, setSheetWidth] = useState(0);
   useLayoutEffect(() => {
@@ -50,13 +50,42 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
     if (!disabled && JSON.stringify(value) !== JSON.stringify(design)) { onChange(value); setStatus(note); }
   };
   const pageFields = salesOrderPageFieldIds.filter(id => id !== "copyStatus" || canPlaceCopyNotice(record));
-  const placeOnPage = (id: SalesOrderPageField, position: PrintRectangle) => {
+  const sizeForContent = (id: SalesOrderPageField, position: PrintRectangle) => {
+    const doc = backdropRef.current?.contentDocument;
+    const main = doc?.querySelector("main");
+    if (!doc || !main) return position;
+    // Measure the exact print font and padding at 100% regardless of the canvas zoom.
+    const measure = doc.createElement("section");
+    measure.className = "free-print-page";
+    measure.style.visibility = "hidden";
+    const box = doc.createElement("div");
+    box.className = "free-print-field";
+    box.dataset.field = id;
+    box.style.width = "max-content";
+    box.style.maxWidth = "100%";
+    const value = doc.createElement("p");
+    value.textContent = salesOrderPageFieldValue(record, id, template) || "-";
+    if (id !== "documentTitle" && id !== "copyStatus") {
+      const label = doc.createElement("small");
+      label.textContent = salesOrderPageFields[id];
+      box.append(label);
+    }
+    box.append(value); measure.append(box); main.append(measure);
+    const area = measure.getBoundingClientRect();
+    const needed = box.getBoundingClientRect();
+    measure.remove();
+    if (!area.width || !area.height || !needed.height) return position;
+    const width = Math.ceil((needed.width + 2) * 100 / area.width);
+    const height = Math.ceil((needed.height + 2) * 100 / area.height);
+    return clampOnPaper({ ...position, width: Math.max(position.width, width), height: Math.max(position.height, height) });
+  };
+  const placeOnPage = (id: SalesOrderPageField, position: PrintRectangle, fit = !design.pagePositions?.[id]) => {
     if (id === "copyStatus" && !canPlaceCopyNotice(record)) return;
     const positions = { ...design.positions };
     if (isSalesOrderBandField(id)) delete positions[id];
     const next = { ...design, headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id),
-      pagePositions: { ...design.pagePositions, [id]: clampOnPaper(position) } };
+      pagePositions: { ...design.pagePositions, [id]: fit ? clampOnPaper(sizeForContent(id, position)) : clampOnPaper(position) } };
     if (design.positions) next.positions = positions;
     patch(next, salesOrderPageFields[id] + " serbest sayfaya yerleştirildi.");
     setField(id); setInspector("fields");
@@ -98,7 +127,8 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
       event.preventDefault(); event.stopPropagation(); apply(item, event); clearDrag();
     },
   });
-  const columnIndex = design.lineColumns.indexOf(column);
+  const availableColumns = extraSalesOrderColumnIds.filter(id => !design.lineColumns.includes(id));
+  const sampleFor = (id: SalesOrderColumn) => record.lines.map(line => salesOrderLineValue(line, id)).find(Boolean) ?? "";
   const inPage = !!field && Boolean(design.pagePositions?.[field]);
   const fieldPlaced = !!field && (inPage || design.headerFields.some(id => id === field) || design.footerFields.some(id => id === field));
   const selectedPosition = field ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
@@ -133,11 +163,14 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
               onBlur={event => {
                 const value = Number(event.currentTarget.value);
                 if (!event.currentTarget.value || !Number.isFinite(value)) { event.currentTarget.value = String(selectedPosition[key]); return; }
+                if (value === selectedPosition[key]) return;
                 const next = clampOnPaper({ ...selectedPosition, [key]: value });
                 event.currentTarget.value = String(next[key]);
                 placeOnPage(field, next);
               }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} /></label>)}
         </div>}
+        {field && selectedPosition && <button type="button" className="secondary nx-print-fit-field" disabled={disabled}
+          onClick={() => placeOnPage(field, selectedPosition, true)}>İçeriğe sığdır</button>}
         <h3>Alan ekle</h3>
         {pageFields.map(id => <button type="button" key={id} className="nx-print-design-block" aria-pressed={field === id} disabled={disabled}
           {...dragProps({ kind: "field", id })} onClick={() => setField(id)}><GripVertical size={14} aria-hidden="true" />{salesOrderPageFields[id]}</button>)}
@@ -154,10 +187,14 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
     if (!doc) return;
     const pxPerMm = 96 / 25.4;
     const margin = 12 * pxPerMm, width = (paper.widthMm - 24) * pxPerMm, height = (paper.heightMm - 24) * pxPerMm;
-    const toRect = (box: DOMRect) => box.width > 0 && box.height > 0 && box.top < margin + height && box.bottom > margin
-      ? clampOnPaper({ x: (box.left - margin) * 100 / width, y: (box.top - margin) * 100 / height,
-          width: box.width * 100 / width, height: box.height * 100 / height })
-      : null;
+    const toRect = (box: DOMRect) => {
+      if (!box.width || !box.height || box.top >= margin + height || box.bottom <= margin) return null;
+      // Snap the bounding rectangle outward, so selection chrome never cuts across the last glyph.
+      const x = Math.floor((box.left - margin) * 100 / width);
+      const y = Math.floor((box.top - margin) * 100 / height);
+      return clampOnPaper({ x, y, width: Math.ceil((box.right - margin) * 100 / width) - x,
+        height: Math.ceil((box.bottom - margin) * 100 / height) - y });
+    };
     const positions: Partial<Record<SalesOrderPageField, PrintRectangle>> = {};
     for (const node of doc.querySelectorAll<HTMLElement>("[data-editor-field]")) {
       const key = node.dataset.editorField as SalesOrderPageField;
@@ -176,7 +213,7 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
   };
   const pageCanvas = <div className="nx-print-paper nx-print-whole-sheet" ref={sheetRef}
     style={{ aspectRatio: paper.widthMm / paper.heightMm }}>
-    <iframe title="Serbest yerleşim belge zemini" tabIndex={-1} inert sandbox="allow-same-origin"
+    <iframe ref={backdropRef} title="Serbest yerleşim belge zemini" tabIndex={-1} inert sandbox="allow-same-origin"
       style={{ width: paper.widthMm + "mm", height: paper.heightMm + "mm",
         transform: "scale(" + (sheetWidth / (paper.widthMm * 96 / 25.4)) + ")" }}
       srcDoc={sheetBackdrop} onLoad={event => readBackdrop(event.currentTarget)} />
@@ -256,26 +293,39 @@ export function PrintStudio({ template, record, disabled, onChange, properties, 
       <div className="nx-print-band-properties"><strong>{sections[band]}</strong></div>
       <details className="nx-print-inspector-group" open>
         <summary>Satır düzeni</summary>
-        <fieldset className="nx-print-column-properties" disabled={disabled}>
-        <legend>Satır sütunları</legend>
-        <label>Sütun <select aria-label="Sütun" value={column} onChange={event => { setColumn(event.target.value as SalesOrderColumn); setBand("columns"); }}>
-          {design.lineColumns.map(id => <option key={id} value={id}>{salesOrderColumns[id]}</option>)}
-        </select></label>
-        <div className="nx-print-design-nudges">
-          <button type="button" className="secondary" disabled={columnIndex === 0} onClick={() => moveColumn(column, design.lineColumns[columnIndex - 1])}>Sola taşı</button>
-          <button type="button" className="secondary" disabled={columnIndex === design.lineColumns.length - 1} onClick={() => moveColumn(column, design.lineColumns[columnIndex + 2] ?? null)}>Sağa taşı</button>
-          <button type="button" className="secondary" disabled={!isExtraSalesOrderColumn(column)} onClick={() => {
-            patch({ ...design, lineColumns: design.lineColumns.filter(id => id !== column) }, "Satır alanı kaldırıldı.");
-            setColumn("item");
-          }}>Satır alanını kaldır</button>
+        <div className="nx-print-column-manager">
+          <h4>Yazdırılan sütunlar <span>{design.lineColumns.length}</span></h4>
+          <p>Liste, belgedeki soldan sağa sıralamayı gösterir.</p>
+          <ol className="nx-print-column-list" aria-label="Yazdırılan sütunlar">
+            {design.lineColumns.map((id, index) => {
+              const label = salesOrderColumns[id];
+              const sample = sampleFor(id);
+              return <li key={id} data-column-selected={column === id || undefined} {...dropProps("column", "column-list-" + id, item => {
+                if (item.kind === "column" && item.id !== id) moveColumn(item.id, id);
+              })}>
+                <button type="button" className="nx-print-column-name" aria-pressed={column === id} onClick={() => setColumn(id)}
+                  {...dragProps({ kind: "column", id })} disabled={disabled}>
+                  <GripVertical size={13} aria-hidden="true" /><span>{label}<small title={sample}>{sample || "Belgede değer yok"}</small></span>
+                </button>
+                <div className="nx-print-column-actions">
+                  <button type="button" disabled={disabled || index === 0} aria-label={label + " sütununu sola taşı"} title="Sola taşı" onClick={() => moveColumn(id, design.lineColumns[index - 1])}><ChevronUp size={14} aria-hidden="true" /></button>
+                  <button type="button" disabled={disabled || index === design.lineColumns.length - 1} aria-label={label + " sütununu sağa taşı"} title="Sağa taşı" onClick={() => moveColumn(id, design.lineColumns[index + 2] ?? null)}><ChevronDown size={14} aria-hidden="true" /></button>
+                  {isExtraSalesOrderColumn(id) && <button type="button" disabled={disabled} aria-label={label + " sütununu kaldır"} title="Kaldır" onClick={() => {
+                    patch({ ...design, lineColumns: design.lineColumns.filter(item => item !== id) }, label + " sütunu kaldırıldı.");
+                    if (column === id) setColumn("item");
+                  }}><X size={14} aria-hidden="true" /></button>}
+                </div>
+              </li>;
+            })}
+          </ol>
+          <h4>Eklenebilecek alanlar</h4>
+          {!availableColumns.length && <p>Eklenebilecek başka alan yok.</p>}
+          <ul className="nx-print-column-list" aria-label="Eklenebilecek satır alanları">
+            {availableColumns.map(id => <li key={id}><button type="button" className="nx-print-column-name nx-print-column-add"
+              disabled={disabled} aria-label={salesOrderColumns[id] + " satıra ekle"} onClick={() => moveColumn(id, null)}
+              {...dragProps({ kind: "column", id })}><Plus size={14} aria-hidden="true" /><span>{salesOrderColumns[id]}</span></button></li>)}
+          </ul>
         </div>
-        <label>Satıra alan ekle <select value={extraColumn} onChange={event => setExtraColumn(event.currentTarget.value)}>
-          <option value="">Alan seçin</option>{extraSalesOrderColumnIds.filter(id => !design.lineColumns.includes(id)).map(id =>
-            <option key={id} value={id}>{salesOrderColumns[id]}</option>)}
-        </select></label>
-        <button type="button" className="secondary" disabled={!extraColumn || design.lineColumns.includes(extraColumn as SalesOrderColumn)}
-          onClick={() => { moveColumn(extraColumn as SalesOrderColumn, null); setExtraColumn(""); }}>Satıra ekle</button>
-      </fieldset>
       <button type="button" className="secondary nx-print-design-reset" disabled={disabled || !isSalesOrderDesign(template.salesOrderDesign)}
         onClick={() => {
           const next = newSalesOrderDesign();

@@ -680,13 +680,14 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   // Başlık tek yerde: kabuğun H1'i (belge kodu ya da "Yeni sipariş") ve yanındaki durum rozeti; "(belge)" eki gösterilmez.
   const printKind = printKindByModel[documentCode];
-  const savedPrint = printKind && token && doc && orderId && doc.doc.id === orderId && !loading && !isPreview ?
+  // Returning from the print designer can refresh this record. Keep its preview alive while the same saved ID reloads.
+  const savedPrint = printKind && token && doc && orderId && doc.doc.id === orderId && !isPreview ?
     <CommercePrintButton token={token} kind={printKind} data={{ ...doc.doc, totals: doc.amounts }} /> : null;
   const counterActions = documentCode === "satis.siparis" && status === "Open" && token && counterPurchaseTab
     && !loading && !isPreview && !sample && orderId && doc?.doc.id === orderId
     && doc.doc.lines.some(line => typeof line.remainingQuantity === "number" && line.remainingQuantity > 0)
     ? <CounterPurchaseActions sourceId={orderId} sourcePage={counterPurchaseTab} token={token} disabled={dirty || busy} /> : null;
-  const manufacturingAction = documentCode === "satis.siparis" && status === "Open" && !dirty && !busy && !sample && savedPrint && doc && token
+  const manufacturingAction = documentCode === "satis.siparis" && status === "Open" && !dirty && !busy && !loading && !sample && savedPrint && doc && token
     && doc.doc.lines.some(line => typeof line.remainingQuantity === "number" && line.remainingQuantity > 0)
     ? <ManufacturingSalesOrderAction token={token} id={doc.doc.id} onOpen={onOpenDocument} /> : null;
   const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;

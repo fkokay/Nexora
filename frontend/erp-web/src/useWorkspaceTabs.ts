@@ -1,3 +1,4 @@
+import { PRINT_DESIGN_PAGE } from "./commerce-print/printDesignRoute";
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
@@ -26,7 +27,7 @@ export const isTabLimitNotice = (text: string) => text === tabLimitNotice('en') 
 const tabCleanupNotice = (locale: Locale) =>
   locale === 'en' ? 'You can keep closing tabs.' : 'Sekmeleri kapatmaya devam edebilirsiniz.'
 export const isTabCleanupNotice = (text: string) => text === tabCleanupNotice('en') || text === tabCleanupNotice('tr')
-const TAB_LIMIT = 12
+export const TAB_LIMIT = 12
 
 export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantId, platformSession, locale, pageResults, onSelectModule }: Props) {
   const [page, setActivePage] = useState<string>(() => getInitialPage(standaloneStudio, embeddedStudioTool))
@@ -67,9 +68,10 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     const result = pageResults.find(item => item.page === nextPage)
     if (result?.selection) onSelectModule(result.selection)
     const pageLabel = nextPage === 'erp-assistant' ? (locale === 'en' ? 'AI ERP Assistant' : 'AI ERP Asistanı') : nextPage === 'sales-order-create' ? (locale === 'en' ? 'New sales order' : 'Yeni Sipariş') : nextPage === 'sales-quote-create' ? (locale === 'en' ? 'New quote' : 'Yeni Teklif') : nextPage === 'customer-edit' ? (locale === 'en' ? 'Edit Customer' : 'Cari Düzenle') : undefined
+    const designerLabel = nextPage === PRINT_DESIGN_PAGE ? (locale === 'en' ? 'Print Designer' : 'Baskı Tasarımcısı') : undefined
     const projectLabel = projectIdFromPage(nextPage) ? pageParamsOf(nextPage).code || (locale === 'en' ? 'Project' : 'Proje') : undefined
     const params = pageParamsOf(nextPage)
-    const knownLabel = labelOverride || projectLabel || newStockCardTabTitle(nextPage, locale, params.id, params[STOCK_CARD_ORIGIN_PARAM]) || newSalesTabTitle(nextPage, locale, params.id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
+    const knownLabel = labelOverride || designerLabel || projectLabel || newStockCardTabTitle(nextPage, locale, params.id, params[STOCK_CARD_ORIGIN_PARAM]) || newSalesTabTitle(nextPage, locale, params.id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
     // Başlığı bilinmeyen ekranda ham anahtar yalnızca yeni sekmede kullanılır; var olan sekmenin başlığı ezilmez.
     const label = knownLabel || nextPage.replace(/[-_]/g, ' ')
     let pendingCustomerAction = false
@@ -165,7 +167,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     // A closed tab forgets its page params: reopening it from the menu or the rail starts without the last record (e.g. a
     // card opened for editing with `customerId` reopens as a new card).
     setPageParams(tabId, {})
-    const opener = isWorkCenterPage(tabId) || tabId === 'customer-groups' || projectIdFromPage(tabId) ? openers.current.get(tabId) : undefined
+    const opener = tabId === PRINT_DESIGN_PAGE || isWorkCenterPage(tabId) || tabId === 'customer-groups' || projectIdFromPage(tabId) ? openers.current.get(tabId) : undefined
     openers.current.delete(tabId)
     forgetOpener(tabId)
     clearTabLimitNotice()

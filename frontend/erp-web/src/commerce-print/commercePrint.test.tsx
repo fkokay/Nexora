@@ -1,3 +1,8 @@
+import { CommandProvider } from "../commands/CommandProvider";
+import { KeepAliveViews } from "../WorkspaceComponents";
+import { useWorkspaceTabs } from "../useWorkspaceTabs";
+import { PrintDesignWorkspacePage, PrintDesignWorkspaceProvider } from "./PrintDesignWorkspace";
+import { PRINT_DESIGN_PAGE } from "./printDesignRoute";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommercePrintButton, CommercePrintByIdButton } from "./CommercePrintButton";
@@ -28,6 +33,45 @@ describe("commercial print", () => {
     expect(html).toContain('data-field="grandTotal" style="left:55%;top:60%;width:40%;height:6%"');
     expect(html).not.toContain('data-field="grandTotal" style="left:55%;top:55%');
     expect(api.mock.calls.every(call => !call[2]?.method)).toBe(true);
+  });
+
+  it("opens the real workspace tab, lists and reorders row columns, and returns to the same preview", async () => {
+    let saved = { ...standardPrintTemplate("sales-order"), id: "existing", name: "Firma tasarımı" };
+    api.mockImplementation(async (_path: string, _token: string, init?: RequestInit) => {
+      if (init?.method === "PUT") { saved = { ...saved, ...JSON.parse(String(init.body)) }; return saved; }
+      return { kind: "sales-order", templates: [saved], defaultTemplateId: saved.id };
+    });
+    function Workspace() {
+      const tabs = useWorkspaceTabs({ locale: "tr", standaloneStudio: false, embeddedStudioTool: false, platformSession: false, pageResults: [], onSelectModule: () => {} });
+      const keys = tabs.moduleTabs.map(tab => tab.id);
+      return <PrintDesignWorkspaceProvider openPages={keys} atLimit={false} token="fixture" onCloseTab={tabs.closeModuleTab}>
+        <button type="button" onClick={() => tabs.setPage("sales-order-document")}>Siparişi aç</button>
+        <KeepAliveViews activeKey={tabs.page} openKeys={keys}>
+          {tabs.page === PRINT_DESIGN_PAGE ? <PrintDesignWorkspacePage /> : tabs.page === "sales-order-document"
+            ? <CommercePrintButton token="fixture" kind="sales-order" data={{ ...sample, lines: [{ ...sample.lines[0], vatPercent: 20 }] }} canManage /> : null}
+        </KeepAliveViews>
+      </PrintDesignWorkspaceProvider>;
+    }
+    render(<CommandProvider><Workspace /></CommandProvider>);
+    fireEvent.click(screen.getByText("Siparişi aç"));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    fireEvent.click(await screen.findByText("Tasarımı düzenle"));
+    const designer = await screen.findByRole("region", { name: "Baskı Tasarımcısı" });
+    expect(designer.closest("dialog")).toBeNull();
+    expect(document.querySelector(".workspace-view[data-nx-view='sales-order-document']")?.hasAttribute("hidden")).toBe(true);
+    fireEvent.click(within(designer).getByLabelText("Satır sütunlarını seç"));
+    const current = within(designer).getByRole("list", { name: "Yazdırılan sütunlar" });
+    const available = within(designer).getByRole("list", { name: "Eklenebilecek satır alanları" });
+    expect(within(current).getAllByRole("listitem")).toHaveLength(4);
+    fireEvent.click(within(available).getByLabelText("KDV (%) satıra ekle"));
+    fireEvent.click(within(current).getByLabelText("KDV (%) sütununu sola taşı"));
+    expect(current.children[3].textContent).toContain("KDV (%)");
+    fireEvent.click(within(designer).getByText("Tasarımı kaydet"));
+    await screen.findByText("Firma tasarımı kaydedildi.");
+    expect(screen.queryByRole("region", { name: "Baskı Tasarımcısı" })).toBeNull();
+    const writes = api.mock.calls.filter(call => call[2]?.method === "PUT");
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0][2].body).salesOrderDesign.lineColumns).toEqual(["item", "quantity", "price", "vatPercent", "total"]);
   });
 
   it.each(printKinds)("renders the correct read-only standard and information-only marking for %s", (kind) => {
