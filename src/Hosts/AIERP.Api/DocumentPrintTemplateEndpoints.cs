@@ -22,8 +22,13 @@ internal static class DocumentPrintTemplateEndpoints
         "purchase-request", "purchase-order", "purchase-delivery", "purchase-invoice"
     };
     private static readonly TemplateSettings Standard = new(null, []);
+    private const string SalesOrderKind = "sales-order";
     private static readonly HashSet<string> SalesOrderBlocks = new(StringComparer.Ordinal)
         { "company", "subtitle", "after-lines", "notes", "footer" };
+    private static readonly HashSet<string> SalesOrderDesignFields = new(StringComparer.Ordinal)
+        { "documentNo", "documentDate", "customerName", "deliveryDate", "project", "currency" };
+    private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)
+        { "item", "quantity", "price", "total" };
 
     internal static void MapDocumentPrintTemplateEndpoints(this WebApplication app)
     {
@@ -64,10 +69,14 @@ internal static class DocumentPrintTemplateEndpoints
                 if (existing is null) return new(null, Results.NotFound());
                 if (settings.Templates.Any(x => x.Id != id && string.Equals(x.Name, template.Name, StringComparison.OrdinalIgnoreCase)))
                     return new(null, DuplicateName());
-                // A legacy update that omitted the field must not erase an existing ordered design.
-                var updated = input.BlockOrder.ValueKind == JsonValueKind.Undefined
-                    ? template with { BlockOrder = existing.BlockOrder } : template;
-                return new(settings with { Templates = settings.Templates.Select(x => x.Id == id ? updated : x).ToArray() }, Results.Ok(updated));
+                // Older clients may omit either control. Only an explicit null resets it.
+                var updated = template with
+                {
+                    BlockOrder = input.BlockOrder.ValueKind == JsonValueKind.Undefined ? existing.BlockOrder : template.BlockOrder,
+                    SalesOrderDesign = input.SalesOrderDesign.ValueKind == JsonValueKind.Undefined ? existing.SalesOrderDesign : template.SalesOrderDesign
+                };
+                return new(settings with { Templates = settings.Templates.Select(x => x.Id == id ? updated : x).ToArray() },
+                    Results.Ok(ForClient(kind, updated)));
             }, ct);
         });
 
@@ -116,7 +125,14 @@ internal static class DocumentPrintTemplateEndpoints
         ? Standard
         : JsonSerializer.Deserialize<TemplateSettings>(row.SettingsJson, Json) ?? throw new InvalidDataException("Missing company print template configuration.");
 
-    private static TemplateCollection View(string kind, TemplateSettings value) => new(kind, value.DefaultTemplateId, value.Templates);
+    private static TemplateCollection View(string kind, TemplateSettings value) =>
+        new(kind, value.DefaultTemplateId, value.Templates.Select(template => ForClient(kind, template)).ToArray());
+
+    // Invalid/future stored layouts are not sent to a v1 renderer. Keep the
+    // company copy and its legacy block/style settings; only suppress the layout.
+    private static TemplateView ForClient(string kind, TemplateView template) =>
+        template.SalesOrderDesign is { } design && (kind != SalesOrderKind || !ValidSalesOrderDesign(design))
+            ? template with { SalesOrderDesign = null } : template;
     private static IResult DuplicateName() =>
         Results.Conflict(new { error = "Bu belge türünde aynı adlı bir şablon zaten var." });
 
@@ -153,7 +169,7 @@ internal static class DocumentPrintTemplateEndpoints
         string[]? blockOrder = null;
         if (input.BlockOrder.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
         {
-            if (kind != "sales-order" || input.BlockOrder.ValueKind != JsonValueKind.Array || input.BlockOrder.GetArrayLength() != SalesOrderBlocks.Count)
+            if (kind != SalesOrderKind || input.BlockOrder.ValueKind != JsonValueKind.Array || input.BlockOrder.GetArrayLength() != SalesOrderBlocks.Count)
                 errors["blockOrder"] = ["Bileşen sırası yalnız Satış Siparişi için kullanılabilir ve tanımlı tüm konumları içermelidir."];
             else
             {
@@ -171,17 +187,105 @@ internal static class DocumentPrintTemplateEndpoints
                 if (remaining.Count == 0) blockOrder = blocks.ToArray();
             }
         }
-        template = new(id, name, title, subtitle, footer, input.ShowLogo ?? true, input.ShowNotes ?? true, accentColor.ToUpperInvariant(), layout, blockOrder);
+        SalesOrderDesign? salesOrderDesign = null;
+        if (input.SalesOrderDesign.ValueKind != JsonValueKind.Undefined)
+        {
+            if (kind != SalesOrderKind)
+                errors["salesOrderDesign"] = ["Yerleşim tasarımı yalnız Satış Siparişi için kullanılabilir."];
+            else if (input.SalesOrderDesign.ValueKind != JsonValueKind.Null && !TryReadSalesOrderDesign(input.SalesOrderDesign, out salesOrderDesign))
+                errors["salesOrderDesign"] = ["Yalnız tanımlı alanları bir kez kullanın ve dört satır sütununun tümünü sıralayın."];
+        }
+        template = new(id, name, title, subtitle, footer, input.ShowLogo ?? true, input.ShowNotes ?? true,
+            accentColor.ToUpperInvariant(), layout, blockOrder, salesOrderDesign);
         return errors.Count > 0 ? errors : null;
     }
 
+    private static bool TryReadSalesOrderDesign(JsonElement input, out SalesOrderDesign? design)
+    {
+        design = null;
+        if (input.ValueKind != JsonValueKind.Object) return false;
+        var version = 0;
+        string[]? header = null, footer = null, columns = null;
+        foreach (var property in input.EnumerateObject())
+        {
+            var field = property.Value;
+            switch (property.Name)
+            {
+                case "version" when version == 0 && field.ValueKind == JsonValueKind.Number
+                    && field.TryGetInt32(out var number) && number == 1:
+                    version = number;
+                    break;
+                case "headerFields" when header is null && TryReadKeys(field, SalesOrderDesignFields, out header):
+                case "footerFields" when footer is null && TryReadKeys(field, SalesOrderDesignFields, out footer):
+                case "lineColumns" when columns is null && TryReadKeys(field, SalesOrderDesignColumns, out columns):
+                    break;
+                default:
+                    return false;
+            }
+        }
+        if (header is null || footer is null || columns is null) return false;
+        var candidate = new SalesOrderDesign(version, header, footer, columns);
+        if (!ValidSalesOrderDesign(candidate)) return false;
+        design = candidate;
+        return true;
+    }
+
+    private static bool TryReadKeys(JsonElement input, HashSet<string> allowed, out string[]? keys)
+    {
+        keys = null;
+        if (input.ValueKind != JsonValueKind.Array || input.GetArrayLength() > allowed.Count) return false;
+        var values = new List<string>();
+        foreach (var entry in input.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String || entry.GetString() is not { } value || !allowed.Contains(value))
+                return false;
+            values.Add(value);
+        }
+        keys = values.ToArray();
+        return true;
+    }
+
+    private static bool ValidSalesOrderDesign(SalesOrderDesign design)
+    {
+        if (design.Version != 1 || design.HeaderFields is not { } header || design.FooterFields is not { } footer
+            || design.LineColumns is not { } columns || header.Length > SalesOrderDesignFields.Count
+            || footer.Length > SalesOrderDesignFields.Count || header.Length + footer.Length > SalesOrderDesignFields.Count
+            || columns.Length != SalesOrderDesignColumns.Count)
+            return false;
+        var fields = new HashSet<string>(StringComparer.Ordinal);
+        return header.Concat(footer).All(field => SalesOrderDesignFields.Contains(field) && fields.Add(field))
+            && SalesOrderDesignColumns.SetEquals(columns);
+    }
+
+    internal sealed record SalesOrderDesign(int Version, string[] HeaderFields, string[] FooterFields, string[] LineColumns);
+
+    // Tolerate an incompatible optional layout in stored company JSON without
+    // hiding its existing template or exposing invalid identifiers to print.
+    internal sealed class StoredSalesOrderDesignConverter : JsonConverter<SalesOrderDesign>
+    {
+        public StoredSalesOrderDesignConverter() { }
+
+        public override SalesOrderDesign? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            using var value = JsonDocument.ParseValue(ref reader);
+            return TryReadSalesOrderDesign(value.RootElement, out var design) ? design : null;
+        }
+
+        public override void Write(Utf8JsonWriter writer, SalesOrderDesign value, JsonSerializerOptions options)
+            => JsonSerializer.Serialize(writer, value, options);
+    }
+
+
     internal sealed record TemplateInput(string? Name, string? Title, string? Subtitle = null, string? Footer = null,
         bool? ShowLogo = null, bool? ShowNotes = null, string? AccentColor = null, string? Layout = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement BlockOrder = default);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement BlockOrder = default,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement SalesOrderDesign = default);
     internal sealed record SetDefaultInput([property: JsonRequired] Guid? TemplateId);
     internal sealed record TemplateView(Guid Id, string Name, string Title, string Subtitle, string Footer, bool ShowLogo,
         bool ShowNotes, string AccentColor, string Layout,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? BlockOrder = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? BlockOrder = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), JsonConverter(typeof(StoredSalesOrderDesignConverter))]
+        SalesOrderDesign? SalesOrderDesign = null);
     internal sealed record TemplateCollection(string Kind, Guid? DefaultTemplateId, IReadOnlyList<TemplateView> Templates);
     private sealed record TemplateSettings(Guid? DefaultTemplateId, IReadOnlyList<TemplateView> Templates);
     private sealed record Change(TemplateSettings? Next, IResult Result);
