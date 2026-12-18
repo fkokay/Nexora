@@ -22,6 +22,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Download, FileSpreadsheet, FileText, Filter, Maximize2, Minimize2, MoveHorizontal, Printer, Search, Settings, SlidersHorizontal, Table2, X } from "lucide-react";
+import { LIST_SEARCH_SHORTCUT, ListSearchShortcutHint } from "./list-page/ListSearchShortcut";
 import "./advanced-data-grid.css";
 import { openModals, usePageCommands } from "./commands/CommandProvider";
 import { BulkActionBar, type BulkAction } from "./list-page/BulkActionBar";
@@ -119,6 +120,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
   hideSearch?: boolean;
+  /** Move the same grid search into the page heading without changing its query. */
+  searchContainer?: HTMLElement | null;
   enableRowSelection?: boolean;
   /**
    * List selection (design language): a checkbox column with a tri-state "Tümünü seç" header, a keyboard current row
@@ -640,6 +643,7 @@ export default function AdvancedDataGrid({
   fixedPageSize: providedPageSize,
   inlineDraftRow,
   hideSearch: providedHideSearch = false,
+  searchContainer,
   enableRowSelection = true,
   selectable = false,
   bulkActions,
@@ -673,6 +677,7 @@ export default function AdvancedDataGrid({
 }: Props) {
   const compactDetail = useContext(CommerceDetailGridContext);
   const hideSearch = compactDetail || providedHideSearch;
+  const gridSearchRef = useRef<HTMLInputElement>(null);
   const hideFilters = compactDetail || providedHideFilters;
   const hideColumnChooser = compactDetail || providedHideColumnChooser;
   const fixedPageSize = providedPageSize ?? (compactDetail && !serverData ? 25 : undefined);
@@ -2536,17 +2541,28 @@ export default function AdvancedDataGrid({
         document.body,
       )}
       {footerSettings && columnSettings && createPortal(columnSettings, footerSettings)}
+      {!hideSearch && searchContainer && !fullscreen && createPortal(
+        <label className="list-workspace-search">
+          <Search size={15} aria-hidden="true" />
+          <input ref={gridSearchRef} type="search" value={query}
+            onChange={(event) => updateQuery(event.target.value)} placeholder={labels.search}
+            aria-label={labels.search} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} />
+          <ListSearchShortcutHint />
+        </label>,
+        searchContainer,
+      )}
       {!(compactDetail && hideSearch && hideFilters && hideExport && !toolbarLeading && !toolbarToggles?.length && !onImportRows && !onEditRows) && placeToolbar(
       <div
         className={`advanced-grid-toolbar${toolbarTarget ? " is-external" : ""}${pageToolsRef && !fullscreen ? " is-page-tools" : ""}${toolsCollapsed ? ` ${collapsedToolsClass}` : ""}`}
         ref={toolbarRef}
       >
         {toolbarLeading}
-        {!hideSearch && (
+        {!hideSearch && (!searchContainer || fullscreen) && (
           <label className="advanced-grid-search">
             <Search size={15} aria-hidden="true" />
             <input
               className="input-field"
+              ref={gridSearchRef}
               type="search"
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
@@ -3056,7 +3072,7 @@ export default function AdvancedDataGrid({
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={(event) => {
           if (event.key === "/" && event.target === event.currentTarget) {
-            const search = toolbarRef.current?.querySelector<HTMLInputElement>(".advanced-grid-search input");
+            const search = gridSearchRef.current;
             if (search) {
               event.preventDefault();
               search.focus();

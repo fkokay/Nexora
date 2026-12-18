@@ -14,6 +14,7 @@ import SearchableRecordPicker from "./SearchableRecordPicker";
 import { localDateString } from "./dateUtils";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { ActionBarSlot } from "./action-bar/ActionBarSlot";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import "./human-resources.css";
@@ -933,6 +934,10 @@ export default function HumanResourcesPage({
   const [hrCreating, setHrCreating] = useState(false),
     [calendarKind, setCalendarKind] = useState<CalendarKind>("assignments");
   const hrGridExportRef = useRef<GridExportActions | null>(null);
+  const [ruleSearchHost, setRuleSearchHost] = useState<HTMLDivElement | null>(null);
+  const [openedRuleSetId, setOpenedRuleSetId] = useState<string | null>(null);
+  const [visibleRuleCount, setVisibleRuleCount] = useState(0);
+  const payrollRuleList = rulesOnly && admin;
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null),
     [editingAttendance, setEditingAttendance] = useState<Attendance | null>(
       null,
@@ -3007,14 +3012,17 @@ export default function HumanResourcesPage({
   function selectDefinitionRow(id: string | null) {
     setHrCurrent(id);
     if (id) setHrCreating(false);
+    if (payrollRuleList && id !== openedRuleSetId) setOpenedRuleSetId(null);
   }
   function openDefinitionRecord(id: string) {
     selectDefinitionRow(id);
+    if (payrollRuleList) setOpenedRuleSetId(id);
     window.setTimeout(() => document.querySelector<HTMLElement>(".hr-def-record")?.focus(), 0);
   }
   function closeDefinition() {
     setHrCreating(false);
     setHrCurrent(null);
+    setOpenedRuleSetId(null);
   }
   function changeCalendarKind(kind: CalendarKind) {
     setCalendarKind(kind);
@@ -3122,10 +3130,13 @@ export default function HumanResourcesPage({
           disabledReason: busyReason,
           run: () => {
             setHrCurrent(null);
+            setOpenedRuleSetId(null);
             setHrCreating(true);
           },
         },
-        open: {
+        open: payrollRuleList ? {
+          disabledReason: tr("Kural seti değiştirilemez; yeni sürüm oluşturun.", "Rule sets cannot be edited; create a new version."),
+        } : {
           disabledReason: definitionCurrent ? busyReason : pickFirst,
           run: () => {
             if (definitionCurrent) openDefinitionRecord(definitionCurrent.id);
@@ -3139,6 +3150,17 @@ export default function HumanResourcesPage({
               )
             : pickFirst,
         },
+        ...(payrollRuleList ? {
+          view: {
+            disabledReason: currentRuleSet ? busyReason : pickFirst,
+            run: () => { if (currentRuleSet) openDefinitionRecord(currentRuleSet.id); },
+          },
+          export: {
+            disabledReason: loading ? tr("Yükleniyor…", "Loading…")
+              : busyReason || (!visibleRuleCount ? tr("Dışa aktarılacak kayıt yok.", "There are no rows to export.") : undefined),
+            run: () => { void hrGridExportRef.current?.exportExcel(); },
+          },
+        } : {}),
         more: definitionMore,
       }
     : null;
@@ -3302,7 +3324,8 @@ export default function HumanResourcesPage({
               : tr("Personel", "Employees")}
         description={sectionDescription}
         count={loading ? null : sectionCount}
-      />
+        renderBelowHeading={payrollRuleList ? () => null : undefined}
+      >{payrollRuleList && <div className="list-template hr-payroll-rule-search" data-list-workspace ref={setRuleSearchHost} />}</ListPageHeader>
       {!rulesOnly && <div
         className="hr-tabs"
         role="tablist"
@@ -5915,7 +5938,7 @@ export default function HumanResourcesPage({
                       "Bir kural seti seçin ya da F2 ile kaynaklı taslak oluşturun.",
                       "Select a rule set or create a sourced draft with F2.",
                     )}
-                    record={currentRuleSet ? (
+                    record={currentRuleSet && (!payrollRuleList || currentRuleSet.id === openedRuleSetId) ? (
                       <HrDefinitionRecord
                         label={tr("Kural seti kaydı", "Rule set record")}
                         code={`v${currentRuleSet.version}`}
@@ -5932,7 +5955,8 @@ export default function HumanResourcesPage({
                         closeLabel={tr("Kaydı kapat", "Close the record")}
                       />
                     ) : null}
-                    list={<NativeListWorkspace embedded className="hr-payroll-rule-list" title={tr("Bordro kural setleri", "Payroll rule sets")}>
+                    list={<NativeListWorkspace embedded className="hr-payroll-rule-list" title={tr("Bordro kural setleri", "Payroll rule sets")}
+                      commands={payrollRuleList ? <ActionBarSlot /> : undefined}>
                     <div className="customer-table-wrap tenant-page-data-grid-wrap">
                       <AdvancedDataGrid
                         className="customer-table tenant-page-grid-table"
@@ -5940,7 +5964,10 @@ export default function HumanResourcesPage({
                         {...screenViewGridDefaults(ruleSetGridFields, ({ key }) => payrollRuleSetWidths[key])}
                         {...hrGridSelection(hrCurrent, selectDefinitionRow, hrGridExportRef, isEn)}
                         workspaceSettings
-                        retainWorkspaceToolbar
+                        retainWorkspaceToolbar={!payrollRuleList}
+                        searchContainer={payrollRuleList ? ruleSearchHost : undefined}
+                        hideExportCommand={payrollRuleList}
+                        onVisibleRowsChange={payrollRuleList ? (keys) => setVisibleRuleCount(keys.length) : undefined}
                         fillColumns
                         clientWorkspaceFooter={{ loading }}
                         aria-label={tr("Kural seti kayıtları", "Rule set records")}

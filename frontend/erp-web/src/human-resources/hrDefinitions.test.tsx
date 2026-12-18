@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
+import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { authenticatedFetch } from '../authApi';
 import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
@@ -85,8 +86,10 @@ afterEach(() => {
 function renderScreen(view: ReactNode) {
   return render(
     <CommandProvider>
-      <ActionBar locale="tr" />
-      <KeepAliveViews activeKey="v" openKeys={['v']}>{view}</KeepAliveViews>
+      <ActionBarSlotProvider>
+        <ActionBar locale="tr" />
+        <KeepAliveViews activeKey="v" openKeys={['v']}>{view}</KeepAliveViews>
+      </ActionBarSlotProvider>
       <ConfirmDialogHost />
     </CommandProvider>,
   );
@@ -338,7 +341,29 @@ describe('dedicated payroll rule sets page', () => {
   it('uses the existing grid and record editor without loading other HR sections', async () => {
     renderScreen(<HumanResourcesPage token="t" role="TenantAdmin" rulesOnly />);
     await screen.findByRole('heading', { name: 'Bordro Kural Setleri' });
-    await rowOf('2026', 'Kural seti kayıtları');
+    const row = await rowOf('2026', 'Kural seti kayıtları');
+    await waitFor(() => expect(command('new').closest('.list-workspace-commands')).not.toBeNull());
+    for (const [id, name] of [['new', 'Yeni'], ['open', 'Düzenle'], ['view', 'Görüntüle'], ['export', 'Excel'], ['delete', 'Sil'], ['refresh', 'Yenile']]) {
+      expect(screen.getAllByRole('button', { name, exact: true }).filter((button) => button.dataset.command === id)).toHaveLength(1);
+    }
+    expect(enabled('open')).toBe(false);
+    expect(enabled('delete')).toBe(false);
+    expect(enabled('view')).toBe(false);
+    const search = screen.getByRole('searchbox', { name: 'Tüm sütunlarda ara' });
+    expect(search.closest('.nx-page-heading')).toBeTruthy();
+    expect(search.getAttribute('aria-keyshortcuts')).toBe('Alt+S');
+    fireEvent.change(search, { target: { value: 'PaYRoLlNoMatch' } });
+    await waitFor(() => expect(row.isConnected).toBe(false));
+    await waitFor(() => expect(enabled('export')).toBe(false));
+    fireEvent.change(search, { target: { value: '2026' } });
+    const found = await rowOf('2026', 'Kural seti kayıtları');
+    fireEvent.click(found);
+    expect(screen.queryByRole('heading', { name: 'Vergi yılı 2026' })).toBeNull();
+    expect(enabled('view')).toBe(true);
+    fireEvent.click(command('view'));
+    expect(await screen.findByRole('heading', { name: 'Vergi yılı 2026' })).toBeTruthy();
+    expect(enabled('delete')).toBe(false);
+    expect(enabled('open')).toBe(false);
     expect(screen.queryByRole('tablist', { name: 'İnsan kaynakları bölümleri' })).toBeNull();
     expect(gets().sort()).toEqual(['/api/hr/payroll/rule-sets/', '/api/screen-views/hr-payroll-rule-sets/active']);
     await formOf('Kaynaklı taslak oluştur');
