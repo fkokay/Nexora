@@ -1006,6 +1006,10 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
   text-align: start;
   cursor: pointer;
 }
+/* Popup selections in filter areas must match the normal filter text, not the legacy 10px picker. */
+#root .app-shell :is(.list-workspace-filters, .list-v2-filter, .tenant-page-filter-searchable, .ready-reports-customer) .searchable-record-trigger {
+  font: 400 13px var(--nx-font);
+}
 .workspace-filter-select-trigger > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .workspace-filter-select-trigger > svg { flex: none; }
 #root .app-shell .list-workspace-filters .workspace-filter-select-trigger[data-placeholder="true"] { color: var(--nx-muted); }
