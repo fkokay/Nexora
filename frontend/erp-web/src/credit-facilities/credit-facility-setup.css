@@ -61,3 +61,16 @@
 @media (max-width: 525px) {
   .credit-facility-setup .rf-group .credit-facility-setup-fields { grid-template-columns: minmax(0, 1fr); }
 }
+.credit-facility-setup .credit-institution-field { position: relative; min-inline-size: 0; }
+.credit-facility-setup .credit-institution-field .searchable-record-trigger {
+  inline-size: 100%;
+  block-size: 40px;
+  min-block-size: 40px;
+  min-inline-size: 0;
+  padding-inline: 9px;
+  border-color: var(--nx-line);
+  border-radius: var(--nx-radius-control);
+}
+.credit-facility-setup .credit-institution-links { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.credit-facility-setup .credit-institution-links button { font-size: 11.5px; }
+.credit-facility-setup .credit-institution-field > small { color: var(--nx-bad); }

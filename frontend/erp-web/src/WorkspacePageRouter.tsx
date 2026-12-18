@@ -89,6 +89,7 @@ const LedgerOverviewPage = lazy(() => import("./LedgerOverviewPage"));
 const FxExposurePage = lazy(() => import("./FxExposurePage"));
 const MaturityTrackingPage = lazy(() => import("./MaturityTrackingPage"));
 const CreditFacilitiesPage = lazy(() => import("./CreditFacilitiesPage"));
+const FinancingInstitutionsPage = lazy(() => import("./credit-facilities/FinancingInstitutionsPage"));
 const BuiltInScreenViewsPage = lazy(() => import("./BuiltInScreenViewsPage"));
 const SalesPromotionsPage = lazy(() => import("./SalesPromotionsPage"));
 const SalesDistributionPage = lazy(() => import("./SalesDistributionPage"));
@@ -667,6 +668,8 @@ function LegacyPageRouter({
     );
   if (page === "finance-maturities")
     return <MaturityTrackingPage token={token} role={tenant.role} />;
+  if (page === "finance-credit-institutions")
+    return <FinancingInstitutionsPage key={tenant.id} token={token} role={tenant.role} />;
   if (page === "finance-credit-facilities")
     return (
       <CreditFacilitiesPage

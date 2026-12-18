@@ -54,7 +54,7 @@ const standardListPages = new Set([
   "finance-accounts", "finance-banks", "finance-statements", "finance-cash-flow", "finance-fx",
   "finance-ledger", "finance-ledger-chart", "finance-ledger-mappings", "finance-journal-voucher-document",
   "finance-trial-balance", "finance-balance-sheet", "finance-journal-ledger", "finance-transfer-sources", "finance-exposure",
-  "finance-maturities", "finance-credit-facilities", "address-definitions",
+  "finance-maturities", "finance-credit-facilities", "finance-credit-institutions", "address-definitions",
   "inventory-stock-balance-report", "inventory-stock-movement-report", "warehouse-location-report", "warehouse-transfer-report",
   "projects", "foreign-trade", "workflows", "custom-forms", "custom-lists", "custom-menus",
   "business-rules", "screen-views", "access", "audit", "reports", "integrations",

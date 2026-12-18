@@ -42,6 +42,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "finance-instrument-create": "finance-instruments",
   "finance-account-create": "finance-accounts",
   "finance-credit-facility-create": "finance-credit-facilities",
+  "finance-credit-institutions": "finance-credit-facilities",
   "finance-credit-schedule-create": "finance-credit-facilities",
   "finance-credit-movement-create": "finance-credit-facilities",
   "finance-credit-repayment-create": "finance-credit-facilities",

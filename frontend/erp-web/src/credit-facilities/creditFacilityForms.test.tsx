@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
@@ -7,6 +7,8 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import { ConfirmDialogHost } from '../confirmDialog';
 import CreditFacilitiesPage from '../CreditFacilitiesPage';
+import FinancingInstitutionsPage from './FinancingInstitutionsPage';
+import { FINANCING_INSTITUTIONS_CHANGED, FINANCING_INSTITUTIONS_URL, type FinancingInstitution } from './financingInstitutions';
 
 // Characterization of the five credit create screens (own routes): the POST bodies, the account / credit guards, the
 // repayment prefill from an instalment, the reload and the way back to the list, and the GETs each screen fires.
@@ -24,10 +26,22 @@ const facilities = [
 ];
 const account = (id: string, code: string, currencyCode: string, isActive = true) => ({ id, code, name: code, type: 1, currencyCode, isActive, balance: 0 });
 const accounts = [account('a1', 'BNK-TRY', 'TRY'), account('a2', 'BNK-USD', 'USD'), account('a3', 'BNK-OLD', 'TRY', false)];
+const bankId = '11111111-aaaa-4444-bbbb-111111111111';
+const otherId = '11111111-aaaa-4444-bbbb-222222222222';
+const newId = '11111111-aaaa-4444-bbbb-333333333333';
+const institutionFixtures: FinancingInstitution[] = [
+  { id: bankId, code: 'HLK', name: 'Marmara Finans', kind: 'Bank', isActive: true, rowVersion: 'r-bank' },
+  { id: otherId, code: 'FNN', name: 'Marmara Finans', kind: 'Other', isActive: true, rowVersion: 'r-other' },
+  { id: '11111111-aaaa-4444-bbbb-444444444444', code: 'ESK', name: 'Pasif Kurum', kind: 'Bank', isActive: false, rowVersion: 'r-old' },
+];
+const ACTIVE_INSTITUTIONS = FINANCING_INSTITUTIONS_URL + '?activeOnly=true';
+let institutions: FinancingInstitution[];
+let institutionWriteConflict = false;
 
 const fetchCalls: Array<{ url: string; method: string; body: unknown }> = [];
 function respond(url: string): unknown {
   const path = url.split('?')[0];
+  if (path === FINANCING_INSTITUTIONS_URL) return institutions;
   if (path === '/api/finance/credit-facilities/') return facilities;
   if (path === '/api/finance/accounts/') return accounts;
   if (path === '/api/finance/credit-facilities/securities') return { items: [], expiringCount: 0, expiredCount: 0 };
@@ -38,7 +52,19 @@ function respond(url: string): unknown {
 vi.mock('../authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authApi')>()),
   authenticatedFetch: vi.fn(async (url: string, _token: string, init?: RequestInit) => {
-    fetchCalls.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const method = init?.method ?? 'GET', body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    fetchCalls.push({ url: String(url), method, body });
+    if (url === FINANCING_INSTITUTIONS_URL && method === 'POST') {
+      const row = { ...body, id: newId, isActive: true, rowVersion: 'r-new' } as FinancingInstitution;
+      institutions = [...institutions, row];
+      return Response.json(row);
+    }
+    if (url.startsWith(FINANCING_INSTITUTIONS_URL + '/') && method === 'PUT') {
+      if (institutionWriteConflict) return Response.json({ error: 'Kurum değişti. Listeyi yenileyin.' }, { status: 409 });
+      const row = { ...body, id: url.split('/').at(-1), rowVersion: 'r-updated' } as FinancingInstitution;
+      institutions = institutions.map(existing => existing.id === row.id ? row : existing);
+      return Response.json(row);
+    }
     return new Response(JSON.stringify(respond(String(url))), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }),
 }));
@@ -52,6 +78,8 @@ beforeAll(() => {
   }
 });
 beforeEach(() => {
+  institutions = institutionFixtures.map(row => ({ ...row }));
+  institutionWriteConflict = false;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-18T10:00:00'));
 });
@@ -102,6 +130,13 @@ async function save() {
   fireEvent.submit(document.querySelector('form')!);
   await settle();
 }
+async function chooseInstitution(code: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Banka / finansman kurumu seç' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Banka / finansman kurumu seç' });
+  expect(within(dialog).queryByRole('option', { name: /Pasif Kurum/ })).toBeNull();
+  fireEvent.change(within(dialog).getByPlaceholderText('Kurum kodu veya adı ara'), { target: { value: code } });
+  fireEvent.click(within(dialog).getByRole('option', { name: /Marmara Finans/ }));
+}
 function operationDraft(facilityId: string, view: string) {
   sessionStorage.setItem('credit-facility-operation-draft', JSON.stringify({ facilityId, view }));
 }
@@ -118,12 +153,60 @@ const LOAD_GETS = [
   '/api/screen-views/finance-credit-schedules/active',
 ];
 
+describe('Finansman kurumları', () => {
+  it('adds Other, then deactivates only the same saved row with its row version', async () => {
+    renderScreen(<FinancingInstitutionsPage token="t" role="TenantAdmin" />);
+    expect(await screen.findByText('Pasif Kurum')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni', exact: true }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni finansman kurumu' });
+    fireEvent.change(within(dialog).getByLabelText(/Kurum kodu/), { target: { value: 'yeni.f' } });
+    fireEvent.change(within(dialog).getByLabelText(/Kurum adı/), { target: { value: 'Yeni Sermaye' } });
+    fireEvent.change(within(dialog).getByLabelText('Kurum türü'), { target: { value: 'Other' } });
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Kaydet/ }));
+    const created = await screen.findByText('Yeni Sermaye');
+    expect(writes()).toEqual([{ url: FINANCING_INSTITUTIONS_URL, method: 'POST', body: { code: 'YENI.F', name: 'Yeni Sermaye', kind: 'Other' } }]);
+    fireEvent.click(created);
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle', exact: true }));
+    const edit = await screen.findByRole('dialog', { name: 'Finansman kurumunu düzenle' });
+    fireEvent.change(within(edit).getByLabelText('Durum'), { target: { value: 'inactive' } });
+    fireEvent.click(within(edit).getByRole('button', { name: /Kaydet/ }));
+    await waitFor(() => expect(writes().at(-1)).toEqual({
+      url: FINANCING_INSTITUTIONS_URL + '/' + newId, method: 'PUT',
+      body: { code: 'YENI.F', name: 'Yeni Sermaye', kind: 'Other', isActive: false, rowVersion: 'r-new' },
+    }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('keeps stale edits in the editor and does not grant mutating controls to a tenant user', async () => {
+    renderScreen(<FinancingInstitutionsPage token="t" role="TenantAdmin" />);
+    const bank = await screen.findByText('HLK', { exact: true });
+    fireEvent.doubleClick(bank);
+    const edit = await screen.findByRole('dialog', { name: 'Finansman kurumunu düzenle' });
+    const name = within(edit).getByLabelText(/Kurum adı/) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'Yeni ad' } });
+    institutionWriteConflict = true;
+    fireEvent.click(within(edit).getByRole('button', { name: /Kaydet/ }));
+    expect(await within(edit).findByRole('alert')).toHaveTextContent('Kurum değişti');
+    expect(name.value).toBe('Yeni ad');
+    expect(writes().at(-1)?.body).toMatchObject({ rowVersion: 'r-bank' });
+    cleanup();
+    fetchCalls.length = 0;
+    renderScreen(<FinancingInstitutionsPage token="t" role="TenantUser" />);
+    const visible = await screen.findByText('HLK', { exact: true });
+    fireEvent.doubleClick(visible);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yeni', exact: true })?.getAttribute('aria-disabled') ?? 'true').toBe('true');
+    expect(writes()).toEqual([]);
+  });
+});
+
 describe('Krediler & Finansman: create screens (characterization)', () => {
   it('Yeni kredi / limit POSTs the facility body, reloads and returns to the list', async () => {
     const onNavigate = vi.fn();
     renderScreen(<CreditFacilitiesPage token="t" role="TenantAdmin" view="facility-create" onNavigate={onNavigate} />);
     await settle(900);
-    expect(allGets()).toEqual(LOAD_GETS);
+    expect(allGets()).toEqual([...LOAD_GETS, ACTIVE_INSTITUTIONS].sort());
     expect(screen.queryByRole('tab')).toBeNull();
     for (const name of ['Kredi kimliği', 'Limit ve faiz', 'Vade', 'Not']) {
       expect(screen.getByRole('region', { name }).hidden).toBe(false);
@@ -133,7 +216,6 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     expect(screen.getByRole('button', { name: /^Kaydet$/ }).closest('header'))
       .toBe(screen.getByRole('button', { name: /^Vazgeç$/ }).closest('header'));
     fill('Kod', 'KRD-010');
-    fill('Banka / finansman kurumu', 'Halkbank');
     fill('Ürün türü', 'Revolving');
     fill('Para birimi', 'usd');
     fill('Onaylı limit', '500000');
@@ -141,12 +223,18 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     fill('Vade sonu', '2027-11-18');
     fill('Açıklama', 'BCH');
     await save();
+    expect(writes()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Kurumları yönet' }));
+    expect(onNavigate).toHaveBeenLastCalledWith('finance-credit-institutions', 'Finansman kurumları');
+    expect(field('Kod').value).toBe('KRD-010');
+    await chooseInstitution('HLK');
+    await save();
     expect(writes()).toEqual([
       {
         url: '/api/finance/credit-facilities/',
         method: 'POST',
         body: {
-          code: 'KRD-010', lenderName: 'Halkbank', facilityType: 'Revolving', currencyCode: 'USD', approvedLimit: 500000,
+          code: 'KRD-010', financingInstitutionId: bankId, facilityType: 'Revolving', currencyCode: 'USD', approvedLimit: 500000,
           startDate: '2026-11-18', maturityDate: '2027-11-18', annualInterestRatePercent: 35.5, notes: 'BCH',
         },
       },
@@ -159,7 +247,7 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     renderScreen(<CreditFacilitiesPage token="t" role="TenantAdmin" view="facility-create" />);
     await settle(900);
     fill('Kod', 'KRD-011');
-    fill('Banka / finansman kurumu', 'Vakıfbank');
+    await chooseInstitution('FNN');
     fill('Onaylı limit', '1000');
     await save();
     expect(writes()).toEqual([
@@ -167,11 +255,25 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
         url: '/api/finance/credit-facilities/',
         method: 'POST',
         body: {
-          code: 'KRD-011', lenderName: 'Vakıfbank', facilityType: 'Loan', currencyCode: 'TRY', approvedLimit: 1000,
+          code: 'KRD-011', financingInstitutionId: otherId, facilityType: 'Loan', currencyCode: 'TRY', approvedLimit: 1000,
           startDate: '2026-11-18', maturityDate: null, annualInterestRatePercent: null, notes: null,
         },
       },
     ]);
+  });
+
+  it('reloads active institutions after a definition changes and will not save the deactivated choice', async () => {
+    renderScreen(<CreditFacilitiesPage token="t" role="TenantAdmin" view="facility-create" />);
+    await settle();
+    fill('Kod', 'KRD-030');
+    fill('Onaylı limit', '1000');
+    await chooseInstitution('HLK');
+    institutions = institutions.map(row => row.id === bankId ? { ...row, isActive: false } : row);
+    act(() => { window.dispatchEvent(new Event(FINANCING_INSTITUTIONS_CHANGED)); });
+    await waitFor(() => expect(gets(ACTIVE_INSTITUTIONS)).toBe(2));
+    await save();
+    expect(writes()).toEqual([]);
+    expect(field('Kod').value).toBe('KRD-030');
   });
 
   it('Taksit planla starts with the selected credit (active credits only) and POSTs the instalment; without a credit nothing is sent', async () => {
