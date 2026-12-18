@@ -63,6 +63,13 @@
 #root .manufacturing-page.mrp-v2 .mrp-stat-tiles b { font-size: 16px; }
 #root .manufacturing-page.mrp-v2 .mrp-caveat { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
 #root .mrp-v2 .mrp-result-workspace .list-template-list { min-width: 0; }
+/* Keep the shared column-filter popover available to İşlemler without a second visible toolbar. */
+#root .mrp-v2 .mrp-result-workspace .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar {
+  min-height: 0; padding: 0; border: 0; background: transparent;
+}
+#root .mrp-v2 .mrp-result-workspace .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar:not(:has(.advanced-grid-filters-menu[open])),
+#root .mrp-v2 .mrp-result-workspace .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar > :not(.advanced-grid-filters-menu[open]),
+#root .mrp-v2 .mrp-result-workspace .advanced-grid:not(.is-fullscreen) .advanced-grid-filters-menu > summary { display: none; }
 .mrp-v2 .mrp-grid-controls { flex: 1; gap: 8px; min-width: 0; margin: 0; }
 .mrp-v2 .mrp-grid-controls h3 { flex: 1; }
 .mrp-v2 .mrp-grid-controls .page-shell-action { white-space: nowrap; }
@@ -97,6 +104,7 @@
   .mrp-v2 .mrp-history-select select { flex: 1; }
   #root .manufacturing-page.mrp-v2 .mrp-stat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #root .manufacturing-page.mrp-v2 .mrp-stat-tiles > div { flex-direction: column; align-items: start; gap: 3px; }
-  .mrp-v2 .mrp-grid-controls { flex-wrap: wrap; gap: 8px; }
+  #root .mrp-v2 .mrp-result-workspace .list-workspace-commands { block-size: auto; padding-block: 7px; }
+  #root .mrp-v2 .mrp-result-workspace .mrp-grid-controls { block-size: auto; flex-wrap: wrap; gap: 6px; }
   .mrp-v2 .mrp-grid-controls h3 { flex: 1 0 100%; }
 }

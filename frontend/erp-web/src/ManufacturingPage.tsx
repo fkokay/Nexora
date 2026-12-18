@@ -5193,7 +5193,7 @@ export default function ManufacturingPage({
                   onHistory={() => void loadMrpHistory()}
                   onRefresh={mrpPlan.planId ? () => void openMrpPlan(mrpPlan.planId!) : undefined}
                   emptyMessage="Karşılanmamış malzeme ihtiyacı bulunamadı."
-                  action={hasMrpReviewableLines ? <button type="button" className="page-shell-action page-shell-action--primary"
+                  action={hasMrpReviewableLines ? <button type="button" className="page-shell-action page-shell-action--primary primary"
                     aria-haspopup="dialog" disabled={busy} onClick={(event) => openMrpReview(event.currentTarget)}>Hazırla</button> : null} />
                 <PageDialog id="mrp-review" title="Önerileri uygulamaya hazırla" presentation="dialog"
                   size="lg" className="mrp-review-dialog" open={mrpReviewOpen && hasMrpReviewableLines}

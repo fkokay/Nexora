@@ -32,9 +32,9 @@ export type MrpLine = {
 };
 
 const MRP_COLUMN_WIDTHS: Readonly<Record<string, number>> = {
-  stockItem: 218, level: 88, grossRequirement: 109, onHandAndReserved: 136,
-  openPurchaseOrders: 138, openManufacturingOrders: 113, netRequirement: 106,
-  requiredByDate: 112, recommendedOrderDate: 194, recommendation: 100,
+  stockItem: 210, level: 78, grossRequirement: 108, onHandAndReserved: 121,
+  openPurchaseOrders: 122, openManufacturingOrders: 113, netRequirement: 100,
+  requiredByDate: 102, recommendedOrderDate: 173, recommendation: 100,
 };
 
 type LayoutField = Parameters<typeof screenViewGridDefaults>[0][number];
@@ -51,15 +51,16 @@ export function MrpResultGrid({ lines, fields, busy, onHistory, onRefresh, empty
 }) {
   const tools = useRef<GridPageTools | null>(null);
   const exports = useRef<GridExportActions | null>(null);
+  const actionsTrigger = useRef<HTMLElement>(null);
   return (
     <NativeListWorkspace embedded title="Malzeme ihtiyaçları" className="mrp-result-workspace"
       commands={<MrpResultToolbar tools={tools} exports={exports} loadHistory={onHistory}
-        busy={busy} hasRows={lines.length > 0} action={action} />}>
+        busy={busy} hasRows={lines.length > 0} action={action} trigger={actionsTrigger} />}>
       <div className="tenant-page-data-grid" aria-busy={busy}>
         <AdvancedDataGrid gridId="manufacturing-mrp-lines" aria-label="Malzeme ihtiyaçları"
-          workspaceSettings fillColumns hideSearch hideExport hideExportCommand enableRowSelection={false}
+          workspaceSettings retainWorkspaceToolbar fillColumns hideSearch hideExport hideExportCommand enableRowSelection={false}
           fixedPageSize={Math.max(lines.length, 1)}
-          pageToolsRef={tools} exportActionsRef={exports}
+          pageToolsRef={tools} exportActionsRef={exports} focusPageTools={() => actionsTrigger.current?.focus()}
           clientWorkspaceFooter={{
             loading: busy,
             refresh: onRefresh ? { id: "refresh", kind: "normal", label: "Yenile", run: onRefresh, disabled: busy } : undefined,
