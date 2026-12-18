@@ -1,12 +1,12 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { ClipboardCheck, PackageCheck, Percent, RefreshCw, TriangleAlert } from "lucide-react";
-import AdvancedDataGrid from "./AdvancedDataGrid";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { ClipboardCheck, FileSpreadsheet, PackageCheck, Percent, RefreshCw, TriangleAlert } from "lucide-react";
+import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
 import { authenticatedFetch } from "./authApi";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { DateInput } from "./custom-page/DateInput";
+import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { ListFooter } from "./list-page/ListFooter";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListPagination } from "./list-page/ListPagination";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import "./custom-page/data-table-grid.css";
 import "./manufacturing-completions-workspace.css";
@@ -46,6 +46,7 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ token: string; scope: string; key: string; data: Payload | null; error?: string } | null>(null);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const gridExport = useRef<GridExportActions | null>(null);
   const id = useId();
   const params = new URLSearchParams(dates);
   if (q.trim()) params.set("q", q.trim());
@@ -64,6 +65,7 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
   const totals = inScope?.data;
   const reasons = (totals?.scrapReasons ?? []).filter(row => row.reason.toLocaleLowerCase("tr-TR").includes(reasonQuery.trim().toLocaleLowerCase("tr-TR")));
   const reports = view === "reports";
+  const canExport = !loading && !error && (reports ? (current?.data?.items.length ?? 0) > 0 : reasons.length > 0);
   const today = defaults();
   const filterCount = Number(dates.from !== today.from) + Number(dates.to !== today.to) + Number(onlyScrap);
   const refresh = () => setRevision(value => value + 1);
@@ -113,9 +115,11 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
     className: "customer-table tenant-page-grid-table",
     fillColumns: true, toolbarContainer: toolbar, wrapToolbarTools: true,
     hideSearch: true, hideFilters: true, hidePivot: true, hideExport: true, hideExportCommand: true, enableRowSelection: false, hideFooter: true,
+    exportActionsRef: gridExport,
   };
   return <div className="page-shell production-completions-page">
-    <PageCommandsSlot commands={{ refresh: { hidden: true, run: refresh, disabledReason: loading || invalidDates ? invalidDates || "Yükleniyor" : undefined } }} />
+    <PageCommandsSlot commands={{ refresh: { hidden: true, run: refresh, disabledReason: loading || invalidDates ? invalidDates || "Yükleniyor" : undefined },
+      export: { hidden: true, disabledReason: !canExport ? "Dışa aktarılacak kayıt yok." : undefined, run: () => { void gridExport.current?.exportExcel(); } } }} />
     <ListPageHeader title="Üretim bildirimleri" renderBelowHeading={commandBar => <>
       <dl className="production-completions-metrics" aria-label="Üretim bildirimi özeti" aria-busy={loading}>
         {metrics.map(({ label, icon: Icon, value, percent }) => <div key={label}>
@@ -134,15 +138,16 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
           notices={error && <div className="alert inline-alert" role="alert">{error}</div>}
           commands={<>
             {commandBar}
-            {reports
-              ? <NativeListSearch label="Emir veya mamul ara" placeholder="Emir kodu, mamul kodu veya adı" value={q} onChange={searchReports} />
-              : <NativeListSearch label="Fire nedeni ara" placeholder="Fire nedeni ara" value={reasonQuery} onChange={setReasonQuery} />}
             <div className="production-completions-tools">
               <button type="button" className="secondary production-completions-refresh" aria-label="Yenile" title="Yenile" onClick={refresh} disabled={loading || Boolean(invalidDates)}>
                 <RefreshCw size={15} aria-hidden="true" /><span>Yenile</span>
               </button>
-              <div ref={setToolbar} className="production-completions-grid-tools" />
+              <button type="button" className="secondary production-completions-excel" aria-label="Excel" title="Excel" aria-keyshortcuts="Ctrl+E"
+                disabled={!canExport} onClick={() => { void gridExport.current?.exportExcel(); }}>
+                <FileSpreadsheet size={15} aria-hidden="true" /><span>Excel</span>
+              </button>
             </div>
+            <div ref={setToolbar} className="production-completions-grid-tools" />
           </>}
           filters={{
             id: id + "-filters", label: "Filtre", open: filtersOpen, count: filterCount,
@@ -155,7 +160,8 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
               {!reports && q.trim() && <p className="production-completions-applied">Emir / mamul filtresi: <strong>{q.trim()}</strong></p>}
             </div>,
           }}
-          footer={reports ? <ListPagination page={page} total={totals?.totalCount ?? 0} pageSize={PAGE_SIZE} loading={loading} onPageChange={setPage} />
+          footer={reports ? <PagedTableFooter workspace page={page} total={totals?.totalCount ?? 0} pageSize={PAGE_SIZE}
+            meta={[]} loading={loading} unavailable={Boolean(error)} onPage={setPage} />
             : <ListFooter><span>{amount(reasons.length)} neden</span></ListFooter>}
         >
           <section className="tenant-page-data-grid" aria-label={reports ? "Bildirim listesi" : "Fire nedenleri"}>
@@ -186,6 +192,12 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
           </section>
         </NativeListWorkspace>
       </div>
-    </>} />
+    </>}>
+      <div className="list-template production-completions-heading-search" data-list-workspace>
+        {reports
+          ? <NativeListSearch label="Emir veya mamul ara" placeholder="Emir kodu, mamul kodu veya adı" value={q} onChange={searchReports} />
+          : <NativeListSearch label="Fire nedeni ara" placeholder="Fire nedeni ara" value={reasonQuery} onChange={setReasonQuery} />}
+      </div>
+    </ListPageHeader>
   </div>;
 }
