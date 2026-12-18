@@ -112,6 +112,8 @@ import { countedGridState, filledGridState, gridEngineReducer, lockedColumns, lo
 import { customFieldSpecs, customFieldValues, validateCustomFields, type CustomFieldSpec } from "./custom-page/customFields";
 import { countVariantDrafts } from "./inventory/variantDrafts";
 import { PageDialog, type ActionStatus } from "./custom-page/PageDialog";
+import { depreciationParameterFields, matchesDepreciationParametersForm } from "./fixed-assets/depreciationParametersForm";
+import "./fixed-assets/depreciation-parameters-modal.css";
 import { SalesInvoiceDetailHeader, SalesInvoiceDetailLines } from "./sales/SalesInvoiceDetailPresentation";
 
 import { PageImage } from "./custom-page/PageImage";
@@ -1422,7 +1424,7 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries, customerCardField }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries, customerCardField, presentation }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
@@ -1431,11 +1433,13 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   trailingUnit?: string;
   customerCodeSeries?: PageRuntime["customerCodeSeries"];
   customerCardField?: "group" | "parent" | "recipient-alias";
+  presentation?: { help: string; switch?: boolean };
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
   const inputId = `page-input-${component.id}`;
   const searchableErrorId = useId();
+  const descriptionId = presentation?.help ? searchableErrorId + "-help" : undefined;
   // Zorunlu giriş (required veya tutan requiredWhen) etiketin ardında "*" ile işaretlenir (CSS ::after; erişilebilir ad değişmez).
   const requiredClass = props.required === true && inputType !== "checkbox" ? " is-required" : "";
   if (inputType === "lookup" && component[customerLedgerPresentation] === "picker" && lookup) {
@@ -1467,12 +1471,12 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   // Erişilebilir ad sarmalayan etiketten de gelir; `aria-label` onu etiket ağacını izlemeyen araçlar (ve tarih girişinin
   // parçalı denetimi) için de açık kılar.
   const locked = disabled && lockedReason ? lockedReason : undefined;
-  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, "aria-description": trailingUnit, onBlur, title: locked };
+  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, "aria-description": trailingUnit, "aria-describedby": descriptionId, onBlur, title: locked };
   const limit = (value: number | string | undefined) =>
     value === undefined ? undefined : inputType === "number" ? (typeof value === "number" ? value : undefined) : inputType === "date" ? (typeof value === "string" ? value : undefined) : undefined;
   let control;
   if (inputType === "checkbox") {
-    control = <input {...common} type="checkbox" checked={raw === true} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
+    control = <input {...common} type="checkbox" role={presentation?.switch ? "switch" : undefined} checked={raw === true} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
   } else if (inputType === "select" && props.searchable === true) {
     const choices = selectOptions(props, optionsState);
     return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style}>
@@ -1502,7 +1506,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     control = <textarea {...common} rows={3} disabled={disabled} maxLength={rules.maxLength}
       placeholder={textValue(props.placeholder)} value={typeof raw === "string" ? raw : ""} onChange={(event) => onChange(applyTyping(rules, event.target.value))} />;
   } else if (inputType === "date") {
-    control = <DateInput id={common.id} aria-label={common["aria-label"]} aria-invalid={common["aria-invalid"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
+    control = <DateInput id={common.id} aria-label={common["aria-label"]} aria-invalid={common["aria-invalid"]} aria-describedby={descriptionId} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
       placeholder={textValue(props.placeholder) || undefined} value={typeof raw === "string" ? raw : ""} onChange={(iso) => onChange(applyTyping(rules, iso))} />;
   } else {
     const htmlType = inputType === "number" || inputType === "date" ? inputType : inputType === "datetime" ? "datetime-local" : "text";
@@ -1563,6 +1567,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   const presets = !inline && (inputType === "text" || inputType === "number") ? parsePresets(props.presets) : [];
   return <div className={`tenant-page-input tenant-page-input-${inputType}${props.multiline === true ? " tenant-page-input-multiline" : ""}${requiredClass}${invalid ? " is-invalid" : ""}${locked ? " is-locked" : ""}${customerCardField === "recipient-alias" ? " customer-card-recipient-alias" : ""}`} style={style} title={locked}>
     {field}
+    {descriptionId && <small id={descriptionId} className="tenant-page-field-help">{presentation?.help}</small>}
     {presets.length > 0 && <div className="tenant-page-presets" role="group" aria-label={label ? `${label}: hazır değerler` : "Hazır değerler"}>
       {presets.map((preset) => <button key={preset.value} type="button" disabled={disabled} aria-pressed={String(raw ?? "") === preset.value}
         onClick={() => onChange(preset.value)}>{preset.label}</button>)}
@@ -1601,7 +1606,7 @@ function isAttendanceEmployeeLookup(component: ComponentDefinition, props: Recor
 }
 
 function renderPageInput(component: ComponentDefinition, boundProps: Record<string, unknown>, style: CSSProperties, runtime?: PageRuntime, inline = false,
-  lockedReason?: string, trailingUnit?: string) {
+  lockedReason?: string, trailingUnit?: string, presentation?: { help: string; switch?: boolean }) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
   if (runtime?.stockCardEditorHeader && component.id === "kartTuru") {
@@ -1668,7 +1673,7 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime) || Boolean(addressPrerequisite)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason ?? addressPrerequisite} trailingUnit={trailingUnit} customerCodeSeries={series} customerCardField={customerCardField} />;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason ?? addressPrerequisite} trailingUnit={trailingUnit} customerCodeSeries={series} customerCardField={customerCardField} presentation={presentation} />;
 }
 
 /**
@@ -2572,6 +2577,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         && ids.includes("hesapBasligi") && ids.includes("hareketler")
         && runtime.topLevelById.hesapBasligi?.type === "recordHeader"
         && runtime.topLevelById.hareketler?.type === "dataTable";
+      const depreciationParameters = runtime.depreciationRunWorkspace && component.id === "parametrePenceresi"
+        && saveIds.length === 0 && props.presentation === "dialog" && ids.length === 1 && ids[0] === "parametreler"
+        && matchesDepreciationParametersForm(runtime.topLevelById.parametreler, runtime.inputById);
       const compactCommerceDetail = !canSave && runtime.commerceDetailDialog === component.id;
       const printKind = !runtime.isPreview && !canSave && runtime.dialogs[component.id] && commerceDetailDialogs[pageCode] === component.id ? commercePrintKinds[pageCode] : undefined;
       const printId = printKind ? textValue(printKind === "sales-delivery"
@@ -2586,6 +2594,17 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         commerceDocumentGrid: !runtime.isPreview && commerceDocumentDialogOpen(pageCode.startsWith("@") ? pageCode.slice(1) : undefined, { [component.id]: true }),
       };
       const renderOwned = (id: string) => {
+        if (depreciationParameters && id === "parametreler")
+          return <div className="depreciation-parameters-fields">
+            {depreciationParameterFields.map(({ id: fieldId, label, placeholder, help, switch: isSwitch }) => {
+              const input = runtime.inputById[fieldId];
+              if (!input) return null;
+              const bound = bindProps(input.props ?? {}, runtime.scope);
+              const body = renderPageInput(input, { ...bound, label, ...(placeholder ? { placeholder } : {}) },
+                {}, inner, false, lockedReason(input, bound, inner), undefined, { help, switch: isSwitch });
+              return body === null ? null : <div key={fieldId} className={`dep-parameters-field dep-parameters-field--${fieldId}`}>{body}</div>;
+            })}
+          </div>;
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
         const owned = runtime.topLevelById[id];
         // Pencere yalnız üst düzey bileşen sahiplenir; pencere içinde pencere ve İşlem Çubuğu çizilmez.
@@ -2603,7 +2622,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       };
       // Kalıplı sayfa: sabit iskelet (özet üstte, sekmeler sonda, pencerenin düğmeleri alt satırda Kaydet'in solunda).
       const parts = runtime.unplaced ? orderDialogParts(ids, (id) => runtime.topLevelById[id]?.type) : null;
-      const footerStart = parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
+      const footerStart = depreciationParameters
+        ? <p className="depreciation-parameters-note">Dönem, kategori ve eksik ay seçimi önizlemeyi günceller. Bu pencereden fiş kaydedilmez.</p>
+        : parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
       // Kayıt penceresi açıkken (kısayollar pencere içinde çalışmaz) F2 İşlem Çubuğu'nun Yeni komutunu çalıştırır.
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
       const newCustomerAddress = runtime.customerCardStandard && component.id === "yeniAdresPenceresi";
@@ -2611,8 +2632,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const addressCardCode = newCustomerAddress ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
       return <CommerceDetailGridContext.Provider key={component.id} value={compactCommerceDetail}><PageDialog id={component.id} title={compactInvoice ? "Satış faturası" : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={workplaceCreate ? "tenant-page-dialog--workplace-calendar" : newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
-        titleContent={newCustomerAddress ? <span className="cari-address-dialog-identity">
+        trapFocus={depreciationParameters || undefined}
+        className={workplaceCreate ? "tenant-page-dialog--workplace-calendar" : depreciationParameters ? "tenant-page-dialog--depreciation-parameters" : newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
+        titleContent={depreciationParameters ? <span className="depreciation-parameters-identity"><strong>{title}</strong>
+          <small>Dönem amortismanı önizlemesinin kapsamını belirleyin.</small></span> : newCustomerAddress ? <span className="cari-address-dialog-identity">
           <span className="cari-address-dialog-icon"><MapPin size={19} aria-hidden="true" /></span>
           <span><strong>Yeni adres</strong>{addressCardCode && <small>Cari Kod <b>{addressCardCode}</b></small>}</span>
         </span> : undefined}

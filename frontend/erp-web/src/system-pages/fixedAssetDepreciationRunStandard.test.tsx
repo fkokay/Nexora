@@ -20,6 +20,18 @@ const standard = JSON.parse(readFileSync(resolve(process.cwd(), '../../src/Hosts
 };
 
 const harness = createHarness(KEY, catalog);
+async function openParameters() {
+  await screen.findByRole('heading', { name: 'Dönem amortismanı' }, T);
+  const direct = screen.queryByRole('button', { name: 'Parametreleri düzenle' });
+  if (direct) fireEvent.click(direct);
+  else {
+    const toolbar = screen.getByRole('toolbar', { name: 'İşlemler', exact: true });
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Diğer işlemler' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Parametreleri düzenle' }, T));
+  }
+  return screen.findByRole('dialog', { name: 'Amortisman parametreleri' }, T);
+}
+
 const runId = '77777777-0000-0000-0000-000000000001';
 const assetId = '77777777-0000-0000-0000-000000000002';
 const blockedReason = 'Önizleme: dönem muhasebe kaydına kapalı.';
@@ -153,6 +165,49 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
     [undefined, 'Neden belirtilmedi'],
   ])('labels skipped reason %s without assuming another accounting condition', (code, label) => {
     expect(depreciationRunReasonLabel(code)).toBe(label);
+  });
+
+  it('uses the approved four-field parameter modal without authorizing any write', async () => {
+    harness.setup(respond(true));
+    const modal = await openParameters();
+    expect(modal.classList.contains('tenant-page-dialog--depreciation-parameters')).toBe(true);
+    const scope = within(modal);
+    const period = scope.getByRole('textbox', { name: 'Hedef dönem' }) as HTMLInputElement;
+    const category = scope.getByRole('textbox', { name: 'Kategori (isteğe bağlı)' }) as HTMLInputElement;
+    const description = scope.getByRole('textbox', { name: 'Fiş açıklaması (isteğe bağlı)' }) as HTMLInputElement;
+    const catchUp = scope.getByRole('switch') as HTMLInputElement;
+    expect(period.required && document.activeElement === period).toBe(true);
+    expect([period.value, category.value, description.value, catchUp.checked]).toEqual(['', '', '', false]);
+    expect(category.maxLength).toBe(80);
+    expect(description.maxLength).toBe(200);
+    expect(catchUp.getAttribute('aria-describedby')).toBeTruthy();
+    expect(scope.queryByRole('button', { name: /kaydet/i })).toBeNull();
+    fireEvent.change(period, { target: { value: '01.11.2026' } });
+    fireEvent.change(category, { target: { value: 'Makineler' } });
+    fireEvent.click(catchUp);
+    const url = '/api/fixed-assets/depreciation-runs/preview';
+    await waitFor(() => expect(harness.gets(url).some(call => {
+      const params = new URLSearchParams(call.url.split('?')[1]);
+      return params.get('through') === '2026-11-01' && params.get('category') === 'Makineler' && params.get('catchUp') === 'true';
+    })).toBe(true), T);
+    const previews = harness.gets(url).length;
+    fireEvent.change(description, { target: { value: 'QA fiş açıklaması' } });
+    await harness.settle();
+    expect(harness.gets(url)).toHaveLength(previews);
+    fireEvent.keyDown(description, { key: 's', ctrlKey: true });
+    fireEvent.click(within(modal.querySelector('footer')!).getByRole('button', { name: 'Kapat' }));
+    expect(screen.queryByRole('dialog', { name: 'Amortisman parametreleri' })).toBeNull();
+    expect(harness.writes()).toEqual([]);
+  });
+
+  it('does not replace a saved company parameter layout', async () => {
+    const custom = structuredClone(harness.standard.definition);
+    custom.components.find(component => component.id === 'kategori')!.props!.label = 'Firma grubu';
+    harness.setup(respond(true), { publishedOverride: custom });
+    const modal = await openParameters();
+    expect(modal.classList.contains('tenant-page-dialog--depreciation-parameters')).toBe(false);
+    expect(within(modal).getByRole('textbox', { name: 'Firma grubu' })).toBeTruthy();
+    expect(harness.writes()).toEqual([]);
   });
 
   it('leaves a different published preview table as saved', async () => {

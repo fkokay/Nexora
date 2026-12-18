@@ -16,6 +16,7 @@ export type DateInputProps = {
   placeholder?: string;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   className?: string;
   onBlur?: () => void;
   title?: string;
@@ -179,7 +180,7 @@ export function DateInput(props: DateInputProps) {
     <div className={`erp-date-input${className ? ` ${className}` : ""}`} ref={rootRef} data-expanded={open && !locked}>
       <input id={id} type="text" inputMode="numeric" autoComplete="off" maxLength={10} value={text}
         disabled={disabled} readOnly={readOnly} required={required} placeholder={props.placeholder ?? (en ? "dd.mm.yyyy" : "gg.aa.yyyy")}
-        aria-label={props["aria-label"]} aria-invalid={props["aria-invalid"]} title={props.title} onChange={(event) => commit(event.target.value)} onBlur={blur}
+        aria-label={props["aria-label"]} aria-invalid={props["aria-invalid"]} aria-describedby={props["aria-describedby"]} title={props.title} onChange={(event) => commit(event.target.value)} onBlur={blur}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && event.altKey && !locked) { event.preventDefault(); show(event.currentTarget); }
           if (event.key === "Escape" && open) { event.stopPropagation(); close(); }
