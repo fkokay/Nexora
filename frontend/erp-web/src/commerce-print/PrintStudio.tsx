@@ -1,4 +1,4 @@
-import { ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
@@ -356,8 +356,9 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <Trash2 size={14} aria-hidden="true" /> Metni sil
     </button>
   </section>;
-  const alignButton = (direction: PrintAlignment, label: string) => <button type="button" className="secondary"
-    disabled={disabled || selectedRects.length < 2} onClick={() => alignGroup(direction)}>{label}</button>;
+  const alignButton = (direction: PrintAlignment, label: string, Icon: LucideIcon) => <button type="button"
+    className="secondary nx-print-align-button" aria-label={label} title={label}
+    disabled={disabled || selectedRects.length < 2} onClick={() => alignGroup(direction)}><Icon size={17} aria-hidden="true" /></button>;
   const groupFields = <section className="nx-print-title-inspector" aria-label="Çoklu alan hizalama">
     <button type="button" className="nx-print-title-back" onClick={() => selectField(null)}>
       <ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön
@@ -378,11 +379,11 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     <div className="nx-print-title-geometry">
       <h4>Yatay</h4>
       <div className="nx-print-title-actions">
-        {alignButton("left", "Sola hizala")}{alignButton("hcenter", "Yatay ortala")}{alignButton("right", "Sağa hizala")}
+        {alignButton("left", "Sola hizala", AlignStartVertical)}{alignButton("hcenter", "Yatay ortala", AlignCenterVertical)}{alignButton("right", "Sağa hizala", AlignEndVertical)}
       </div>
       <h4>Dikey</h4>
       <div className="nx-print-title-actions">
-        {alignButton("top", "Üste hizala")}{alignButton("vcenter", "Dikey ortala")}{alignButton("bottom", "Alta hizala")}
+        {alignButton("top", "Üste hizala", AlignStartHorizontal)}{alignButton("vcenter", "Dikey ortala", AlignCenterHorizontal)}{alignButton("bottom", "Alta hizala", AlignEndHorizontal)}
       </div>
     </div>
   </section>;

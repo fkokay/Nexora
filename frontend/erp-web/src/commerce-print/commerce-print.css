@@ -273,6 +273,7 @@
 #root .nx-print-title-geometry .nx-print-coordinate-form input { max-width:none; }
 .nx-print-title-actions { display:flex; flex-wrap:wrap; gap:5px; }
 #root .nx-print-title-actions button { min-height:31px; padding:4px 7px; font-size:12px; }
+#root .nx-print-title-actions .nx-print-align-button { display:inline-grid; place-items:center; width:36px; min-height:36px; padding:0; }
 #root .nx-print-title-actions .nx-print-title-reset { border-color:transparent; background:transparent; color:var(--nx-muted); }
 
 #root .nx-print-page-controls .nx-print-margins-toggle { min-height:30px; padding:4px 8px; font-size:12px; }
