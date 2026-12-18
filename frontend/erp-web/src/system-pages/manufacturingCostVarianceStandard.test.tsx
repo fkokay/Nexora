@@ -35,7 +35,7 @@ function report(params: URLSearchParams) {
     pageSize: Number(params.get('pageSize') ?? 100), totalCount: 2,
     orders: [
       order('URE-001', 'Completed'),
-      order('URE-002', 'Planned', { actualLaborBase: null, actualOverheadBase: null, actualEnergyBase: null, actualMaterialBase: null,
+      order('URE-002', 'Planned', { operationCount: 0, plannedConversionBase: 0, plannedLaborBase: 0, actualLaborBase: null, actualOverheadBase: null, actualEnergyBase: null, actualMaterialBase: null,
         actualConversionBase: null, conversionVarianceBase: null, actualTotalCostBase: null, totalVarianceBase: null }),
     ],
     pageTotals: { orderCount: 2, plannedLaborBase: 600, actualLaborBase: 320, plannedOverheadBase: 200, actualOverheadBase: 110, plannedEnergyBase: 100,
@@ -54,11 +54,11 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup() {
+function setup(source: "standard" | "override" = "standard") {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: false, update: false, delete: false },
-        screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
+        screenKey: KEY, source, standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
     if (endpoint === '/api/custom-pages/erp-operations') return catalog;
     const method = init?.method ?? 'GET';
@@ -127,6 +127,43 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     fireEvent.click(listRowAction(rowOf('URE-001'), 'Kayıt bilgileri'));
     const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
     expect(await within(details).findByText('1.785,00', {}, T)).toBeTruthy();
+  });
+
+  it('shows the selected row in the scoped read-only costs modal, preserving zeros and server-supplied unavailable values', async () => {
+    setup();
+    await cell('URE-002');
+    const before = reports().length;
+    fireEvent.click(listRowAction(rowOf('URE-002'), 'Kayıt bilgileri'));
+    const details = within(await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T));
+    const identity = within(details.getByLabelText('Üretim emri'));
+    for (const value of ['URE-002', '18.11.2026', '1.200', '0', 'Planlandı']) expect(identity.getByText(value)).toBeTruthy();
+    expect(details.queryByText('URE-001')).toBeNull();
+    const costs = within(details.getByRole('table', { name: /Maliyet Karşılaştırması/ }));
+    expect(costs.getAllByRole('row')).toHaveLength(4);
+    for (const label of ['Dönüşüm', 'İşçilik']) {
+      const row = within(costs.getByRole('row', { name: new RegExp(label) }));
+      expect(row.getByText('0,00')).toBeTruthy();
+      expect(row.getByText('—')).toBeTruthy();
+    }
+    expect(within(details.getByLabelText('Toplamlar ve farklar')).getAllByText('—')).toHaveLength(3);
+    expect(details.getByText('TRY')).toBeTruthy();
+    expect(details.getByText(/hesaplanmış değer yok/)).toBeTruthy();
+    expect(details.queryByRole('textbox')).toBeNull();
+    expect(details.queryByRole('button', { name: 'Kaydet' })).toBeNull();
+    expect(details.getAllByRole('button', { name: 'Kapat' })).toHaveLength(2);
+    fireEvent.keyDown(details.getByRole('heading', { name: 'Kayıt bilgileri' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    expect(reports()).toHaveLength(before);
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  });
+
+  it('leaves published customized copies on their existing renderer', async () => {
+    setup('override');
+    await cell('URE-001');
+    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    fireEvent.click(within(rowOf('URE-001')).getByText('URE-001'));
+    expect(document.querySelector('.manufacturing-cost-record-dialog')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Maliyet Karşılaştırması' })).toBeNull();
   });
 
   it('a changed date range reloads the report', async () => {

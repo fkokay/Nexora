@@ -19,6 +19,7 @@ import "./system-pages/workplace-calendar-create.css";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
+import { ManufacturingCostRecordFacts } from "./manufacturing-cost-variance/components/ManufacturingCostRecordFacts";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
@@ -6265,18 +6266,24 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const detailError = detailResponses.some((response) => response.error);
     const standardSalesRequestFacts = standardWorkspace === "standard-list" && !runtime.isPreview
       && page.source === "standard" && page.code === "@sales-customer-requests";
+    const standardCostFacts = standardWorkspace === "standard-list" && !runtime.isPreview
+      && systemScreenKey === "manufacturing-cost-variance" && page.source === "standard" && page.code === "@manufacturing-cost-variance"
+      && list.id === "liste" && list.props?.query === "rapor" && queryById.rapor?.operation === "uretim.maliyetAnalizi"
+      && listLayout.detail?.id === "detayKarti";
     const factsQuery = (name: string): FactsQuery => {
       const query = detailQueries.find((item) => item.name === name);
       if (!query || !runtime.queryAllowed(name)) return { rows: [], state: "forbidden" };
       const response = detailResponse(query);
       return { rows: response.rows, state: response.pending ? "loading" : response.error ? "error" : "ready" };
     };
-    const recordFacts = listLayout.detail && selectedFacts ? <PageDialog id={factsDialogId} title="Kayıt bilgileri"
-      open presentation="dialog" size="lg" trapFocus hideCloseFooter={!standardSalesRequestFacts} status={null} returnFocus={selectedFacts.opener}
-      className={standardSalesRequestFacts ? "sales-record-dialog" : undefined}
+    const recordFacts = listLayout.detail && selectedFacts ? <PageDialog id={factsDialogId} title={standardCostFacts ? "Kayıt Bilgileri" : "Kayıt bilgileri"}
+      open presentation="dialog" size="lg" trapFocus hideCloseFooter={!standardSalesRequestFacts && !standardCostFacts} status={null} returnFocus={selectedFacts.opener}
+      className={standardSalesRequestFacts ? "sales-record-dialog" : standardCostFacts ? "manufacturing-cost-record-dialog" : undefined}
       onClose={() => setFactsSelection(null)} ids={[listLayout.detail.id]} renderOwned={() =>
         standardSalesRequestFacts ? <SalesRequestRecordFacts header={factsQuery("talep")} lines={factsQuery("satirlar")} quotes={factsQuery("teklifler")} />
           : detailPending ? <p role="status">Kayıt bilgileri yükleniyor…</p> : detailError ? <p role="alert">Kayıt bilgileri yüklenemedi.</p>
+          : standardCostFacts ? <ManufacturingCostRecordFacts row={selectedFacts.row} baseCurrency={runtime.states.rapor?.meta?.baseCurrencyCode}
+            status={labeledCell(parseValueLabels(list.props?.valueLabels), "status", selectedFacts.row.status, "status")} />
           : renderComponent(listLayout.detail!, page.forms ?? [], token, page.code, runtime, undefined, components.filter((item) => item.type === "button"))} /> : null;
     // Older published category copies may still use the original default casing.
     const listTitle = pageTitle || (fixedAssetCategoryWorkspace && page.name === "Duran varlık kategorileri"
