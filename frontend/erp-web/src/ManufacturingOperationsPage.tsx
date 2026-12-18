@@ -1,11 +1,9 @@
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { Activity, CalendarClock, Clock3, ListChecks } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { ViewActiveContext } from "./commands/CommandProvider";
-import { ListSummaryCards } from "./list-page/ListSummaryCards";
 import { StatusTag } from "./list-page/StatusTag";
 import "./manufacturing-workbench-pages.css";
 
@@ -82,6 +80,7 @@ export default function ManufacturingOperationsPage({ token, onNavigate }: Props
   const [from, setFrom] = useState(isoToday); const [to, setTo] = useState(isoToday);
   const [center, setCenter] = useState(""); const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(() => typeof matchMedia !== "function" || matchMedia("(min-width: 768px)").matches);
   const [resetKey, setResetKey] = useState(0);
   const [items, setItems] = useState<Operation[]>([]); const [centers, setCenters] = useState<Center[]>([]); const [operators, setOperators] = useState<Operator[]>([]);
@@ -133,7 +132,6 @@ export default function ManufacturingOperationsPage({ token, onNavigate }: Props
     setActive(row);
     setSetup(String(row.setupMinutes)); setRun(String(row.runMinutes)); setEnergy("0"); setRate("0"); setEmployeeId("");
   };
-  const cards = useMemo(()=>[{id:"planned",label:"Bekleyen",value:items.filter(x=>x.status==="Planned").length,icon:ListChecks},{id:"progress",label:"Devam eden",value:items.filter(x=>x.status==="InProgress").length,icon:Activity},{id:"ready",label:"Bugün başlayabilir",value:items.filter(x=>x.canStart).length,icon:CalendarClock,tone:"ok" as const},{id:"minutes",label:"Toplam planlanan",value:decimalText(items.reduce((n,x)=>n+x.setupMinutes+x.runMinutes,0)),icon:Clock3,hint:"dk"}], [items]);
   const visibleItems = useMemo(() => {
     const words = queueText(search.trim()).split(/\s+/).filter(Boolean);
     if (!words.length) return items;
@@ -151,25 +149,28 @@ export default function ManufacturingOperationsPage({ token, onNavigate }: Props
     if (activeFilters) queueRequest.current += 1;
     setCenter(""); setStatus(""); setFrom(defaultDate); setTo(defaultDate); setSearch(""); setResetKey(key => key + 1);
   }
-  const statusFilters = <div className="operation-queue-filters" role="group" aria-label="Operasyon kuyruğu süzgeçleri">
-    <label>İş merkezi<select value={center} onChange={e => { setCenter(e.target.value); setResetKey(key => key + 1); }}><option value="">Tümü</option>{centers.map(x => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
-    <label>Durum<select value={status} onChange={e => { setStatus(e.target.value); setResetKey(key => key + 1); }}><option value="">Bekleyen + devam eden</option><option value="Planned">Bekliyor</option><option value="InProgress">Devam ediyor</option><option value="Completed">Tamamlandı</option></select></label>
-    <label>Başlangıç<input ref={startDateRef} aria-label="Başlangıç tarihi" type="date" value={from} onChange={e => { setFrom(e.target.value); setResetKey(key => key + 1); }}/></label>
-    <label>Bitiş<input aria-label="Bitiş tarihi" type="date" value={to} onChange={e => { setTo(e.target.value); setResetKey(key => key + 1); }}/></label>
+  const statusFilters = <div className="tenant-page-filter-bar is-sidebar" role="group" aria-label="Operasyon kuyruğu süzgeçleri">
+    <div className="tenant-page-filter-row">
+    <label className="list-v2-filter"><span>İş merkezi</span><select value={center} onChange={e => { setCenter(e.target.value); setResetKey(key => key + 1); }}><option value="">Tümü</option>{centers.map(x => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
+    <label className="list-v2-filter"><span>Durum</span><select value={status} onChange={e => { setStatus(e.target.value); setResetKey(key => key + 1); }}><option value="">Bekleyen + devam eden</option><option value="Planned">Bekliyor</option><option value="InProgress">Devam ediyor</option><option value="Completed">Tamamlandı</option></select></label>
+    <label className="list-v2-filter"><span>Başlangıç</span><input ref={startDateRef} aria-label="Başlangıç tarihi" type="date" value={from} onChange={e => { setFrom(e.target.value); setResetKey(key => key + 1); }}/></label>
+    <label className="list-v2-filter"><span>Bitiş</span><input aria-label="Bitiş tarihi" type="date" value={to} onChange={e => { setTo(e.target.value); setResetKey(key => key + 1); }}/></label>
+    </div>
   </div>;
   return <div ref={owner} className="manufacturing-operations">
     <PageCommandsSlot commands={{ refresh: loading ? { disabledReason: "Yükleniyor" } : { run: () => void load() } }} />
     <NativeListWorkspace title="Operasyon kuyruğu"
       search={<NativeListSearch label="Kuyrukta ara" placeholder="Kuyrukta ara" value={search}
         onChange={value => { setSearch(value); setResetKey(key => key + 1); }} />}
-      notices={<><ListSummaryCards cards={cards} />{error && <div className="mwb-error" role="alert">{error}</div>}</>}
+      notices={error && <div className="mwb-error" role="alert">{error}</div>}
+      commandTools={<div className="operation-queue-grid-tools" ref={setToolsHost} />}
       filters={{ id: "operation-queue-filters", label: "Filtreler", open: filtersOpen,
         content: statusFilters, count: activeFilters, leadingToggle: () => setFiltersOpen(open => !open),
         reset: { label: "Sıfırla", enabled: !active && !saving && (!!activeFilters || !!search), run: resetFilters } }}>
-    <AdvancedDataGrid gridId="manufacturing-operations" aria-label="Operasyon kuyruğu kayıtları" className="mwb-grid"
+    <AdvancedDataGrid gridId="manufacturing-operations" aria-label="Operasyon kuyruğu kayıtları" className="mwb-grid customer-table tenant-page-grid-table"
       initialColumnWidths={[153, 119, 105, 124, 56, 68, 107, 106, 108]}
       initialPinned={{ 8: "right" }}
-      fillColumns workspaceSettings retainWorkspaceToolbar wrapToolbarTools hideSearch hideFilters hidePivot hideExport hideExportCommand
+      fillColumns workspaceSettings retainWorkspaceToolbar toolbarContainer={toolsHost} dockWorkspaceToolbar wrapToolbarTools hideSearch hideFilters hidePivot hideExport hideExportCommand
       enableRowSelection={false} selectionResetKey={resetKey} clientWorkspaceFooter={{ loading }}>
       <thead><tr><th>Planlanan başlangıç</th><th>İş merkezi</th><th>Emir kodu</th><th>Mamul</th><th className="nx-num">Sıra</th><th className="nx-num">Plan dk</th><th>Durum</th><th>Operatör</th><th>Eylem</th></tr></thead>
       <tbody>{visibleItems.map(x=><tr key={x.id}>

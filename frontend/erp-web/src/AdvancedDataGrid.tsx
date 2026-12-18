@@ -153,6 +153,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   onEditRows?: (rows: EditedRow[]) => void | Promise<void>;
   /** Renders the toolbar into this element (e.g. a page-level toolbar row) instead of above the table. */
   toolbarContainer?: HTMLElement | null;
+  /** A native workspace can share its command row with retained grid tools, while settings remain in the footer. */
+  dockWorkspaceToolbar?: boolean;
   /** Optional heading slot for the live result and selection count. Fullscreen keeps its own count. */
   countContainer?: HTMLElement | null;
   /** Opt-in grids keep individual tools visible and wrap the toolbar on narrow layouts. */
@@ -658,6 +660,7 @@ export default function AdvancedDataGrid({
   onImportRows,
   onEditRows,
   toolbarContainer,
+  dockWorkspaceToolbar = false,
   countContainer,
   wrapToolbarTools = false,
   hideExport = false,
@@ -2328,7 +2331,7 @@ export default function AdvancedDataGrid({
   // In fullscreen the grid covers the page, so the toolbar must come back inside it.
   const dockSettingsInFooter = workspaceSettings && !fullscreen && !hideColumnChooser;
   const footerSettings = dockSettingsInFooter ? settingsContainer ?? clientSettingsHost : null;
-  const toolbarTarget = fullscreen || dockSettingsInFooter ? null : toolbarContainer ?? null;
+  const toolbarTarget = fullscreen || (dockSettingsInFooter && !dockWorkspaceToolbar) ? null : toolbarContainer ?? null;
   const placeToolbar = (toolbar: ReactElement) =>
     toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter && !embedded && !retainWorkspaceToolbar ? null : toolbar;
   const pivotAllowed = !hidePivot && filteredRows.length > 0;
