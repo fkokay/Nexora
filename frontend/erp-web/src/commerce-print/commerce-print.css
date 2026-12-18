@@ -273,7 +273,14 @@
 #root .nx-print-title-geometry .nx-print-coordinate-form input { max-width:none; }
 .nx-print-title-actions { display:flex; flex-wrap:wrap; gap:5px; }
 #root .nx-print-title-actions button { min-height:31px; padding:4px 7px; font-size:12px; }
-#root .nx-print-title-actions .nx-print-align-button { display:inline-grid; place-items:center; width:36px; min-height:36px; padding:0; }
+.nx-print-alignment-tools,.nx-print-alignment-tools > div { display:flex; align-items:center; gap:4px; }
+.nx-print-alignment-tools { gap:8px; flex-wrap:wrap; max-width:100%; min-width:0; }
+.nx-print-alignment-tools > div + div { border-inline-start:1px solid var(--nx-line); padding-inline-start:8px; }
+#root .nx-print-studio-toolbar .nx-print-align-button { display:inline-grid; place-items:center; width:32px; min-height:32px; padding:0; margin:0; }
+@media (max-width:680px) {
+  .nx-print-alignment-tools { flex-basis:100%; }
+}
+
 #root .nx-print-title-actions .nx-print-title-reset { border-color:transparent; background:transparent; color:var(--nx-muted); }
 
 #root .nx-print-page-controls .nx-print-margins-toggle { min-height:30px; padding:4px 8px; font-size:12px; }

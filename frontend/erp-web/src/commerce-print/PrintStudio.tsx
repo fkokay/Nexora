@@ -386,7 +386,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   </section>;
   const alignButton = (direction: PrintAlignment | "horizontal" | "vertical", label: string, Icon: LucideIcon, minimum = 2) => <button type="button"
     className="secondary nx-print-align-button" aria-label={label} title={label}
-    disabled={disabled || selectedRects.length < minimum} onClick={() => alignGroup(direction)}><Icon size={17} aria-hidden="true" /></button>;
+    disabled={disabled || preview || selectedRects.length < minimum} onClick={() => alignGroup(direction)}><Icon size={17} aria-hidden="true" /></button>;
   const groupFields = <section className="nx-print-title-inspector" aria-label="Çoklu alan hizalama">
     <button type="button" className="nx-print-title-back" onClick={() => selectField(null)}>
       <ArrowLeft size={14} aria-hidden="true" /> Alan listesine dön
@@ -405,18 +405,6 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
           onChange={() => toggleGroupItem(box.id)} /> {box.text || "Boş serbest metin"}</label>)}
       </div>
     </details>
-    <div className="nx-print-title-geometry">
-      <h4>Yatay</h4>
-      <div className="nx-print-title-actions">
-        {alignButton("left", "Sola hizala", AlignStartVertical)}{alignButton("hcenter", "Yatay ortala", AlignCenterVertical)}{alignButton("right", "Sağa hizala", AlignEndVertical)}
-        {alignButton("horizontal", "Yatay boşlukları eşitle", AlignHorizontalSpaceBetween, 3)}
-      </div>
-      <h4>Dikey</h4>
-      <div className="nx-print-title-actions">
-        {alignButton("top", "Üste hizala", AlignStartHorizontal)}{alignButton("vcenter", "Dikey ortala", AlignCenterHorizontal)}{alignButton("bottom", "Alta hizala", AlignEndHorizontal)}
-        {alignButton("vertical", "Dikey boşlukları eşitle", AlignVerticalSpaceBetween, 3)}
-      </div>
-    </div>
   </section>;
   const fields = multiMode || selectedGroup.length > 0 ? groupFields : currentTextBox ? textFields : field === "documentTitle" ? titleFields : <>
         <h3 ref={fieldListHeading} tabIndex={-1}>Belge alanları</h3>
@@ -563,6 +551,20 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         onClick={() => { onUndo(); setStatus("Son tasarım değişikliği geri alındı."); }}>
         <Undo2 size={15} aria-hidden="true" /> Geri Al
       </button>
+      <div className="nx-print-alignment-tools" role="group" aria-label="Hizalama ve boşluklar">
+        <div role="group" aria-label="Yatay hizalama">
+          {alignButton("left", "Sola hizala", AlignStartVertical)}
+          {alignButton("hcenter", "Yatay ortala", AlignCenterVertical)}
+          {alignButton("right", "Sağa hizala", AlignEndVertical)}
+          {alignButton("horizontal", "Yatay boşlukları eşitle", AlignHorizontalSpaceBetween, 3)}
+        </div>
+        <div role="group" aria-label="Dikey hizalama">
+          {alignButton("top", "Üste hizala", AlignStartHorizontal)}
+          {alignButton("vcenter", "Dikey ortala", AlignCenterHorizontal)}
+          {alignButton("bottom", "Alta hizala", AlignEndHorizontal)}
+          {alignButton("vertical", "Dikey boşlukları eşitle", AlignVerticalSpaceBetween, 3)}
+        </div>
+      </div>
       <div className="nx-print-mode-group" aria-label="Görünüm"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Tasarım</button>
         <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}><Eye size={14} aria-hidden="true" /> Önizleme</button></div>
     </div>
