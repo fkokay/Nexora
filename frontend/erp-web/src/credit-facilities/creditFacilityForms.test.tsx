@@ -187,7 +187,7 @@ describe('Finansman kurumları', () => {
     fireEvent.change(name, { target: { value: 'Yeni ad' } });
     institutionWriteConflict = true;
     fireEvent.click(within(edit).getByRole('button', { name: /Kaydet/ }));
-    expect(await within(edit).findByRole('alert')).toHaveTextContent('Kurum değişti');
+    expect((await within(edit).findByRole('alert')).textContent).toContain('Kurum değişti');
     expect(name.value).toBe('Yeni ad');
     expect(writes().at(-1)?.body).toMatchObject({ rowVersion: 'r-bank' });
     cleanup();

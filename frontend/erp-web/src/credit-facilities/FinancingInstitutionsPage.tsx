@@ -56,10 +56,10 @@ function InstitutionDialog({ row, busy, error, close, save }: {
           onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })} maxLength={40} required /></label>
         <label><span>Kurum adı<RequiredMark /></span><input value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={160} required /></label>
-        <label>Kurum türü<select value={draft.kind} onChange={(e) => {
+        <label>Kurum türü<select aria-label="Kurum türü" value={draft.kind} onChange={(e) => {
           if (e.target.value === "Bank" || e.target.value === "Other") setDraft({ ...draft, kind: e.target.value });
         }}><option value="Bank">Banka</option><option value="Other">Diğer</option></select></label>
-        {row && <label>Durum<select value={draft.isActive ? "active" : "inactive"} onChange={(e) =>
+        {row && <label>Durum<select aria-label="Durum" value={draft.isActive ? "active" : "inactive"} onChange={(e) =>
           setDraft({ ...draft, isActive: e.target.value === "active" })}>
           <option value="active">Etkin</option><option value="inactive">Pasif</option>
         </select></label>}
