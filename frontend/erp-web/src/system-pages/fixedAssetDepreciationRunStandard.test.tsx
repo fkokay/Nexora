@@ -25,7 +25,7 @@ async function openParameters() {
   const direct = screen.queryByRole('button', { name: 'Parametreleri düzenle' });
   if (direct) fireEvent.click(direct);
   else {
-    const toolbar = screen.getByRole('toolbar', { name: 'İşlemler', exact: true });
+    const toolbar = screen.getByRole('toolbar', { name: 'İşlemler' });
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Diğer işlemler' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Parametreleri düzenle' }, T));
   }

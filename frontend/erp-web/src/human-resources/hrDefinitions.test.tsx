@@ -344,7 +344,7 @@ describe('dedicated payroll rule sets page', () => {
     const row = await rowOf('2026', 'Kural seti kayıtları');
     await waitFor(() => expect(command('new').closest('.list-workspace-commands')).not.toBeNull());
     for (const [id, name] of [['new', 'Yeni'], ['open', 'Düzenle'], ['view', 'Görüntüle'], ['export', 'Excel'], ['delete', 'Sil'], ['refresh', 'Yenile']]) {
-      expect(screen.getAllByRole('button', { name, exact: true }).filter((button) => button.dataset.command === id)).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name }).filter((button) => button.dataset.command === id)).toHaveLength(1);
     }
     expect(enabled('open')).toBe(false);
     expect(enabled('delete')).toBe(false);
