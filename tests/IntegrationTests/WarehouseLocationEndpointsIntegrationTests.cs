@@ -240,6 +240,58 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
             {
                 foreach (var response in racers) response.Dispose();
             }
+
+            var withOpenCount = new Warehouse { TenantId = TenantA, Code = "WH-COUNT", Name = "Open count", IsActive = true };
+            var withLooseStock = new Warehouse { TenantId = TenantA, Code = "WH-STOCK", Name = "Unlocated stock", IsActive = true };
+            var withTrackingMismatch = new Warehouse { TenantId = TenantA, Code = "WH-LOT", Name = "Unlocated lots", IsActive = true };
+            var empty = new Warehouse { TenantId = TenantA, Code = "WH-EMPTY", Name = "Empty", IsActive = true };
+            var ordinaryItem = new StockItem { TenantId = TenantA, Code = "BULK-STOCK", Name = "Synthetic stock", UnitCode = "EA", IsActive = true };
+            var lotItem = new StockItem { TenantId = TenantA, Code = "BULK-LOT", Name = "Synthetic lot item", UnitCode = "EA", IsActive = true, TrackingMode = InventoryTrackingMode.Lot };
+            db.Warehouses.AddRange(withOpenCount, withLooseStock, withTrackingMismatch, empty);
+            db.StockItems.AddRange(ordinaryItem, lotItem);
+            var open = new InventoryStockCount { TenantId = TenantA, WarehouseId = withOpenCount.Id, CreatedBy = Guid.NewGuid(),
+                MovementFingerprint = new string('A', 64), CutoffAt = DateTimeOffset.UtcNow };
+            db.InventoryStockCounts.Add(open);
+            var day = BusinessDate.Today;
+            InventoryTransaction Movement(Guid warehouseId, Guid itemId, InventoryDirection direction, decimal quantity, string? lot = null) =>
+                new()
+                {
+                    TenantId = TenantA, WarehouseId = warehouseId, StockItemId = itemId, EntryDate = day,
+                    Direction = direction, Quantity = quantity, UnitCostBase = 5, Description = "Bulk transition synthetic data",
+                    Tracking = lot is null ? [] : [new InventoryTransactionTrace { TenantId = TenantA, StockItemId = itemId,
+                        TrackingMode = InventoryTrackingMode.Lot, TrackingCode = lot, Quantity = quantity }]
+                };
+            db.InventoryTransactions.AddRange(
+                Movement(withLooseStock.Id, ordinaryItem.Id, InventoryDirection.Receipt, 12),
+                Movement(withTrackingMismatch.Id, lotItem.Id, InventoryDirection.Receipt, 5, "LOT-RECEIPT"),
+                Movement(withTrackingMismatch.Id, lotItem.Id, InventoryDirection.Issue, 5, "LOT-ISSUE"),
+                Movement(WarehouseId, ordinaryItem.Id, InventoryDirection.Receipt, 12));
+            await db.SaveChangesAsync();
+
+            async Task<string> FirstRack(Guid id, HttpStatusCode expected)
+            {
+                using var response = await client.PostAsJsonAsync($"/api/warehouses/{id}/locations/bulk", new { items = new[] { Row("FIRST-RACK") } });
+                Assert.Equal(expected, response.StatusCode);
+                if (response.IsSuccessStatusCode) return "";
+                using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return body.RootElement.GetProperty("error").GetString()!;
+            }
+            Assert.Contains("açık bir tüm depo sayımı", await FirstRack(withOpenCount.Id, HttpStatusCode.Conflict));
+            open.Status = InventoryStockCountStatus.PendingReview;
+            await db.SaveChangesAsync();
+            Assert.Contains("açık bir tüm depo sayımı", await FirstRack(withOpenCount.Id, HttpStatusCode.Conflict));
+            Assert.Contains("konumu boş stok bakiyesi", await FirstRack(withLooseStock.Id, HttpStatusCode.Conflict));
+            Assert.Contains("konumu boş stok bakiyesi", await FirstRack(withTrackingMismatch.Id, HttpStatusCode.Conflict));
+            await FirstRack(empty.Id, HttpStatusCode.Created);
+            // This is a first-rack transition guard, not a restriction on an already racked warehouse.
+            await FirstRack(WarehouseId, HttpStatusCode.Created);
+            var blockedWarehouses = new[] { withOpenCount.Id, withLooseStock.Id, withTrackingMismatch.Id };
+            Assert.False(await db.WarehouseLocations.AnyAsync(x => x.TenantId == TenantA && blockedWarehouses.Contains(x.WarehouseId)));
+            Assert.Equal(4, await db.InventoryTransactions.CountAsync(x => x.TenantId == TenantA));
+            Assert.Equal(12m, await db.InventoryTransactions.Where(x => x.TenantId == TenantA && x.WarehouseId == withLooseStock.Id && x.StorageLocationId == null).SumAsync(x => x.Quantity));
+            Assert.False(await db.JournalEntries.AnyAsync(x => x.TenantId == TenantA));
+            Assert.Equal(8, await db.AuditEvents.CountAsync(x => x.TenantId == TenantA && x.Action == "warehouse-location.created"));
+
         }
         finally
         {

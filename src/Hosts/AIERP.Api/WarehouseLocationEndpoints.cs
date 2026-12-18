@@ -223,6 +223,8 @@ public static class WarehouseLocationEndpoints
             if (warehouse is null) return Results.NotFound();
             if (!warehouse.IsActive) return Results.Conflict(new { error = "Pasif depoya konum eklenemez." });
 
+            if (await CheckFirstBulkLocationAsync(db, tenantId, warehouseId, ct) is { } blocked) return blocked;
+
             var parentIds = items.Where(item => item!.ParentLocationId.HasValue).Select(item => item!.ParentLocationId!.Value).Distinct().ToArray();
             if (parentIds.Length != 0)
             {
@@ -297,6 +299,55 @@ public static class WarehouseLocationEndpoints
         {
             return Results.Conflict(new { error = "Depo konumları eşzamanlı olarak değiştirildi. Listeyi yenileyip yeniden deneyin." });
         }
+    }
+
+    private static async Task<IResult?> CheckFirstBulkLocationAsync(
+        TenantDbContext db, Guid tenantId, Guid warehouseId, CancellationToken ct)
+    {
+        var locations = db.WarehouseLocations.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId);
+        if (await locations.AnyAsync(ct)) return null;
+
+        // This path changes the warehouse's count scope. Use serializable key/range reads
+        // (through the surrounding write transaction) without locking established rack
+        // warehouses across all bulk operations. Stock-count creation already uses serializable.
+        var counts = db.InventoryStockCounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.LocationId == null);
+        var unlocated = db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.StorageLocationId == null);
+        var traces = db.InventoryTransactionTraces.AsNoTracking().Where(x => x.TenantId == tenantId);
+        if (db.Database.IsSqlServer())
+        {
+            if (await db.WarehouseLocations.FromSqlInterpolated(
+                    $"SELECT * FROM [dbo].[WarehouseLocations] WITH (HOLDLOCK) WHERE [TenantId] = {tenantId} AND [WarehouseId] = {warehouseId}")
+                    .AsNoTracking().AnyAsync(ct))
+                return null;
+            counts = db.InventoryStockCounts.FromSqlInterpolated(
+                $"SELECT * FROM [dbo].[InventoryStockCounts] WITH (HOLDLOCK) WHERE [TenantId] = {tenantId} AND [WarehouseId] = {warehouseId} AND [LocationId] IS NULL")
+                .AsNoTracking();
+            unlocated = db.InventoryTransactions.FromSqlInterpolated(
+                $"SELECT * FROM [dbo].[InventoryTransactions] WITH (HOLDLOCK) WHERE [TenantId] = {tenantId} AND [WarehouseId] = {warehouseId} AND [StorageLocationId] IS NULL")
+                .AsNoTracking();
+            traces = db.InventoryTransactionTraces.FromSqlInterpolated(
+                $"SELECT * FROM [dbo].[InventoryTransactionTraces] WITH (HOLDLOCK) WHERE [TenantId] = {tenantId}")
+                .AsNoTracking();
+        }
+
+        if (await counts.AnyAsync(x => x.Status == InventoryStockCountStatus.Draft || x.Status == InventoryStockCountStatus.PendingReview, ct))
+            return Results.Conflict(new { error = "Bu depoda açık bir tüm depo sayımı var. İlk rafı eklemeden önce sayımı tamamlayın veya iptal edin." });
+
+        var hasUnlocatedStock = await unlocated.GroupBy(x => x.StockItemId)
+            .AnyAsync(g => g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) != 0m, ct);
+        // A net-zero item can still have a nonzero balance in individual lots or serials.
+        if (!hasUnlocatedStock)
+        {
+            var traceMoves = from movement in unlocated
+                             join trace in traces on new { movement.TenantId, Id = movement.Id }
+                                 equals new { trace.TenantId, Id = trace.InventoryTransactionId }
+                             select new { trace.StockItemId, trace.TrackingMode, trace.TrackingCode, trace.Quantity, movement.Direction };
+            hasUnlocatedStock = await traceMoves.GroupBy(x => new { x.StockItemId, x.TrackingMode, x.TrackingCode })
+                .AnyAsync(g => g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) != 0m, ct);
+        }
+        return hasUnlocatedStock
+            ? Results.Conflict(new { error = "Depoda konumu boş stok bakiyesi var. Mevcut stoklar için güvenli konumlandırma tamamlanmadan ilk raf eklenemez." })
+            : null;
     }
 
     public sealed record WarehouseLocationBulkRequest(WarehouseLocationBulkItem?[]? Items);
