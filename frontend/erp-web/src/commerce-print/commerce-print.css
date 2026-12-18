@@ -186,7 +186,7 @@
 .nx-print-free-plane { position:relative; width:100%; overflow:hidden; border-block:1px solid #cbd5e1; background:linear-gradient(90deg,#e4eaf2 1px,transparent 1px),linear-gradient(#e4eaf2 1px,transparent 1px),#f8fafc; background-size:10% 20%; }
 .nx-print-free-plane > small { position:absolute; inset:0; display:grid; place-items:center; color:#475569; font-size:10px; text-align:center; pointer-events:none; }
 .nx-print-free-plane[data-drop-active] { outline:2px solid var(--nx-brand-accent); outline-offset:-2px; }
-.nx-print-free-field { position:absolute; box-sizing:border-box; border:1px solid #9aaabd; background:#fff; color:#0a192f; }
+.nx-print-free-field { position:absolute; box-sizing:border-box; border:1px solid #9aaabd; background:#fff; color:var(--nx-brand-ink); }
 .nx-print-free-field[data-field-selected] { z-index:2; border-color:var(--nx-brand-accent); }
 .nx-print-free-move { display:flex; flex-direction:column; width:100%; height:100%; border:0; padding:1px 3px; background:transparent; text-align:left; color:inherit; cursor:move; touch-action:none; overflow:hidden; }
 .nx-print-free-move small { display:block; font-size:9px; }
