@@ -287,7 +287,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
   it('shows a dedicated named row menu and opens the exact unselected file', async () => {
     setup();
     await cell('EXP-001');
-    const column = screen.getByRole('columnheader', { name: 'İşlemler', exact: true });
+    const column = screen.getByRole('columnheader', { name: /^İşlemler$/ });
     expect(column.textContent).toBe('İşlemler');
     expect(column.getAttribute('data-grid-utility')).toBe('menu');
     pickRow(rowOf('EXP-001'));
@@ -343,7 +343,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     deniedRead.unmount();
     setup('TenantAdmin', { source: 'override' });
     await cell('EXP-001');
-    expect(screen.queryByRole('columnheader', { name: 'İşlemler', exact: true })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: /^İşlemler$/ })).toBeNull();
     expect(writes()).toEqual([]);
   });
 
