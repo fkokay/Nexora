@@ -1,9 +1,9 @@
 /* Adres Tanımları: the compact master–detail grid owns one frame. */
 #root .customer-location-definitions-page.cld-v2 {
-  --cld-ink: #0a192f;
-  --cld-gold: #f6c23e;
+  --cld-ink: var(--nx-brand-ink);
+  --cld-gold: var(--nx-brand-accent);
   --cld-paper: #f8f9fa;
-  --cld-action-ink: #0a192f;
+  --cld-action-ink: var(--nx-brand-ink);
   --cld-line: color-mix(in srgb, var(--cld-ink) 18%, var(--cld-paper));
   --cld-muted: color-mix(in srgb, var(--cld-ink) 70%, var(--cld-paper));
   --cld-wash: color-mix(in srgb, var(--cld-ink) 5%, var(--cld-paper));
@@ -14,7 +14,7 @@
   display: block;
   min-inline-size: 0;
 }
-html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld-ink: #f8f9fa; --cld-paper: #0a192f; }
+html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld-ink: #f8f9fa; --cld-paper: var(--nx-brand-ink); }
 #root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 20px 26px; }
 #root .cld-v2 .cld-workspace { display: grid; gap: 15px; min-width: 0; }
 #root .app-shell .cld-v2 .cld-heading { min-height: 45px; margin: 0; padding: 0; background: transparent !important; }

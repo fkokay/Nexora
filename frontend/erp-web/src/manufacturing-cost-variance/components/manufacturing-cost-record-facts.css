@@ -4,8 +4,8 @@
   padding: 20px;
 }
 #root .tenant-page-dialog.manufacturing-cost-record-dialog[role="dialog"] {
-  --cost-facts-ink: var(--nx-brand-ink, #0a192f);
-  --cost-facts-bg: var(--nx-filter-panel, #fff);
+  --cost-facts-ink: var(--nx-brand-ink);
+  --cost-facts-bg: var(--nx-filter-panel, var(--nx-surface));
   --cost-facts-band: color-mix(in srgb, var(--cost-facts-ink) 4%, var(--cost-facts-bg));
   --cost-facts-rule: color-mix(in srgb, var(--cost-facts-ink) 18%, var(--cost-facts-bg));
   --cost-facts-muted: color-mix(in srgb, var(--cost-facts-ink) 75%, var(--cost-facts-bg));

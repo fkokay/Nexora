@@ -73,9 +73,9 @@
   border-radius: 5px;
 }
 #root .app-shell .tenant-page-dialog--workplace-calendar .tenant-page-dialog-footer > .tenant-page-button:not(.is-secondary):not(:disabled) {
-  border-color: #F6C23E !important;
-  background: #F6C23E !important;
-  color: #0A192F !important;
+  border-color: var(--nx-brand-accent) !important;
+  background: var(--nx-brand-accent) !important;
+  color: var(--nx-brand-ink) !important;
   box-shadow: none !important;
 }
 @media (max-width: 590px) {

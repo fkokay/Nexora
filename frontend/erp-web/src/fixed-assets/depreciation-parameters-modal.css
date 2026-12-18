@@ -68,8 +68,8 @@
   background: radial-gradient(circle at 11px center, #fff 0 7px, #b7c4d3 7.25px 8px, transparent 8.25px), #e6ebf1 !important;
 }
 #root .app-shell .dep-parameters-field--gerileriAl input[role="switch"]:checked {
-  border-color: #0a192f !important;
-  background: radial-gradient(circle at 31px center, #f6c23e 0 7px, transparent 7.25px), #0a192f !important;
+  border-color: var(--nx-brand-ink) !important;
+  background: radial-gradient(circle at 31px center, var(--nx-brand-accent) 0 7px, transparent 7.25px), var(--nx-brand-ink) !important;
 }
 #root .app-shell .dep-parameters-field--gerileriAl input[role="switch"]:focus-visible { outline: 2px solid var(--nx-brand-focus); outline-offset: 2px; }
 #root .app-shell .tenant-page-dialog--depreciation-parameters .tenant-page-dialog-footer {

@@ -58,7 +58,14 @@ describe('Optional columns use the existing operational read projection', () => 
     expect(operation?.result.columns.map(column => column.code)).toEqual(expect.arrayContaining([...fields]));
 
     const update = file.updates.find(item => item.id === 'optional-cols');
-    expect(update?.below).toBe(file.version);
+    if (key === 'manufacturing-orders') {
+      // v4 added optional columns; v5 only introduced the completion selector.
+      expect(file.version).toBe(5);
+      expect(file.updates.find(item => item.id === 'emir-tamamlanma')?.below).toBe(5);
+      expect(update?.below).toBe(4);
+    } else {
+      expect(update?.below).toBe(file.version);
+    }
     expect(update?.append).toEqual(expect.arrayContaining(
       ['columns', 'optionalColumns', 'optionalColumnsRollout'].map(prop => ({ component: table.id, prop, values: fields })),
     ));
