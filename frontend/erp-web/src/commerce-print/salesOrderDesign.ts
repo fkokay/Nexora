@@ -55,14 +55,15 @@ export function clampPrintRectangle(value: PrintRectangle): PrintRectangle {
   const height = bound(value.height, 10, 100);
   return { x: bound(value.x, 0, 100 - width), y: bound(value.y, 0, 100 - height), width, height };
 }
-function isPageRectangle(value: unknown): value is PrintRectangle {
+const minPageHeight = (paper: PrintPaper) => Math.max(3, Math.ceil(720 / (paper.heightMm - 24)));
+function isPageRectangle(value: unknown, paper: PrintPaper): value is PrintRectangle {
   return isRecord(value) && exactKeys(value, ["x", "y", "width", "height"]) &&
-    integerBetween(value.x, 0, 94) && integerBetween(value.y, 0, 97) &&
-    integerBetween(value.width, 6, 100 - value.x) && integerBetween(value.height, 3, 100 - value.y);
+    integerBetween(value.x, 0, 94) && integerBetween(value.y, 0, 100 - minPageHeight(paper)) &&
+    integerBetween(value.width, 6, 100 - value.x) && integerBetween(value.height, minPageHeight(paper), 100 - value.y);
 }
-export function clampPageRectangle(value: PrintRectangle): PrintRectangle {
+export function clampPageRectangle(value: PrintRectangle, paper = defaultPrintPaper): PrintRectangle {
   const width = bound(value.width, 6, 100);
-  const height = bound(value.height, 3, 100);
+  const height = bound(value.height, minPageHeight(paper), 100);
   return { x: bound(value.x, 0, 100 - width), y: bound(value.y, 0, 100 - height), width, height };
 }
 export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
@@ -90,7 +91,7 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
       fields.includes(id as SalesOrderField) && isPrintRectangle(rectangle)))) return false;
   if (keys.includes("pagePositions") && (!isRecord(design.pagePositions) ||
     !Object.entries(design.pagePositions).every(([id, rectangle]) =>
-      salesOrderFieldIds.includes(id as SalesOrderField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle)))) return false;
+      salesOrderFieldIds.includes(id as SalesOrderField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle, design.paper ?? defaultPrintPaper)))) return false;
   return fields.length <= salesOrderFieldIds.length && new Set(fields).size === fields.length
     && fields.every(field => salesOrderFieldIds.includes(field))
     && new Set(design.lineColumns).size === design.lineColumns.length &&

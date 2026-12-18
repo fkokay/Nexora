@@ -19,6 +19,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
 }) {
   const design = isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : newSalesOrderDesign();
   const paper = design.paper ?? defaultPrintPaper;
+  const clampOnPaper = (rect: PrintRectangle) => clampPageRectangle(rect, paper);
   const movedField = (id: SalesOrderField) => Boolean(design.positions?.[id] || design.pagePositions?.[id]);
   const rulerTicks = (dimension: number) => Array.from({ length: 5 }, (_, index) => Math.round(dimension * index / 4) / 10);
   const [extraColumn, setExtraColumn] = useState("");
@@ -58,7 +59,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
     delete positions[id];
     const next = { ...design, headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id),
-      pagePositions: { ...design.pagePositions, [id]: clampPageRectangle(position) } };
+      pagePositions: { ...design.pagePositions, [id]: clampOnPaper(position) } };
     if (design.positions) next.positions = positions;
     patch(next, salesOrderFields[id] + " serbest sayfaya yerleştirildi.");
     setField(id); setInspector("fields");
@@ -201,7 +202,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
               onBlur={event => {
                 const value = Number(event.currentTarget.value);
                 if (!event.currentTarget.value || !Number.isFinite(value)) { event.currentTarget.value = String(selectedPosition[key]); return; }
-                const next = (inPage ? clampPageRectangle : clampPrintRectangle)({ ...selectedPosition, [key]: value });
+                const next = (inPage ? clampOnPaper : clampPrintRectangle)({ ...selectedPosition, [key]: value });
                 event.currentTarget.value = String(next[key]);
                 if (inPage) placeOnPage(field, next);
                 else place(field, design.headerFields.includes(field) ? "headerFields" : "footerFields", null, next);
@@ -236,7 +237,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
       {Object.entries(design.pagePositions ?? {}).map(([key, rect]) => {
         const id = key as SalesOrderField;
         return <PrintPositionedField key={id} id={id} rect={rect} value={salesOrderFieldValue(record, id, template)}
-          selected={field === id} disabled={disabled} clamp={clampPageRectangle} onSelect={() => { setField(id); setInspector("fields"); }}
+          selected={field === id} disabled={disabled} clamp={clampOnPaper} onSelect={() => { setField(id); setInspector("fields"); }}
           onChange={next => placeOnPage(id, next)} />;
       })}
     </div>
@@ -246,6 +247,8 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
       <PrintPaperControls paper={design.paper} disabled={disabled} onChange={paper => {
         const next = { ...design };
         if (paper) next.paper = paper; else delete next.paper;
+        if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
+          .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
         patch(next, "Sayfa ölçüsü güncellendi.");
       }} />
       <div className="nx-print-zoom-group">

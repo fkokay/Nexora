@@ -327,10 +327,11 @@ internal static class DocumentPrintTemplateEndpoints
             return false;
         if (design.Positions is { } positions && positions.Any(entry => !fields.Contains(entry.Key) || !ValidPosition(entry.Value)))
             return false;
-        if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderDesignFields.Contains(entry.Key)
-            || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: 3))) return false;
         if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
             return false;
+        var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / ((design.Paper?.HeightMm ?? 297) - 24)));
+        if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderDesignFields.Contains(entry.Key)
+            || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: minPageHeight))) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }

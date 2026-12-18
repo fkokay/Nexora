@@ -42,16 +42,17 @@ describe("free sales order print design", () => {
     const template = standardPrintTemplate("sales-order");
     const design = { ...newSalesOrderDesign(), paper: { widthMm: 230, heightMm: 160 }, pagePositions: {
       documentNo: { x: 1, y: 47, width: 30, height: 10 },
-      grandTotal: { x: 65, y: 97, width: 35, height: 3 },
+      grandTotal: { x: 65, y: 94, width: 35, height: 6 },
     }};
     expect(isSalesOrderDesign(design)).toBe(true);
+    expect(isSalesOrderDesign({ ...design, pagePositions: { grandTotal: { x: 65, y: 97, width: 35, height: 3 } } })).toBe(false);
     expect(isSalesOrderDesign({ ...design, headerFields: ["documentNo"] })).toBe(false);
     expect(isSalesOrderDesign({ ...design, pagePositions: { unknown: design.pagePositions.documentNo } })).toBe(false);
     const rendered = new DOMParser().parseFromString(buildCommercePrintHtml(printable, { ...template, salesOrderDesign: design }), "text/html");
     expect(rendered.querySelector("style")?.textContent).toContain("width:206mm;height:136mm");
     expect(rendered.querySelector("header")?.textContent).not.toContain("SIP-37");
     expect(rendered.querySelectorAll(".free-print-page [data-field]")).toHaveLength(2);
-    expect(rendered.querySelector('[data-field="grandTotal"]')?.getAttribute("style")).toBe("left:65%;top:97%;width:35%;height:3%");
+    expect(rendered.querySelector('[data-field="grandTotal"]')?.getAttribute("style")).toBe("left:65%;top:94%;width:35%;height:6%");
     expect(rendered.querySelector('[data-field="grandTotal"] p')?.textContent).toBe("324 TRY");
     expect(rendered.querySelector(".totals")?.textContent).not.toContain("Genel toplam");
     expect(rendered.querySelector("tbody")?.textContent).toContain("M-01");
