@@ -268,7 +268,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
     <div className={`nx-commerce-print-body${layoutDesigner ? " is-layout-design" : ""}`}>
       {layoutDesigner && editable ? <>
         <PrintStudio template={editable} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy}
-          onChange={changeSalesOrderDesign} properties={editor} actions={designActions}>{preview}</PrintStudio>
+          onChange={changeSalesOrderDesign} onTitleChange={title => patch({ title })} properties={editor} actions={designActions}>{preview}</PrintStudio>
       </> : <>{editor}{preview}</>}
     </div>
   </>;

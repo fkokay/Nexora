@@ -59,19 +59,36 @@ describe("commercial print", () => {
     const designer = await screen.findByRole("region", { name: "Baskı Tasarımcısı" });
     expect(designer.closest("dialog")).toBeNull();
     expect(document.querySelector(".workspace-view[data-nx-view='sales-order-document']")?.hasAttribute("hidden")).toBe(true);
+    fireEvent.click(within(designer).getByLabelText("Belge başlığını seç"));
+    const titlePanel = within(designer).getByRole("region", { name: "Baskı başlığı" });
+    expect(within(designer).queryByText("Alan ekle")).toBeNull();
+    expect(within(designer).queryByText("Satır alanları")).toBeNull();
+    fireEvent.change(within(titlePanel).getByLabelText("Başlık metni"), { target: { value: "Atölye Siparişi" } });
+    expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Atölye Siparişi");
+    fireEvent.click(within(titlePanel).getByText("Alan listesine dön"));
+    expect(within(designer).getByText("Alan ekle")).toBeTruthy();
+    expect(within(designer).queryByText("Satır alanları")).toBeNull();
+    fireEvent.click(within(designer).getByLabelText("Özellikler"));
+    expect(within(designer).queryByText("Satır düzeni")).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Satır sütunlarını seç"));
+    expect(within(designer).getByText("Satır düzeni")).toBeTruthy();
     const current = within(designer).getByRole("list", { name: "Yazdırılan sütunlar" });
     const available = within(designer).getByRole("list", { name: "Eklenebilecek satır alanları" });
     expect(within(current).getAllByRole("listitem")).toHaveLength(4);
     fireEvent.click(within(available).getByLabelText("KDV (%) satıra ekle"));
     fireEvent.click(within(current).getByLabelText("KDV (%) sütununu sola taşı"));
     expect(current.children[3].textContent).toContain("KDV (%)");
+    fireEvent.click(within(designer).getByLabelText("Belge başlığını seç"));
+    fireEvent.click(within(designer).getByLabelText("Özellikler"));
+    expect(within(designer).queryByText("Satır düzeni")).toBeNull();
+    fireEvent.click(within(designer).getByLabelText("Satır sütunlarını seç"));
+    expect(within(designer).getByRole("list", { name: "Yazdırılan sütunlar" }).children[3].textContent).toContain("KDV (%)");
     fireEvent.click(within(designer).getByText("Tasarımı kaydet"));
     await screen.findByText("Firma tasarımı kaydedildi.");
     expect(screen.queryByRole("region", { name: "Baskı Tasarımcısı" })).toBeNull();
     const writes = api.mock.calls.filter(call => call[2]?.method === "PUT");
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0][2].body).salesOrderDesign.lineColumns).toEqual(["item", "quantity", "price", "vatPercent", "total"]);
+    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
   });
 
   it.each(printKinds)("renders the correct read-only standard and information-only marking for %s", (kind) => {
@@ -287,6 +304,7 @@ describe("commercial print", () => {
     const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT").map(call => JSON.parse(call[2].body));
     expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], pagePositions: { documentNo: { x: 55, y: 55, width: 40, height: 6 } } });
     fireEvent.click(dialog.getByText("Tasarımı düzenle"));
+    fireEvent.click(dialog.getByLabelText("Satır sütunlarını seç"));
     fireEvent.click(dialog.getByText("Alan ve sütunları sıfırla"));
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
     await dialog.findByText("Firma tasarımı kaydedildi.");
