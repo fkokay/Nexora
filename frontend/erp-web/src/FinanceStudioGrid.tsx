@@ -102,7 +102,6 @@ export function FinanceStudioGrid({
     hideFilters: true, hidePivot: true, hideExportCommand: true, hideFooter: true,
     serverData: statement.serverData, toolbarLeading: statement.toolbar, "aria-label": statement.label,
   } : nativeReport ? {
-    "aria-label": nativeReport.label,
     workspaceSettings: true,
     retainWorkspaceToolbar: nativeReport.retainTools,
     dockWorkspaceToolbar: nativeReport.retainTools,
