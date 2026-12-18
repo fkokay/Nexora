@@ -79,7 +79,12 @@ describe("commercial print", () => {
     fireEvent.click(within(designer).getByLabelText("Özellikler"));
     expect(within(designer).queryByText("Satır düzeni")).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Satır sütunlarını seç"));
-    expect(within(designer).getByText("Satır düzeni")).toBeTruthy();
+    const rowSummary = within(designer).getByText("Satır düzeni");
+    const rowPanel = rowSummary.closest("details")!;
+    expect(rowPanel.open).toBe(true);
+    rowPanel.open = false;
+    fireEvent.click(within(designer).getByLabelText("Satır sütunlarını seç"));
+    await waitFor(() => expect(rowPanel.open).toBe(true));
     const current = within(designer).getByRole("list", { name: "Yazdırılan sütunlar" });
     const available = within(designer).getByRole("list", { name: "Eklenebilecek satır alanları" });
     expect(within(current).getAllByRole("listitem")).toHaveLength(4);

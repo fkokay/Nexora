@@ -28,8 +28,18 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const selectField = (next: SalesOrderPageField | null) => {
     setField(next); setRowSelected(false); setInspector("fields");
   };
-  const selectRows = () => {
+  const rowDetailsRef = useRef<HTMLDetailsElement>(null);
+  const selectRows = (reveal = false) => {
     setField(null); setRowSelected(true); setInspector("properties");
+    if (!reveal) return;
+    requestAnimationFrame(() => {
+      const details = rowDetailsRef.current;
+      if (!details) return;
+      details.open = true;
+      const heading = details.querySelector("summary");
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: "nearest" });
+    });
   };
   const [backdropFields, setBackdropFields] = useState<Partial<Record<SalesOrderPageField, PrintRectangle>>>({});
   const [backdropLock, setBackdropLock] = useState<PrintRectangle | null>(null);
@@ -263,7 +273,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       {backdropColumns && <button type="button" className="nx-print-backdrop-columns" aria-label="Satır düzenini aç" aria-pressed={rowSelected}
         style={printRectangleStyle(backdropColumns)} disabled={disabled}
         {...dropProps("column", "columns", item => { if (item.kind === "column") moveColumn(item.id, null); })} onClick={() => {
-          selectRows();
+          selectRows(true);
         }} />}
       {pageFields.map(id => {
         const saved = design.pagePositions?.[id], rect = saved ?? backdropFields[id];
@@ -300,7 +310,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     </div>
     <aside className="nx-print-toolbox" aria-label="Tasarım araçları">
       <button type="button" title="Belge başlığını düzenle" aria-label="Belge başlığını seç" aria-pressed={field === "documentTitle"} onClick={() => { setPreview(false); editPrintTitle(); }}><FileText size={19} aria-hidden="true" /></button>
-      <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" aria-pressed={rowSelected} onClick={() => { setPreview(false); selectRows(); }}><TableProperties size={19} aria-hidden="true" /></button>
+      <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" aria-pressed={rowSelected} onClick={() => { setPreview(false); selectRows(true); }}><TableProperties size={19} aria-hidden="true" /></button>
       <button type="button" title="Belge alanları" aria-label="Belge alanlarını aç" onClick={() => { setPreview(false); selectField(null); }}><Database size={19} aria-hidden="true" /></button>
     </aside>
     <section className="nx-print-design-canvas" aria-label="Tasarım tuvali">
@@ -319,7 +329,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <div className="nx-print-design-palette" ref={fieldInspectorRef} hidden={inspector !== "fields"}>{fields}</div>
       <div className="nx-print-studio-properties" hidden={inspector !== "properties"}>
       <h3>Özellikler</h3>
-      {rowSelected && <details className="nx-print-inspector-group" open>
+      {rowSelected && <details ref={rowDetailsRef} className="nx-print-inspector-group" open>
         <summary>Satır düzeni</summary>
         <div className="nx-print-column-manager">
           <h4>Yazdırılan sütunlar <span>{design.lineColumns.length}</span></h4>
