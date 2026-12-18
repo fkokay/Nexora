@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Printer, X } from "lucide-react";
 import { api } from "../erpApi";
-import { buildCommercePrintHtml, preparePrintableDocument, printLabels, printTemplatePath, standardPrintTemplate, type PrintableDocument, type PrintKind, type PrintTemplate, type TemplateCollection } from "./commercePrint";
+import { buildCommercePrintHtml, preparePrintableDocument, printableCompanyTitle, printLabels, printTemplatePath, SALES_ORDER_COMPANY_TITLE_MAX, standardPrintTemplate, validSalesOrderCompanyTitle, type PrintableDocument, type PrintKind, type PrintTemplate, type TemplateCollection } from "./commercePrint";
 import { PrintLayoutDesigner } from "./PrintLayoutDesigner";
 import type { PrintBlock } from "./printBlockOrder";
-import { isSalesOrderDesign } from "./salesOrderDesign";
+import { isSalesOrderDesign, newSalesOrderDesign, type SalesOrderDesign } from "./salesOrderDesign";
 import "./commerce-print.css";
 
 function companyAdmin(token: string) {
@@ -80,13 +80,16 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
   const [templates, setTemplates] = useState<TemplateCollection | null>(null);
   const [selected, setSelected] = useState("");
   const [draft, setDraft] = useState<PrintTemplate | null>(null);
+  const [companyTitleText, setCompanyTitleText] = useState<string | undefined>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [companyName, setCompanyName] = useState(record.company);
+  const [companyProfileStatus, setCompanyProfileStatus] = useState<"loading" | "ready" | "unavailable">(record.company ? "ready" : "loading");
   const [designBlock, setDesignBlock] = useState<PrintBlock>("company");
   const editorFormId = useId();
+  const companyTitleNoteId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   const lock = useRef(false);
@@ -94,7 +97,18 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
   const standard = standardPrintTemplate(record.kind);
   const chosen = templates?.templates.find(({ id }) => id === selected) ?? standard;
   const layoutDesigner = !!draft && admin && record.kind === "sales-order";
-  const html = buildCommercePrintHtml({ ...record, company: companyName }, draft ?? chosen, layoutDesigner);
+  const printableRecord = { ...record, company: companyName };
+  const customTitle = companyTitleText === undefined ? null : validSalesOrderCompanyTitle(companyTitleText);
+  const invalidTitle = companyTitleText !== undefined && companyTitleText.trim() !== "" && customTitle === null;
+  const existingDesign = isSalesOrderDesign(draft?.salesOrderDesign) ? draft.salesOrderDesign : null;
+  let editable = draft;
+  if (draft && layoutDesigner && companyTitleText !== undefined && !invalidTitle && (existingDesign || customTitle)) {
+    const salesOrderDesign = { ...(existingDesign ?? newSalesOrderDesign()) };
+    if (customTitle) salesOrderDesign.companyTitle = customTitle;
+    else delete salesOrderDesign.companyTitle;
+    editable = { ...draft, salesOrderDesign };
+  }
+  const html = buildCommercePrintHtml(printableRecord, editable ?? chosen, layoutDesigner);
   // A new template/record preview replaces the old frame; never print an in-flight or stale document.
   const frameKey = useMemo(() => crypto.randomUUID(), [html]);
   const [loadedFrame, setLoadedFrame] = useState("");
@@ -119,10 +133,16 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
   }, [path, token, record.kind]);
 
   useEffect(() => {
-    if (record.company) return;
+    if (record.company) { setCompanyName(record.company); setCompanyProfileStatus("ready"); return; }
     const controller = new AbortController();
+    setCompanyName("");
+    setCompanyProfileStatus("loading");
     void api<{ legalName?: string }>("/api/tenant-company-profile/", token, { signal: controller.signal })
-      .then(value => { if (!controller.signal.aborted && typeof value?.legalName === "string") setCompanyName(value.legalName); }).catch(() => undefined);
+      .then(value => {
+        if (controller.signal.aborted) return;
+        if (typeof value?.legalName !== "string") { setCompanyProfileStatus("unavailable"); return; }
+        setCompanyName(value.legalName.trim()); setCompanyProfileStatus("ready");
+      }).catch(() => { if (!controller.signal.aborted) setCompanyProfileStatus("unavailable"); });
     return () => controller.abort();
   }, [record.company, token]);
   async function changeDefault() {
@@ -138,15 +158,19 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
   }
   async function saveDraft(event: React.FormEvent) {
     event.preventDefault();
-    if (lock.current || !draft || !templates || !admin || !draft.name.trim() || !draft.title.trim()) return;
+    if (lock.current || !editable || !templates || !admin || !editable.name.trim() || !editable.title.trim()) return;
+    if (layoutDesigner && invalidTitle) {
+      setError("Baskıdaki firma unvanına en fazla 200 karakterden oluşan düz metin girin.");
+      return;
+    }
+    const { id, ...values } = editable;
     lock.current = true;
-    const { id, ...values } = draft;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await api<PrintTemplate>(id ? path + "/" + encodeURIComponent(id) : path, token, { method: id ? "PUT" : "POST", body: JSON.stringify(values) });
       if (record.kind === "sales-order" && isSalesOrderDesign(values.salesOrderDesign)) {
         const current = result?.salesOrderDesign, requested = values.salesOrderDesign;
-        if (!isSalesOrderDesign(current) || (["headerFields", "footerFields", "lineColumns"] as const).some(key =>
+        if (!isSalesOrderDesign(current) || current.companyTitle !== requested.companyTitle || (["headerFields", "footerFields", "lineColumns"] as const).some(key =>
           current[key].length !== requested[key].length || current[key].some((item, index) => item !== requested[key][index])))
           throw new Error("Tasarımın sipariş alanları ve sütunları kayıtta doğrulanamadı.");
       }
@@ -155,22 +179,36 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
       setTemplates({ ...templates, templates: [...templates.templates.filter((item) => item.id !== result.id), result] });
       setSelected(result.id);
       setDraft(null);
+      setCompanyTitleText(undefined);
       setNotice("Firma tasarımı kaydedildi.");
     } catch (cause) { setError((cause as Error).message); }
     finally { lock.current = false; setBusy(false); }
   }
   const patch = (value: Partial<PrintTemplate>) => setDraft(current => current ? { ...current, ...value } : current);
   const preview = <iframe key={frameKey} ref={iframe} title="Belge baskı önizlemesi" sandbox="allow-same-origin allow-modals" srcDoc={html} onLoad={() => setLoadedFrame(frameKey)} />;
-  const designActions = <><button type="button" className="secondary" disabled={busy} onClick={() => setDraft(null)}>Vazgeç</button>
+  const openDraft = (value: PrintTemplate | null) => { setCompanyTitleText(undefined); setDraft(value); };
+  const changeSalesOrderDesign = (value: SalesOrderDesign | null) => {
+    const companyTitle = editable?.salesOrderDesign?.companyTitle;
+    patch({ salesOrderDesign: value ?? (companyTitle ? { ...newSalesOrderDesign(), companyTitle } : null) });
+  };
+  const designActions = <><button type="button" className="secondary" disabled={busy} onClick={() => openDraft(null)}>Vazgeç</button>
     <button type="submit" className="primary" disabled={busy} form={editorFormId}>Tasarımı kaydet</button></>;
   const editor = draft && <form id={editorFormId} onSubmit={(event) => void saveDraft(event)} className="nx-commerce-print-editor">
     <label>Firma tasarımı adı<input value={draft.name} required maxLength={80} disabled={busy} onChange={(event) => patch({ name: event.target.value })} /></label>
+    {layoutDesigner && <label data-selected={designBlock === "company" || undefined}>Baskıdaki firma unvanı
+      <input aria-label="Baskıdaki firma unvanı" value={companyTitleText ?? existingDesign?.companyTitle ?? ""} maxLength={SALES_ORDER_COMPANY_TITLE_MAX} aria-describedby={companyTitleNoteId}
+        placeholder={companyName || "Şablon için bir unvan yazın"} disabled={busy}
+        onChange={event => setCompanyTitleText(event.currentTarget.value)} />
+      <small id={companyTitleNoteId}>{companyName ? "Boş bırakırsanız kayıtlı firma unvanı kullanılır."
+        : companyProfileStatus === "loading" ? "Kayıtlı firma unvanı yükleniyor."
+        : companyProfileStatus === "unavailable" ? "Kayıtlı firma unvanı okunamadı." : "Kayıtlı firma unvanı bulunamadı."} Bu alan yalnızca bu şablonun baskısını değiştirir.</small>
+    </label>}
     <label>Baskı başlığı<input value={draft.title} required maxLength={120} disabled={busy} onChange={(event) => patch({ title: event.target.value })} /></label>
     <label data-selected={layoutDesigner && designBlock === "subtitle" || undefined}>Alt başlık<input value={draft.subtitle} maxLength={layoutDesigner ? 180 : 240} disabled={busy} onChange={(event) => patch({ subtitle: event.target.value })} /></label>
     <label data-selected={layoutDesigner && designBlock === "footer" || undefined}>Alt bilgi<textarea value={draft.footer} rows={2} maxLength={layoutDesigner ? 500 : 300} disabled={busy} onChange={(event) => patch({ footer: event.target.value })} /></label>
     <label>Yerleşim<select value={draft.layout} disabled={busy} onChange={(event) => patch({ layout: event.target.value as PrintTemplate["layout"] })}><option value="classic">Kurumsal</option><option value="modern">Modern</option><option value="compact">Kompakt</option></select></label>
     <label>Vurgu rengi<input type="color" value={draft.accentColor} disabled={busy} onChange={(event) => patch({ accentColor: event.target.value })} /></label>
-    {companyName && <label className="nx-commerce-print-check" data-selected={layoutDesigner && designBlock === "company" || undefined}><input type="checkbox" checked={draft.showLogo} disabled={busy} onChange={(event) => patch({ showLogo: event.target.checked })} /> Firma unvanını göster</label>}
+    {(layoutDesigner || companyName) && <label className="nx-commerce-print-check" data-selected={layoutDesigner && designBlock === "company" || undefined}><input type="checkbox" checked={draft.showLogo} disabled={busy} onChange={(event) => patch({ showLogo: event.target.checked })} /> Firma unvanını göster</label>}
     <label className="nx-commerce-print-check" data-selected={layoutDesigner && designBlock === "notes" || undefined}><input type="checkbox" checked={draft.showNotes} disabled={busy} onChange={(event) => patch({ showNotes: event.target.checked })} /> Açıklamayı göster</label>
     {!layoutDesigner && <div>{designActions}</div>}
   </form>;
@@ -187,8 +225,8 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
         </select>
       </label>
       {admin && templates && !draft && <>
-        <button type="button" className="secondary" disabled={busy} onClick={() => { setError(""); setNotice(""); setDraft({ ...chosen, id: "", name: "" }); }}>Firma tasarımı oluştur</button>
-        {selected && <button type="button" className="secondary" disabled={busy} onClick={() => { setError(""); setNotice(""); setDraft(chosen); }}>Tasarımı düzenle</button>}
+        <button type="button" className="secondary" disabled={busy} onClick={() => { setError(""); setNotice(""); openDraft({ ...chosen, id: "", name: "" }); }}>Firma tasarımı oluştur</button>
+        {selected && <button type="button" className="secondary" disabled={busy} onClick={() => { setError(""); setNotice(""); openDraft(chosen); }}>Tasarımı düzenle</button>}
         {(templates.defaultTemplateId ?? "") !== selected && <button type="button" className="secondary" disabled={busy} onClick={() => void changeDefault()}>Varsayılan yap</button>}
       </>}
       <button type="button" className="primary" disabled={!canPrint} onClick={() => { if (canPrint) iframe.current?.contentWindow?.print(); }}><Printer size={15} aria-hidden="true" /> Yazdır / PDF kaydet</button>
@@ -197,9 +235,9 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
     {error && <p className="alert inline-alert" role="alert">{error}{!templates && " Standart tasarımı kullanabilirsiniz."}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className={`nx-commerce-print-body${layoutDesigner ? " is-layout-design" : ""}`}>
-      {layoutDesigner && draft ? <>
-        <PrintLayoutDesigner template={draft} record={{ ...record, company: companyName }} disabled={busy} selected={designBlock} onSelect={setDesignBlock}
-          onChange={blockOrder => patch({ blockOrder })} onDesignChange={salesOrderDesign => patch({ salesOrderDesign })} properties={editor} actions={designActions}>{preview}</PrintLayoutDesigner>
+      {layoutDesigner && editable ? <>
+        <PrintLayoutDesigner template={editable} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy} selected={designBlock} onSelect={setDesignBlock}
+          onChange={blockOrder => patch({ blockOrder })} onDesignChange={changeSalesOrderDesign} properties={editor} actions={designActions}>{preview}</PrintLayoutDesigner>
       </> : <>{editor}{preview}</>}
     </div>
   </dialog>;

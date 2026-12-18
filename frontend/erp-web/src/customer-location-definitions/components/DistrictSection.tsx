@@ -185,7 +185,7 @@ export function DistrictGrid({
         </thead>
         <tbody>
           {districts.map((item) => (
-            <tr key={item.id} className={item.isActive ? undefined : "cld-inactive-row"}>
+            <tr key={item.id} className={item.isActive ? undefined : "is-inactive"}>
               {visibleFields.map((field) => (
                 <td key={field.key} className={`cld-district-cell--${field.key}`}>{renderCell(item, field.key)}</td>
               ))}

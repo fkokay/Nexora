@@ -234,7 +234,7 @@ describe("commercial print", () => {
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
     await dialog.findByText("Firma tasarımı kaydedildi.");
     const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT").map(call => JSON.parse(call[2].body));
-    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: ["documentNo"], footerFields: [], lineColumns: ["item", "quantity", "price", "total"] });
+    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: ["documentNo"], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], positions: { documentNo: { x: 0, y: 0, width: 48, height: 28 } } });
     fireEvent.click(dialog.getByText("Tasarımı düzenle"));
     fireEvent.click(dialog.getByText("Alan ve sütunları sıfırla"));
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
@@ -256,5 +256,48 @@ describe("commercial print", () => {
     expect(within(dialog).queryByLabelText("Firma tasarımı adı")).toBeNull();
     expect(within(dialog).queryByText("Firma tasarımı oluştur")).toBeNull();
     expect(api.mock.calls.filter((call) => call[2]?.method)).toHaveLength(0);
+  });
+
+  it("lets an admin enter a print-only company title without a company profile and preserves the layout when cleared", async () => {
+    const layout = { version: 1, headerFields: ["project"], footerFields: [], lineColumns: ["total", "item", "quantity", "price"] };
+    let saved = { ...standardPrintTemplate("sales-order"), id: "owned-design", name: "Firma şablonu", salesOrderDesign: layout };
+    api.mockImplementation(async (url: string, _token: string, options?: RequestInit) => {
+      if (url === "/api/tenant-company-profile/") return { legalName: "" };
+      if (options?.method === "PUT") return saved = { ...saved, ...JSON.parse(String(options.body)) };
+      return { kind: "sales-order", defaultTemplateId: saved.id, templates: [saved] };
+    });
+    render(<CommercePrintButton token="fixture" kind="sales-order" data={sample} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    const dialog = within(screen.getByRole("dialog", { hidden: true }));
+    fireEvent.click(await dialog.findByText("Tasarımı düzenle"));
+    const title = dialog.getByLabelText("Baskıdaki firma unvanı") as HTMLInputElement;
+    expect(title.value).toBe("");
+    expect(dialog.getByText(/Kayıtlı firma unvanı bulunamadı/)).toBeTruthy();
+    expect(dialog.getByLabelText("Firma unvanını göster")).toBeTruthy();
+    fireEvent.change(title, { target: { value: "  Delta Makine & Ticaret  " } });
+    expect(dialog.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Delta Makine &amp; Ticaret");
+    expect(api.mock.calls.some(call => call[2]?.method)).toBe(false);
+    fireEvent.click(dialog.getByText("Tasarımı kaydet"));
+    await dialog.findByText("Firma tasarımı kaydedildi.");
+    const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT");
+    expect(writes()[0][0]).toBe("/api/settings/document-print-templates/sales-order/owned-design");
+    expect(JSON.parse(writes()[0][2].body).salesOrderDesign).toEqual({ ...layout, companyTitle: "Delta Makine & Ticaret" });
+    fireEvent.click(dialog.getByText("Tasarımı düzenle"));
+    fireEvent.change(dialog.getByLabelText("Baskıdaki firma unvanı"), { target: { value: "" } });
+    fireEvent.click(dialog.getByText("Tasarımı kaydet"));
+    await dialog.findByText("Firma tasarımı kaydedildi.");
+    expect(JSON.parse(writes()[1][2].body).salesOrderDesign).toEqual(layout);
+    expect(dialog.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).not.toContain("Delta Makine");
+    expect(writes().every(call => call[0].startsWith("/api/settings/document-print-templates/sales-order/"))).toBe(true);
+  });
+
+  it("uses the registered company after a missing or invalid customization, without applying a sales title to invoices", () => {
+    const order = preparePrintableDocument("sales-order", sample, "Kayıtlı Firma A.Ş.")!;
+    const invoice = preparePrintableDocument("sales-invoice", sample, "Kayıtlı Firma A.Ş.")!;
+    const layout = { version: 1 as const, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"] as ["item", "quantity", "price", "total"] };
+    expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "Şablon Unvanı" } })).toContain("Şablon Unvanı");
+    expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "Geçersiz\u0001" } })).toContain("Kayıtlı Firma A.Ş.");
+    expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "<b>Düz metin</b>" } })).toContain("&lt;b&gt;Düz metin&lt;/b&gt;");
+    expect(buildCommercePrintHtml(invoice, { ...standardPrintTemplate("sales-invoice"), salesOrderDesign: { ...layout, companyTitle: "Şablon Unvanı" } })).not.toContain("Şablon Unvanı");
   });
 });

@@ -14,7 +14,7 @@ let completionPayload: any;
 let oeePayload: any;
 let capacityPayload: unknown;
 vi.mock("../commands/PageCommandsSlot",()=>({PageCommandsSlot:()=>null}));
-vi.mock("../authApi",()=>({authenticatedFetch:vi.fn(async(url:string,_token:string,init?:RequestInit)=>{
+vi.mock("../authApi",async importOriginal=>({...await importOriginal<typeof import("../authApi")>(),authenticatedFetch:vi.fn(async(url:string,_token:string,init?:RequestInit)=>{
   const method=init?.method??"GET";calls.push({url,method,body:init?.body?JSON.parse(String(init.body)):null});
   if(url.endsWith("/complete") && completionRequest) return completionRequest();
   if(url.startsWith("/api/manufacturing/operations")) return new Response(JSON.stringify(operationRows),{status:200});
@@ -275,7 +275,22 @@ describe("manufacturing workbench pages",()=>{
     const calendar=await screen.findByRole("region",{name:"Günlük kapasite tablosu"});
     fireEvent.click(await within(calendar).findByRole("button",{name:/WC-1 2026-11-30/}));
     const table=await screen.findByRole("table",{name:"Günlük tahsis kayıtları"});
-    expect(table.closest(".advanced-grid")).not.toBeNull();
+    const grid = table.closest<HTMLElement>(".advanced-grid")!;
+    const details = screen.getByRole("region", { name: "Günlük tahsisler" });
+    const legend = within(details).getByRole("complementary", { name: "Kapasite göstergesi" });
+    expect(details.querySelectorAll(".advanced-grid")).toHaveLength(1);
+    expect(grid.querySelector(".list-workspace-pager")).not.toBeNull();
+    expect(grid.querySelector(".list-workspace-settings-menu")).not.toBeNull();
+    expect(grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(legend).getAllByRole("listitem")).toHaveLength(4);
+    const refresh = screen.getByRole("button", { name: "Yenile" });
+    expect(refresh.closest(".list-workspace-pager-refresh")).not.toBeNull();
+    expect(refresh.textContent).toBe("");
+    const previous = calls.length;
+    fireEvent.click(refresh);
+    await waitFor(() => expect(calls.length).toBe(previous + 1));
+    expect(calls.at(-1)).toEqual({ url: calls.at(-2)?.url, method: "GET", body: null });
+    expect(await within(table).findByRole("button", { name: "UE-66" })).toBeTruthy();
     fireEvent.click(within(table).getByRole("button",{name:"UE-66"}));
     expect(onNavigate).toHaveBeenCalledWith("manufacturing-orders");
   });
@@ -303,7 +318,8 @@ describe("manufacturing workbench pages",()=>{
     fireEvent.click(empty);
     expect(document.activeElement).toBe(empty);
     expect(empty.getAttribute("aria-pressed")).toBe("true");
-    expect(details.getByRole("status").textContent).toBe("Seçili iş merkezi ve günde çizelgelenmiş operasyon yok.");
+    expect(details.getByText("Seçili iş merkezi ve günde çizelgelenmiş operasyon yok.").getAttribute("role")).toBe("status");
+    expect(details.getByRole("button", { name: "Yenile" }).closest(".list-workspace-pager-refresh")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /WC-1 2026-11-30/ }));
     await details.findByRole("button", { name: "UE-66" });
     fireEvent.change(date, { target: { value: "2027-01-01" } });
@@ -375,7 +391,7 @@ describe("manufacturing workbench pages",()=>{
     fireEvent.click(await screen.findByRole("option", { name: /WC-1/ }));
     expect(lastQuery().get("workCenterId")).toBe("wc1");
     await screen.findByRole("button", { name: /WC-1 2026-12-27/ });
-    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Kapasite süzgeçleri" })).getByRole("button", { name: "Sıfırla" }));
     expect(lastQuery().has("workCenterId")).toBe(false);
     expect((screen.getByLabelText("Tarih aralığı") as HTMLSelectElement).value).toBe("14");
     expect(calls.every(({ method }) => method === "GET")).toBe(true);

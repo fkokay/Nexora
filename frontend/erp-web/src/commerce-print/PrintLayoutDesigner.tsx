@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, GripVertical, RotateCcw } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
-import type { PrintTemplate, PrintableDocument } from "./commercePrint";
+import { printableCompanyTitle, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintStudio } from "./PrintStudio";
 import { movePrintBlock, nudgePrintBlock, printBlockBoundary, printBlocks, readPrintBlock, standardPrintBlockOrder, validPrintOrder, type PrintBlock, type PrintOrderItem } from "./printBlockOrder";
 import type { SalesOrderDesign } from "./salesOrderDesign";
@@ -20,7 +20,7 @@ export function PrintLayoutDesigner({ template, record, disabled, onChange, sele
   const [status, setStatus] = useState("");
   const boundary = order.indexOf(printBlockBoundary);
   const unavailable: Record<PrintBlock, string> = {
-    company: !template.showLogo ? "Gizli" : record.company ? "" : "Boş",
+    company: !template.showLogo ? "Gizli" : printableCompanyTitle(record, template) ? "" : "Boş",
     subtitle: template.subtitle.trim() ? "" : "Boş",
     notes: !template.showNotes ? "Gizli" : record.notes ? "" : "Boş",
     footer: template.footer.trim() ? "" : "Boş",

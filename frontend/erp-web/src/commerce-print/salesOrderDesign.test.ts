@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { buildCommercePrintHtml, preparePrintableDocument, standardPrintTemplate } from "./commercePrint";
+import { clampPrintRectangle, isSalesOrderDesign, newSalesOrderDesign, type SalesOrderDesign } from "./salesOrderDesign";
+
+const data = {
+  code: "SIP-37", orderDate: "2026-12-18", customerName: "Örnek Alıcı", currencyCode: "TRY",
+  subtotal: 300, discountTotal: 30, taxTotal: 54, grandTotal: 324,
+  lines: [{ stockCode: "M-01", stockName: "Parça", quantity: 3, unitCode: "ADET", unitPrice: 100, vatPercent: 20, lineTotal: 324 }],
+};
+
+describe("free sales order print design", () => {
+  it("renders exact saved geometry, size, total and detail fields for the same print artifact", () => {
+    const config: SalesOrderDesign = {
+      ...newSalesOrderDesign(),
+      paper: { widthMm: 230, heightMm: 160 }, companyTitle: "Örnek & <Firma>",
+      headerFields: ["companyName", "documentNo"], footerFields: ["grandTotal"],
+      lineColumns: ["item", "vatPercent", "quantity", "price", "total"],
+      positions: {
+        companyName: { x: 2, y: 8, width: 50, height: 18 },
+        documentNo: { x: 64, y: 38, width: 35, height: 28 },
+        grandTotal: { x: 65, y: 77, width: 30, height: 20 },
+      },
+    };
+    expect(isSalesOrderDesign(config)).toBe(true);
+    const printable = preparePrintableDocument("sales-order", data)!;
+    const html = buildCommercePrintHtml(printable, { ...standardPrintTemplate("sales-order"), salesOrderDesign: config });
+    const rendered = new DOMParser().parseFromString(html, "text/html");
+    expect(rendered.querySelector("style")?.textContent).toContain("@page{size:230mm 160mm;");
+    expect(rendered.querySelector('[data-field="documentNo"]')?.getAttribute("style")).toBe("left:64%;top:38%;width:35%;height:28%");
+    expect(rendered.querySelector('[data-field="companyName"] p')?.textContent).toBe("Örnek & <Firma>");
+    expect(rendered.querySelector("header")?.textContent).not.toContain("Örnek & <Firma>");
+    expect(rendered.querySelector("header")?.textContent).not.toContain("SIP-37");
+    expect(rendered.querySelector("body")?.textContent?.match(/SIP-37/g)).toHaveLength(1);
+    expect(rendered.querySelector('[data-field="grandTotal"] p')?.textContent).toBe("324 TRY");
+    expect(rendered.querySelector(".totals")?.textContent).not.toContain("Genel toplam");
+    expect([...rendered.querySelectorAll("th")].map(el => el.textContent)).toEqual(["#", "Stok / Hizmet", "KDV (%)", "Miktar / Birim", "Birim fiyat", "Tutar"]);
+    expect(rendered.querySelector("tbody tr")?.children[2].textContent).toBe("%20");
+  });
+
+  it("constrains rectangular placements, papers and selected columns", () => {
+    const design = newSalesOrderDesign();
+    expect(clampPrintRectangle({x: 110, y: -1, width: 40, height: 3})).toEqual({x: 60, y: 0, width: 40, height: 10});
+    expect(isSalesOrderDesign({ ...design, positions: { project: { x: 1, y: 2, width: 20, height: 10 } } })).toBe(false);
+    expect(isSalesOrderDesign({ ...design, paper: { widthMm: 595, heightMm: 100 } })).toBe(false);
+    expect(isSalesOrderDesign({ ...design, paper: { widthMm: 100, heightMm: 594 } })).toBe(true);
+    expect(isSalesOrderDesign({ ...design, lineColumns: ["item", "unit", "price", "total"] })).toBe(false);
+    expect(isSalesOrderDesign({ ...design, lineColumns: [...design.lineColumns, "taxAmount", "taxAmount"] })).toBe(false);
+  });
+});

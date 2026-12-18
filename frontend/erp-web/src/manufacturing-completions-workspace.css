@@ -45,6 +45,19 @@
 
 .production-completions-workspace .list-workspace-commands { flex-wrap: wrap; }
 .production-completions-heading-search { inline-size: min(350px, 45vw); }
+/* The shared heading search paints the frame and focus for both tabs. */
+#root .app-shell .production-completions-page .production-completions-heading-search .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  outline: none;
+  box-shadow: none !important;
+}
+.production-completions-heading-search .list-workspace-search > svg { flex: none; }
 .production-completions-tools {
   display: flex;
   flex-wrap: wrap;

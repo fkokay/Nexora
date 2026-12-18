@@ -10,6 +10,21 @@
 .setup-family-toolbar .page-shell-bar-left { gap: 4px; flex-wrap: wrap; flex: 0 1 auto; }
 .setup-family-header-search { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .setup-family-header-search .list-workspace-search { flex: 1 1 auto; min-width: 0; }
+
+/* The shared search wrapper owns the frame; the shell's generic input chrome
+   would otherwise add a taller box inside it and misalign the magnifier. */
+#root .app-shell .manufacturing-setup-families-page .setup-family-header-search .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  outline: none;
+  box-shadow: none !important;
+}
+.setup-family-header-search .list-workspace-search > svg { flex: none; }
 .setup-family-dialog {
   box-sizing: border-box;
   width: min(510px, calc(100% - 32px));

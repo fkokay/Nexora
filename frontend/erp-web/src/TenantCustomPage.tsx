@@ -52,6 +52,7 @@ import { orderDialogParts, orderGroupChildren } from "./page-templates/templateS
 import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Download, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { CommercePrintByIdButton } from "./commerce-print/CommercePrintButton";
+import { BulkWarehouseLocationAction, type BulkWarehouseLocation } from "./inventory/BulkWarehouseLocationAction";
 import type { PrintKind } from "./commerce-print/commercePrint";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
@@ -275,6 +276,11 @@ const personnelRowMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" 
   acDugmesi: { icon: SquarePen, menuGroup: { id: "personnel-card", title: "Personel kartı" } },
   "workspace-record-facts": { icon: Info, menuGroup: { id: "personnel-facts", title: "Bilgi" } },
 };
+const manufacturingOrderRowMenu = [
+  { id: "emirAcDugmesi", query: "emir", dialog: "emirPenceresi", label: "Görüntüle", icon: Eye, menuGroup: { id: "production-order", title: "Üretim emri" } },
+  { id: "rotaDugmesi", query: "operasyonlar", dialog: "rotaPenceresi", label: "Rota", icon: ListOrdered, menuGroup: { id: "production-order-details", title: "Ayrıntılar" } },
+  { id: "bilesenDugmesi", query: "bilesenler", dialog: "bilesenPenceresi", label: "Bileşenler", icon: ClipboardList, menuGroup: { id: "production-order-details", title: "Ayrıntılar" } },
+] as const;
 const stockRowMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
   detayKartiAc: { icon: Eye, menuGroup: { id: "stock-record", title: "Stok kartı" } },
   "workspace-edit": { icon: SquarePen, menuGroup: { id: "stock-record", title: "Stok kartı" } },
@@ -385,6 +391,7 @@ type PageRuntime = {
   compactSalesInvoice?: boolean;
   quoteWaitingFilterActive?: boolean;
   standardPersonnelRowMenu?: boolean;
+  standardManufacturingOrderRowMenu?: boolean;
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
   customerCardStandard?: boolean;
@@ -2213,6 +2220,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "goruntuleDugmesi"
           && runtime.queryById[queryName]?.operation === "disTicaret.dosya.listele";
         const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, 6);
+        const manufacturingOrderList = runtime.standardManufacturingOrderRowMenu === true && workspaceKind === "standard-list"
+          && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "emirAcDugmesi"
+          && runtime.queryById[queryName]?.operation === "uretim.emir.listele";
+        if (manufacturingOrderList) {
+          // The existing detail is not a record editor. Lifecycle writes stay in their existing commands.
+          rowActionKeys.unshift(...manufacturingOrderRowMenu.map(({ id }) => id).filter(id => !rowActionKeys.includes(id)));
+        }
         const personnelList = runtime.standardPersonnelRowMenu === true && workspaceKind === "standard-list"
           && component.id === "liste" && tableName === "liste" && runtime.queryById[queryName]?.operation === "ik.personel.listele";
         if (personnelList) {
@@ -2240,6 +2254,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             (runtime.rights.update !== true || !runtime.queryAllowed("ustKategoriKaydet"))) return [];
           const trade = foreignTradeList ? foreignTradeRowMenu.find(action => action.id === id) : undefined;
           const raw = button.props ?? {};
+          const manufacturingOrderAction = manufacturingOrderList ? manufacturingOrderRowMenu.find(action => action.id === id) : undefined;
+          if (manufacturingOrderAction && (runtime.rights.view !== true || !runtime.queryAllowed(manufacturingOrderAction.query)
+            || raw.actionType !== "openDialog" || raw.dialogId !== manufacturingOrderAction.dialog)) return [];
           if (trade) {
             const access = "access" in trade ? trade.access : undefined;
             if (!runtime.rights.view || !runtime.operationAllowed("disTicaret.dosya.getir") ||
@@ -2257,12 +2274,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             || (id === "acDugmesi" && (!runtime.rights.update || runtime.readOnly
               || resolvePath(runtime.scope, "kullanici.rol") !== "TenantAdmin" || !runtime.operationAllowed("ik.personel.guncelle"))));
           return [{
-            id, label: stockWorkspace && id === "detayKartiAc" ? "Görüntüle"
+            id, label: manufacturingOrderAction ? manufacturingOrderAction.label : stockWorkspace && id === "detayKartiAc" ? "Görüntüle"
               : (salesOrderList && id === "duzenleDugmesi" || personnelCard && id === "acDugmesi") ? "Düzenle"
               : textValue(buttonProps.text ?? buttonProps.label) || textValue(buttonProps.title) || "Eylem",
             ...(salesOrderList && (id === "acDugmesi" || id === "duzenleDugmesi")
               ? { icon: id === "acDugmesi" ? Eye : SquarePen } : {}),
             ...(trade ? { icon: trade.icon, menuGroup: foreignTradeRowMenuGroups[trade.group] } : {}),
+            ...(manufacturingOrderAction ? { icon: manufacturingOrderAction.icon, menuGroup: manufacturingOrderAction.menuGroup } : {}),
             visible: (row) => (!trade || (typeof row.id === "string" && !!row.id)) && conditionHolds(raw.visibleWhen, rowScope(row), true),
             disabled: (row) => blocked || personnelDenied ? NO_OPERATION_RIGHT : locked ? VIEW_MODE_REASON : conditionHolds(raw.disabledWhen, rowScope(row), false)
               ? interpolate(textValue(raw.disabledReason), rowScope(row)).trim() || BUTTON_UNAVAILABLE : null,
@@ -2502,7 +2520,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           hideExportCommand={runtime.depreciationRunWorkspace}
           dockWorkspaceExcel={dockedListExcel}
           viewportEmptyMessage={depreciationGrid}
-          rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} showRowActionsHeading={foreignTradeList} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} showRowActionsHeading={foreignTradeList || manufacturingOrderList} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
             ? (read) => runtime.registerVisibleGridColumns(component.id, read) : undefined}
           optionalColumnsRollout={idList(props.optionalColumnsRollout, 20)}
@@ -5571,6 +5589,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       : undefined,
     quoteWaitingFilterActive: supportsQuoteWaitingFilter(erpOperations.operations?.get(quoteWaitingOperation)),
     standardPersonnelRowMenu: !previewId && !onCanvas && page.source === "standard" && page.code === "@hr-employees",
+    standardManufacturingOrderRowMenu: !previewId && !onCanvas && page.source === "standard" && page.code === "@manufacturing-orders",
     recordGridFrame: !previewId && !onCanvas && !!recordBlocks,
     free: freeBlocks,
     scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
@@ -6288,7 +6307,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Older published category copies may still use the original default casing.
     const listTitle = pageTitle || (fixedAssetCategoryWorkspace && page.name === "Duran varlık kategorileri"
       ? "Duran Varlık Kategorileri" : page.name);
-    const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
+    const renderList = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={listTitle} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
@@ -6348,6 +6367,36 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
         </>} />;
+    const locationBulkStandard = !previewId && !onCanvas && systemScreenKey === "inventory-locations"
+      && page.source === "standard" && page.code === "@inventory-locations" && list.id === "konumListesi"
+      && listQueryId === "konumlar" && queryById.konumlar?.operation === "depo.konumlari"
+      && queryById.olustur?.operation === "depo.konum.olustur" && templateBar?.props?.newButton === "yeniKonumDugmesi"
+      && !runtime.readOnly && runtime.rights.view === true && runtime.rights.insert === true && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin";
+    const locationWarehouseId = locationBulkStandard ? recordIdOf(resolvePath(runtime.scope, "suzgec.warehouseId")) ?? "" : "";
+    const locationWarehouse = locationWarehouseId && runtime.states.depolar?.rows.find(row => recordIdOf(row.id) === locationWarehouseId);
+    const locationRowsReady = !!locationWarehouseId && !!listState?.ran && !listState?.loading && !listState?.error
+      && recordIdOf(listState.ranWith?.warehouseId) === locationWarehouseId;
+    const locationsForBulk: BulkWarehouseLocation[] = locationRowsReady ? listState!.rows.flatMap(row => {
+      const id = recordIdOf(row.id);
+      return !id || recordIdOf(row.warehouseId) !== locationWarehouseId || typeof row.code !== "string" || typeof row.name !== "string"
+        ? [] : [{ id, code: row.code, name: row.name, isActive: row.isActive === true }];
+    }) : [];
+    const locationBulkDisabled = !locationWarehouseId || !locationWarehouse ? "Önce bir depo seçin."
+      : locationWarehouse.isActive !== true ? "Pasif depoya konum eklenemez."
+      : !runtime.queryAllowed("olustur") || !runtime.queryAllowed("konumlar") ? NO_OPERATION_RIGHT
+      : !locationRowsReady ? "Depo konumlarının yüklenmesini bekleyin." : undefined;
+    const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) => !locationBulkStandard ? renderList(shellActions, commands)
+      : <BulkWarehouseLocationAction token={token} warehouseId={locationWarehouseId}
+        warehouseLabel={locationWarehouse ? [locationWarehouse.code, locationWarehouse.name].filter(Boolean).join(" · ") : ""}
+        locations={locationsForBulk} disabledReason={locationBulkDisabled}
+        onUncertain={() => runtime.rerun(["konumlar"])}
+        onSaved={(total) => { runtime.rerun(["konumlar"]); setActionStatus({ tone: "success", text: `${total} konum eklendi.` }); }}>
+        {(bulkAction) => {
+          const index = shellActions.findIndex(action => action.command === "new");
+          const position = index < 0 ? 0 : index + 1;
+          return renderList([...shellActions.slice(0, position), bulkAction, ...shellActions.slice(position)], commands);
+        }}
+      </BulkWarehouseLocationAction>;
     return <div className="list-template-page" ref={contentRef}>
       {templateBar ? <>
         {templateCommands(runtime, {

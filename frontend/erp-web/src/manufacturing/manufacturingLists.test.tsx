@@ -21,6 +21,7 @@ import ManufacturingCapacityPage from '../ManufacturingCapacityPage';
 import { orderNextStep, orderPageFigures, orderStatusTag } from './orderList';
 import type { ManufacturingOrder } from './types';
 import { commandReason } from '../action-bar/commandReason';
+import { authenticatedFetch } from '../authApi';
 
 const op = (id: string, status: string, scheduled: boolean, extra: Record<string, unknown> = {}) => ({
   id, sequence: 10, workCenterId: 'wc1', workCenterCode: 'WC-01', workCenterName: 'Dolum hattı', setupMinutes: 10, runMinutes: 50,
@@ -658,7 +659,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Planlama deposu' }));
     fireEvent.click(await screen.findByRole('option', { name: /D03.*Üretim Deposu/ }));
-    const stock = await screen.findByRole('button', { name: 'Stok kartı' });
+    const stock = await within(screen.getByRole('group', { name: 'Talep 1' })).findByRole('button', { name: 'Stok kartı' });
     fireEvent.click(stock);
     const item = await screen.findByRole('option', { name: /MAM-01.*Domates salçası/ });
     fireEvent.click(item);
@@ -669,20 +670,41 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     const compute = screen.getByRole('button', { name: 'Planı hesapla ve kaydet' });
     await waitFor(() => expect(compute.hasAttribute('disabled')).toBe(false));
     fireEvent.submit(compute.closest('form')!);
-    const table = await screen.findByRole('table', { name: 'Malzeme ihtiyaçları' });
-    expect(within(table).getByText('HMD-45')).toBeTruthy();
+    expect(await screen.findByText('HMD-45')).toBeTruthy();
     expect(writes).toEqual([{ method: 'POST', path: '/api/manufacturing/mrp/plan', body: {
       warehouseId: 'w1', planDate: mrpDate, demand: [{ stockItemId: 'st1', quantity: 12, requiredByDate: mrpDate }], includeOpenSalesOrders: true,
     } }]);
     expect((screen.getByRole('combobox', { name: 'Kaydedilmiş planlar' }) as HTMLSelectElement).value).toBe(mrpId);
-    const convert = screen.getByRole('button', { name: 'Seçili önerileri dönüştür' });
-    expect(convert.hasAttribute('disabled')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Önerileri uygulamaya hazırla' }));
-    await waitFor(() => expect(convert.hasAttribute('disabled')).toBe(false));
+    const result = within(screen.getByRole('region', { name: 'Plan sonucu' }));
+    const reload = result.getByRole('button', { name: 'Yenile' });
+    const savedReads = () => vi.mocked(authenticatedFetch).mock.calls.filter(([url, , init]) =>
+      url === `/api/manufacturing/mrp/plans/${mrpId}` && (!init?.method || init.method === 'GET')).length;
+    const beforeReload = savedReads();
+    await waitFor(() => expect(reload.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(reload);
+    await waitFor(() => expect(savedReads()).toBe(beforeReload + 1));
+    await waitFor(() => expect(reload.hasAttribute('disabled')).toBe(false));
+    expect(writes).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Seçili önerileri dönüştür' })).toBeNull();
+    const prepare = result.getByRole('button', { name: 'Hazırla' });
+    fireEvent.click(prepare);
+    const modal = within(await screen.findByRole('dialog', { name: 'Önerileri uygulamaya hazırla' }));
+    fireEvent.click(modal.getByRole('checkbox', { name: /MAM-01/ }));
+    expect(modal.getByRole('button', { name: 'Seçili önerileri dönüştür' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(modal.getByRole('button', { name: 'Vazgeç' }));
+    expect(screen.queryByRole('dialog', { name: 'Önerileri uygulamaya hazırla' })).toBeNull();
+    expect(document.activeElement).toBe(prepare);
+    expect(writes).toHaveLength(1);
+    fireEvent.click(prepare);
+    const reopened = within(await screen.findByRole('dialog', { name: 'Önerileri uygulamaya hazırla' }));
+    expect((reopened.getByRole('checkbox', { name: /MAM-01/ }) as HTMLInputElement).checked).toBe(true);
+    const convert = reopened.getByRole('button', { name: 'Seçili önerileri dönüştür' });
+    expect(convert.hasAttribute('disabled')).toBe(false);
     expect(writes).toHaveLength(1);
     fireEvent.click(convert);
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes[1]).toMatchObject({ method: 'POST', path: `/api/manufacturing/mrp/plans/${mrpId}/convert`, body: { confirm: true, lines: [{ lineIndex: 0, billOfMaterialId: null }] } });
+    await waitFor(() => expect(result.queryByRole('button', { name: 'Hazırla' })).toBeNull());
   }, 30000);
 });
 

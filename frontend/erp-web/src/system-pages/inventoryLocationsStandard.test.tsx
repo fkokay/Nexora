@@ -39,12 +39,15 @@ const location = (id: string, code: string, name: string, parentLocationId: stri
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
 let operations: Operation[] = catalog.operations;
+let addedLocations: ReturnType<typeof location>[] = [];
+let firstRackBlock: string | undefined;
+let bulkReply: ((created: ReturnType<typeof location>[]) => unknown) | undefined;
 
 function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/warehouses') return [{ id: W1, code: 'MRK', name: 'Merkez', isActive: true, rowVersion: 'w1' }, { id: W2, code: 'YDK', name: 'Yedek', isActive: true, rowVersion: 'w2' }];
-    if (path === `/api/warehouses/${W1}/locations`) return [location(L1, 'A-01', 'Raf A'), location(L2, 'A-01-03', 'Raf A göz 3', L1)];
+    if (path === `/api/warehouses/${W1}/locations`) return firstRackBlock ? [] : [location(L1, 'A-01', 'Raf A'), location(L2, 'A-01-03', 'Raf A göz 3', L1), ...addedLocations];
     if (path === `/api/warehouses/${W2}/locations`) return [];
     if (/^\/api\/warehouses\/[^/]+\/locations\/[^/]+\/balances$/.test(path)) {
       return { id: L1, warehouseId: W1, code: 'A-01', name: 'Raf A', asOfDate: '2026-11-19',
@@ -56,6 +59,15 @@ function respond(url: string, method: string, body?: string): unknown {
     }
   } else {
     const parsed = body ? JSON.parse(body) as Record<string, unknown> : {};
+    if (path === `/api/warehouses/${W1}/locations/bulk` && method === 'POST') {
+      if (firstRackBlock) throw Object.assign(new Error(firstRackBlock), { status: 409 });
+      const items = parsed.items as { code: string; name: string; parentLocationId?: string; parentCode?: string }[];
+      const ids = new Map(items.map((item, i) => [item.code, `bbbbbbbb-0000-0000-0000-0000000000${String(i + 10)}`]));
+      const created = items.map(item => location(ids.get(item.code)!, item.code, item.name,
+        item.parentCode ? ids.get(item.parentCode) ?? null : item.parentLocationId ?? null));
+      addedLocations = [...addedLocations, ...created];
+      return bulkReply?.(created) ?? { created };
+    }
     if (path === `/api/warehouses/${W1}/locations` && method === 'POST') return { ...location(NEW, String(parsed.code), String(parsed.name)), parentLocationId: parsed.parentLocationId ?? null };
     if (/^\/api\/warehouses\/[^/]+\/locations\/[^/]+$/.test(path) && method === 'PUT') {
       return { ...location(path.split('/')[5], String(parsed.code), String(parsed.name), (parsed.parentLocationId as string | null) ?? null, parsed.isActive !== false), rowVersion: 'rv-new' };
@@ -119,7 +131,7 @@ const moreItem = async (name: RegExp) => {
 };
 
 beforeEach(() => {
-  calls = []; operations = catalog.operations; api.mockReset();
+  calls = []; operations = catalog.operations; addedLocations = []; bulkReply = undefined; firstRackBlock = undefined; api.mockReset();
   localStorage.clear();
 });
 afterEach(() => {
@@ -129,6 +141,101 @@ afterEach(() => {
 });
 
 describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
+  it('registers racks and earlier-listed child locations in one scoped batch, then refreshes only location rows', async () => {
+    await openOn();
+    const bulk = screen.getByRole('button', { name: 'Toplu konum ekle' });
+    expect(command('new').compareDocumentPosition(bulk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(bulk);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Toplu konum ekle' }, T));
+    expect(dialog.getByText('MRK · Merkez')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Liste yapıştır' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Yapıştırılacak liste' }), { target: { value: 'A-01\tTekrar\nYENİ-01\tRaf' } });
+    expect(dialog.getByText('Bu kod seçili depoda zaten kayıtlı.')).toBeTruthy();
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Kaydet' }).disabled).toBe(true);
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Yapıştırılacak liste' }), { target: { value: 'R-81-01\tGöz 1\tR-81\nR-81\tRaf 81' } });
+    const before = gets(`/api/warehouses/${W1}/locations`).length;
+    const reconciliation = gets(`/api/warehouses/${W1}/location-reconciliation`).length;
+    expect(writes()).toEqual([]);
+    const save = dialog.getByRole('button', { name: 'Kaydet' });
+    fireEvent.click(save); fireEvent.click(save);
+    await screen.findByText('2 konum eklendi.', {}, T);
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0].url).toBe(`/api/warehouses/${W1}/locations/bulk`);
+    expect(JSON.parse(writes()[0].body!)).toEqual({ items: [
+      { code: 'R-81-01', name: 'Göz 1', parentCode: 'R-81' }, { code: 'R-81', name: 'Raf 81' },
+    ] });
+    await waitFor(() => expect(gets(`/api/warehouses/${W1}/locations`).length).toBe(before + 1), T);
+    expect(gets(`/api/warehouses/${W1}/location-reconciliation`).length).toBe(reconciliation);
+    expect(gets(`/api/warehouses/${W2}/locations`)).toEqual([]);
+  });
+
+  it('previews generated racks and their positions, lets cancel write nothing, and hides the feature from TenantUser', async () => {
+    await openOn();
+    fireEvent.click(screen.getByRole('button', { name: 'Toplu konum ekle' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Toplu konum ekle' }, T));
+    for (const [label, value] of [['Kod ön eki', 'R-'], ['Başlangıç', '04'], ['Bitiş', '05'], ['Konum adı ön eki', 'Raf'], ['Raf başına alt konum (isteğe bağlı)', '2']]) {
+      fireEvent.change(dialog.getByRole('textbox', { name: label }), { target: { value } });
+    }
+    expect(dialog.getByText('6 / 200 konum')).toBeTruthy();
+    expect(dialog.getByText('R-05-02')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Vazgeç' }));
+    expect(writes()).toEqual([]);
+    cleanup();
+    await openOn(W1, 'TenantUser');
+    expect(screen.queryByRole('button', { name: 'Toplu konum ekle' })).toBeNull();
+  });
+  it('accepts a server-canonicalized Unicode location code without retrying', async () => {
+    bulkReply = (created) => ({ created: created.map(item => ({ ...item, code: 'ẞ-1' })) });
+    await openOn();
+    fireEvent.click(screen.getByRole('button', { name: 'Toplu konum ekle' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Toplu konum ekle' }, T));
+    fireEvent.click(dialog.getByRole('button', { name: 'Liste yapıştır' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Yapıştırılacak liste' }), { target: { value: 'ß-1\tRaf' } });
+    expect(dialog.getByText('ß-1')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Kaydet' }));
+    await screen.findByText('1 konum eklendi.', {}, T);
+    expect(writes()).toHaveLength(1);
+    expect(JSON.parse(writes()[0].body!).items[0].code).toBe('ß-1');
+  });
+  it('refreshes the current depot after an ambiguous successful reply and prevents retry in the open dialog', async () => {
+    bulkReply = () => ({ created: [] });
+    await openOn();
+    const before = gets(`/api/warehouses/${W1}/locations`).length;
+    fireEvent.click(screen.getByRole('button', { name: 'Toplu konum ekle' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Toplu konum ekle' }, T));
+    fireEvent.click(dialog.getByRole('button', { name: 'Liste yapıştır' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Yapıştırılacak liste' }), { target: { value: 'R-81\tRaf' } });
+    const save = dialog.getByRole<HTMLButtonElement>('button', { name: 'Kaydet' });
+    fireEvent.click(save);
+    await dialog.findByText(/Kaydın tamamlandığı doğrulanamadı/, {}, T);
+    await waitFor(() => expect(gets(`/api/warehouses/${W1}/locations`).length).toBe(before + 1), T);
+    expect(gets(`/api/warehouses/${W2}/locations`)).toEqual([]);
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(writes()).toHaveLength(1);
+  });
+  it('keeps the proposed rack hierarchy visible when the first-rack safety check rejects saving', async () => {
+    firstRackBlock = 'Depoda açık bir depo sayımı var. Önce sayımı tamamlayın veya iptal edin.';
+    setPageParams(KEY, { warehouseId: W1 });
+    setup();
+    const bulk = await screen.findByRole<HTMLButtonElement>('button', { name: 'Toplu konum ekle' }, T);
+    await waitFor(() => expect(bulk.disabled).toBe(false), T);
+    fireEvent.click(bulk);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Toplu konum ekle' }, T));
+    expect(dialog.getByText(/İlk rafları eklemeden önce açık depo sayımı/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Liste yapıştır' }));
+    const paste = dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Yapıştırılacak liste' });
+    const sheet = 'RAF-01-01\tGöz\tRAF-01\nRAF-01\tRaf';
+    fireEvent.change(paste, { target: { value: sheet } });
+    const before = gets(`/api/warehouses/${W1}/locations`).length;
+    fireEvent.click(dialog.getByRole('button', { name: 'Kaydet' }));
+    await dialog.findByText(firstRackBlock, {}, T);
+    expect(paste.value).toBe(sheet);
+    expect(dialog.getByText('2 / 200 konum')).toBeTruthy();
+    expect(writes()).toHaveLength(1);
+    expect(gets(`/api/warehouses/${W1}/locations`)).toHaveLength(before);
+    expect(addedLocations).toHaveLength(0);
+  });
   it('resets the selected warehouse to the first configured option rather than clearing it', async () => {
     localStorage.setItem(`nexora.filterBar.t1.@${KEY}.suzgec`, JSON.stringify({ search: '', values: { warehouseId: W2 } }));
     setup();

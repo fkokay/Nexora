@@ -9,29 +9,21 @@
  color:var(--nx-text)!important;box-shadow:none;font-size:12px;font-weight:620;white-space:nowrap;
 }
 #root .app-shell .maturity-workspace .maturity-control:hover:not(:disabled) {border-color:var(--nx-field-hover-line,var(--nx-line));}
-#root .app-shell .maturity-workspace .maturity-run {
- padding-inline:11px;border-color:var(--nx-brand-accent);background:var(--nx-brand-accent)!important;
- color:var(--nx-brand-ink)!important;font-weight:730;
-}
-#root .app-shell .maturity-workspace .maturity-run:hover:not(:disabled) {
- background:color-mix(in srgb,var(--nx-brand-accent) 86%,var(--nx-brand-ink))!important;
-}
-.maturity-run kbd {padding:1px 4px;border:1px solid currentColor;border-radius:4px;font:10px var(--nx-font-mono);}
 .maturity-body {display:grid;grid-template-columns:224px minmax(0,1fr);gap:16px;align-items:start;min-width:0;}
 .maturity-body[data-params-open="false"] {grid-template-columns:minmax(0,1fr);}
 #root .app-shell .maturity-params {
  display:grid;gap:12px;padding:12px;border:1px solid var(--nx-line);border-radius:7px;background:var(--nx-surface);box-shadow:none;
 }
 #root .app-shell .maturity-params[hidden] {display:none;}
-.maturity-param-head,.maturity-section-head,.maturity-grid-tools,.maturity-views {
+.maturity-param-head {
  display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;
 }
 .maturity-param-head {padding-bottom:8px;border-bottom:1px solid var(--nx-line);}
-#root .app-shell .maturity-workspace :is(.maturity-param-head,.maturity-section-head) h2 {
+#root .app-shell .maturity-workspace :is(.maturity-param-head, .maturity-grid-section) > h2 {
  margin:0;color:var(--nx-text);font-size:14px;font-weight:690;
 }
 #root .app-shell .maturity-param-head .maturity-control {min-height:27px;padding:0 6px;font-size:11px;}
-.maturity-params p,.maturity-section-head p {margin:0;color:var(--nx-muted);font-size:11px;line-height:1.55;}
+.maturity-params p,.maturity-aging-tools {margin:0;color:var(--nx-muted);font-size:11px;line-height:1.55;}
 .maturity-direction > span {display:block;margin-bottom:6px;font-size:12px;font-weight:650;}
 #root .app-shell .maturity-direction .list-v2-chips {display:flex;flex-wrap:wrap;gap:5px;}
 #root .app-shell .maturity-direction .list-v2-chip {
@@ -45,55 +37,38 @@
 .maturity-results {display:grid;gap:15px;min-width:0;}
 .maturity-meta {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:26px;color:var(--nx-muted);font-size:12px;}
 .maturity-meta b {color:var(--nx-text);}
-.maturity-section {display:grid;gap:7px;min-width:0;}
-.maturity-section-head {flex-wrap:wrap;min-height:24px;}
-#root .app-shell .maturity-workspace .maturity-grid.tenant-page-data-grid {
- min-width:0;padding:0;overflow:visible;border:1px solid var(--nx-line);border-radius:7px;background:var(--nx-surface);
+/* Both result sections start at the report column edge. Their own list frame is
+   the only border; the retired .maturity-section added 20px of inner padding. */
+.maturity-grid-section { display: grid; gap: 7px; min-width: 0; }
+#root .app-shell .maturity-workspace .maturity-native-grid { min-width: 0; margin: 0; padding: 0; }
+#root .app-shell .maturity-workspace .maturity-native-grid .list-workspace { height: auto; grid-template-rows: auto; }
+/* Stacked report grids size to their own content, unlike a single full-height
+   list. A zero flex-basis would collapse both table bodies in this layout. */
+#root .app-shell .maturity-workspace .maturity-native-grid .list-workspace-results
+  :is(.list-template-main, .list-template-list, .advanced-grid:not(.is-fullscreen)) { flex: 0 0 auto; }
+#root .app-shell .maturity-workspace .maturity-native-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
+  height: auto; max-height: 370px; flex: 0 0 auto; overflow: auto; overscroll-behavior-inline: contain;
 }
-#root .app-shell .maturity-grid-tools {
- min-height:44px;padding:5px 8px;border-bottom:1px solid var(--nx-line);border-radius:6px 6px 0 0;
- background:var(--nx-table-head);color:var(--nx-muted);font-size:11px;
+#root .app-shell .maturity-workspace .maturity-native-grid .advanced-grid:not(.is-fullscreen) table .num {
+  text-align: end; font-variant-numeric: tabular-nums;
 }
-.maturity-views {justify-content:flex-end;}
-#root .app-shell .maturity-grid-tools .maturity-control {min-height:31px;}
-#root .app-shell .maturity-invoice-tools .list-workspace-search {
- display:flex;min-width:0;width:min(310px,100%);min-height:33px;align-items:center;gap:7px;padding:0 8px;
- border:1px solid var(--nx-line);border-radius:var(--nx-radius-control);background:var(--nx-surface);color:var(--nx-muted);
+.maturity-native-grid .page-shell-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+#root .app-shell .maturity-native-grid .maturity-invoice-tools .list-workspace-search { flex: 0 1 350px; min-width: 0; min-height: 33px; }
+#root .app-shell .maturity-native-grid .maturity-invoice-tools .list-workspace-search > input[type="search"] {
+  min-height: 0; padding: 0; border: 0 !important; outline: none !important; background: transparent !important; box-shadow: none !important;
 }
-#root .app-shell .maturity-invoice-tools .list-workspace-search:focus-within {
- outline:2px solid var(--nx-field-focus-line,var(--nx-brand-focus));outline-offset:-1px;
+#root .app-shell .maturity-native-grid .maturity-invoice-tools > button { flex: none; }
+#root .app-shell .maturity-aging-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar {
+  min-height: 0; padding: 0; border: 0; background: transparent;
 }
-#root .app-shell .maturity-invoice-tools .list-workspace-search > input[type="search"] {
- flex:1;min-width:0;min-height:0;padding:0;border:0!important;background:transparent!important;
- color:var(--nx-text)!important;box-shadow:none!important;outline:none!important;font-size:12px!important;
+#root .app-shell .maturity-aging-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar:not(:has(.advanced-grid-filters-menu[open])),
+#root .app-shell .maturity-aging-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar > :not(.advanced-grid-filters-menu[open]),
+#root .app-shell .maturity-aging-grid .advanced-grid:not(.is-fullscreen) .advanced-grid-filters-menu > summary { display: none; }
+/* The first pager sits high on this two-table page: open its menu below rather
+   than sending the top of the menu offscreen above the report. */
+#root .app-shell .maturity-aging-grid .list-workspace-settings-menu[open] > .list-workspace-appearance {
+  inset: calc(100% + 6px) 0 auto auto !important;
 }
-.maturity-aging-view,.maturity-invoice-settings {position:relative;}
-.maturity-aging-view > summary {list-style:none;cursor:pointer;}
-.maturity-aging-view > summary::-webkit-details-marker {display:none;}
-.maturity-aging-popover {
- position:absolute;z-index:14;inset:calc(100% + 6px) 0 auto auto;display:grid;gap:5px;
- width:min(350px,calc(100vw - 28px));padding:8px;border:1px solid var(--nx-line);border-radius:7px;background:var(--nx-surface);
-}
-.maturity-aging-popover .advanced-grid-toolbar.is-external {justify-content:flex-start;flex-wrap:wrap;padding:0;border:0;background:transparent;}
-.maturity-aging-popover .advanced-grid-count {display:none;}
-.maturity-aging-popover .advanced-grid-filters-menu .advanced-grid-popover {max-width:min(320px,calc(100vw - 35px));}
-.maturity-invoice-settings .list-workspace-appearance,.maturity-aging-settings .list-workspace-appearance {
- inset:calc(100% + 5px) 0 auto auto!important;
-}
-#root .app-shell .maturity-workspace .maturity-invoice-settings .list-workspace-settings-menu > summary {
- min-height:31px;padding:0 8px;border:1px solid var(--nx-line);background:var(--nx-surface);font-size:12px;
-}
-.maturity-invoice-settings .list-workspace-settings-menu > summary > svg:first-child {width:14px;}
-.maturity-invoice-settings .list-workspace-settings-menu > summary::before {content:"Görünüm";order:1;}
-.maturity-invoice-settings .list-workspace-settings-menu > summary > svg:last-child {order:2;}
-.maturity-aging-settings .list-workspace-settings-menu > summary {width:fit-content;}
-#root .app-shell .maturity-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
- min-height:0;max-height:none;overflow-x:auto;overscroll-behavior-inline:contain;
-}
-#root .app-shell .maturity-grid .advanced-grid:not(.is-fullscreen) table :is(th,td) {height:var(--dg-row-h,35px);white-space:nowrap;}
-#root .app-shell .maturity-grid .advanced-grid:not(.is-fullscreen) table .num {text-align:end;font-variant-numeric:tabular-nums;}
-#root .app-shell .maturity-grid .list-workspace-pager {border-top:1px solid var(--nx-line);border-radius:0 0 6px 6px;}
-.maturity-scroll-hint {display:none;color:var(--nx-muted);font-size:10px;white-space:nowrap;}
 @media(max-width:860px) { .maturity-body {grid-template-columns:180px minmax(0,1fr);} }
 @media(max-width:670px) {
  .maturity-body {grid-template-columns:minmax(0,1fr);gap:11px;}
@@ -101,7 +76,4 @@
  #root .app-shell .maturity-heading .nx-page-heading__actions {justify-content:space-between;width:100%;}
  #root .app-shell .maturity-heading .nx-page-heading__title h1 {font-size:22px;}
  #root .app-shell .maturity-params {gap:8px;padding:9px;}
- .maturity-scroll-hint {display:inline;}
- .maturity-invoice-tools {flex-wrap:wrap;}
- #root .app-shell .maturity-invoice-tools .list-workspace-search {width:100%;}
 }
