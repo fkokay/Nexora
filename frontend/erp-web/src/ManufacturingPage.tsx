@@ -32,11 +32,10 @@ import {
 } from "lucide-react";
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
 import { DocumentStatusFlow } from "./document-page/DocumentStatusFlow";
-import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import { SearchMultiSelect } from "./custom-page/SearchSelectControl";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import ManufacturingPageHeader from "./manufacturing/components/ManufacturingPageHeader";
-import { MrpResultToolbar } from "./manufacturing/components/MrpResultToolbar";
+import { MrpResultGrid, type MrpLine } from "./manufacturing/components/MrpResultGrid";
 import {
   StickyFormBar,
   ToolbarMoreMenu,
@@ -159,30 +158,6 @@ type SetupRule = {
   isTransitionAllowed: boolean;
 };
 type SetupFamilyOption = { code: string; name: string; isActive: boolean };
-type MrpLine = {
-  stockItemId: string;
-  stockCode: string;
-  stockName: string;
-  unitCode: string;
-  level: number;
-  grossRequirement: number;
-  onHand: number;
-  reserved: number;
-  fromOnHand: number;
-  fromOpenPurchaseOrders: number;
-  fromOpenManufacturingOrders: number;
-  netRequirement: number;
-  recommendation: string;
-  issue: string | null;
-  sources: string[];
-  requiredByDate: string;
-  recommendedOrderDate: string;
-  sourceSalesOrder?: {
-    salesOrderId: string;
-    salesOrderLineNumber: number;
-    salesOrderCode: string;
-  } | null;
-};
 type MrpPlan = {
   planId?: string;
   warehouseId: string;
@@ -234,11 +209,6 @@ const defaultWorkCenterFields: ScreenViewField[] = [
   { key: "status", label: "Durum", visible: true, position: 5 },
   { key: "shift", label: "Vardiya", visible: false, position: 6 },
 ];
-const MRP_COLUMN_WIDTHS: Readonly<Record<string, number>> = {
-  stockItem: 218, level: 88, grossRequirement: 109, onHandAndReserved: 136,
-  openPurchaseOrders: 138, openManufacturingOrders: 113, netRequirement: 106,
-  requiredByDate: 112, recommendedOrderDate: 194, recommendation: 100,
-};
 const WORK_CENTER_COLUMN_WIDTHS: Readonly<Record<string, number>> = {
   code: 120, name: 200, capacityMinutesPerDay: 144, laborCostPerHourBase: 116,
   overheadCostPerHourBase: 150, status: 90, shift: 118,
@@ -674,9 +644,6 @@ export default function ManufacturingPage({
     [purchaseRequestFieldValues, setPurchaseRequestFieldValues] = useState<
       Record<string, string>
     >({});
-  const mrpGridTools = useRef<GridPageTools | null>(null);
-  const mrpGridExports = useRef<GridExportActions | null>(null);
-  const [mrpCountHost, setMrpCountHost] = useState<HTMLDivElement | null>(null);
   const filledMrpDemands = mrpDemands.filter(
     (x) => x.stockItemId && x.requiredByDate,
   );
@@ -5174,96 +5141,10 @@ export default function ManufacturingPage({
                   Kaydedilmiş plan {mrpPlan.planId?.slice(0, 8)} · Açık satış
                   siparişleri dahil. {mrpPlan.supplyCaveat}
                 </p>
-                {mrpPlan.lines.length === 0 ? (
-                  <div className="mrp-result-frame">
-                    <MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows={false} />
-                    <p className="mrp-empty-state">Karşılanmamış malzeme ihtiyacı bulunamadı.</p>
-                  </div>
-                ) : (
-                  <div className="mrp-result-frame">
-                    <AdvancedDataGrid
-                      hideSearch
-                      hideExport
-                      hideExportCommand
-                      hideFooter
-                      externalPagination
-                      enableRowSelection={false}
-                      fillColumns
-                      countContainer={mrpCountHost}
-                      gridId="manufacturing-mrp-lines"
-                      aria-label="Malzeme ihtiyaçları"
-                      pageToolsRef={mrpGridTools}
-                      exportActionsRef={mrpGridExports}
-                      toolbarLeading={<MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows />}
-                      {...screenViewGridDefaults(visibleMrpFields, field => MRP_COLUMN_WIDTHS[field.key] ?? 116)}
-                    >
-                      <thead>
-                        <ScreenViewGroupHeader fields={visibleMrpFields} />
-                        <tr>
-                          {visibleMrpFields.map((field) => (
-                            <th key={field.key}>{field.label}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {mrpPlan.lines.map((x, i) => (
-                          <tr
-                            key={`${x.stockItemId}-${x.level}-${i}-${x.requiredByDate}`}
-                          >
-                            {visibleMrpFields.map((field) => (
-                              <td key={field.key}>
-                                {field.key === "stockItem" ? (
-                                  <>
-                                    <span
-                                      className="mrp-item"
-                                      style={{ paddingLeft: `${x.level * 18}px` }}
-                                    >
-                                      <b>{x.stockCode}</b>
-                                      <small>{x.stockName}</small>
-                                    </span>
-                                    {x.issue && (
-                                      <small className="mrp-issue">
-                                        {x.issue}
-                                      </small>
-                                    )}
-                                  </>
-                                ) : field.key === "level" ? (
-                                  x.level
-                                ) : field.key === "grossRequirement" ? (
-                                  `${x.grossRequirement.toLocaleString("tr-TR")} ${x.unitCode}`
-                                ) : field.key === "onHandAndReserved" ? (
-                                  `${x.fromOnHand.toLocaleString("tr-TR")} / ${x.reserved.toLocaleString("tr-TR")}`
-                                ) : field.key === "openPurchaseOrders" ? (
-                                  x.fromOpenPurchaseOrders.toLocaleString("tr-TR")
-                                ) : field.key === "openManufacturingOrders" ? (
-                                  x.fromOpenManufacturingOrders.toLocaleString(
-                                    "tr-TR",
-                                  )
-                                ) : field.key === "netRequirement" ? (
-                                  <b>
-                                    {x.netRequirement.toLocaleString("tr-TR")}{" "}
-                                    {x.unitCode}
-                                  </b>
-                                ) : field.key === "requiredByDate" ? (
-                                  displayDate(x.requiredByDate)
-                                ) : field.key === "recommendedOrderDate" ? (
-                                  displayDate(x.recommendedOrderDate)
-                                ) : field.key === "recommendation" ? (
-                                  <span
-                                    className={`mrp-recommendation ${x.recommendation === "Üret" ? "make" : x.recommendation === "Satın al" ? "buy" : "covered"}`}
-                                  >
-                                    {x.recommendation}
-                                  </span>
-                                ) : null}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </AdvancedDataGrid>
-                    <div className="mrp-result-count" ref={setMrpCountHost} />
-                  </div>
-                )}
+                <MrpResultGrid lines={mrpPlan.lines} fields={visibleMrpFields} busy={busy}
+                  onHistory={() => void loadMrpHistory()}
+                  onRefresh={mrpPlan.planId ? () => void openMrpPlan(mrpPlan.planId!) : undefined}
+                  emptyMessage="Karşılanmamış malzeme ihtiyacı bulunamadı." />
                 {mrpPlan.lines.some(
                   (x, i) =>
                     x.issue === null &&
@@ -5396,10 +5277,9 @@ export default function ManufacturingPage({
               </>
             )}
             {!mrpPlan && (
-              <div className="mrp-result-frame">
-                <MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows={false} />
-                <p className="mrp-empty-state">Planı hesapladığınızda öneriler ve MRP satırları burada listelenir.</p>
-              </div>
+              <MrpResultGrid lines={[]} fields={visibleMrpFields} busy={busy}
+                onHistory={() => void loadMrpHistory()}
+                emptyMessage="Planı hesapladığınızda öneriler ve MRP satırları burada listelenir." />
             )}
           </section>
         </div>
@@ -5543,3 +5423,4 @@ export default function ManufacturingPage({
     </div>
   );
 }
+

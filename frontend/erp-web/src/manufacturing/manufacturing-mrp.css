@@ -6,8 +6,8 @@
   min-width: 0;
 }
 #root .manufacturing-page.mrp-v2 .mrp-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.mrp-v2 :is(.mrp-inputs, .mrp-results, .mrp-result-frame) { min-width: 0; }
-.mrp-v2 :is(.mrp-inputs, .mrp-result-frame) { border: 1px solid var(--mrp-line); border-radius: 7px; background: var(--mrp-surface); }
+.mrp-v2 :is(.mrp-inputs, .mrp-results, .mrp-result-workspace) { min-width: 0; }
+.mrp-v2 .mrp-inputs { border: 1px solid var(--mrp-line); border-radius: 7px; background: var(--mrp-surface); }
 .mrp-v2 .mrp-inputs-head { display: grid; gap: 3px; padding: 10px 14px; border-bottom: 1px solid var(--mrp-line); border-radius: 6px 6px 0 0; background: var(--nx-filter-panel); }
 #root .manufacturing-page.mrp-v2 :is(.mrp-inputs-head p, .mrp-input-step p) {
   margin: 0; color: var(--nx-muted); font-size: 12px; line-height: 1.45;
@@ -62,30 +62,19 @@
 .mrp-v2 .mrp-stat-tiles > div + div { border-inline-start: 1px solid var(--mrp-line); }
 #root .manufacturing-page.mrp-v2 .mrp-stat-tiles b { font-size: 16px; }
 #root .manufacturing-page.mrp-v2 .mrp-caveat { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
-.mrp-v2 .mrp-grid-controls { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; background: var(--mrp-soft); border-radius: 6px 6px 0 0; }
+#root .mrp-v2 .mrp-result-workspace .list-template-list { min-width: 0; }
+.mrp-v2 .mrp-grid-controls { flex: 1; gap: 8px; min-width: 0; margin: 0; }
 .mrp-v2 .mrp-grid-controls h3 { flex: 1; }
-.mrp-v2 .mrp-grid-controls .advanced-grid-action { white-space: nowrap; }
+.mrp-v2 .mrp-grid-controls .page-shell-action { white-space: nowrap; }
 .mrp-v2 .mrp-grid-operations { position: relative; flex: none; }
 .mrp-v2 .mrp-grid-operations summary { list-style: none; cursor: pointer; }
 .mrp-v2 .mrp-grid-operations summary::-webkit-details-marker { display: none; }
 .mrp-v2 .mrp-grid-operations .advanced-grid-popover { z-index: 1202; width: min(200px, calc(100vw - 32px)); min-width: 160px; padding: 5px; gap: 2px; box-shadow: none; }
 .mrp-v2 .mrp-grid-operations .advanced-grid-popover button { min-height: 32px; padding: 5px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--nx-text); text-align: start; }
-.mrp-v2 .mrp-grid-operations .advanced-grid-popover button:not(:disabled):hover { background: var(--mrp-soft); }
-#root .manufacturing-page.mrp-v2 .mrp-result-frame > .advanced-grid:not(.is-fullscreen) { border: 0; box-shadow: none; }
-#root .manufacturing-page.mrp-v2 .mrp-result-frame > .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar { gap: 0; padding: 0; border: 0 !important; border-radius: 6px 6px 0 0 !important; background: var(--mrp-soft); }
-#root .manufacturing-page.mrp-v2 .mrp-result-frame .advanced-grid-toolbar > :is([data-grid-tool], .advanced-grid-view-menu):not(details[open]),
-#root .manufacturing-page.mrp-v2 .mrp-result-frame .advanced-grid-toolbar > details > summary { display: none; }
-#root .manufacturing-page.mrp-v2 .mrp-result-frame > .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
-  min-height: 0; max-height: min(48vh, 500px); padding: 0; border: 0 !important; border-top: 1px solid var(--mrp-line) !important; border-radius: 0 !important;
-}
-#root .manufacturing-page.mrp-v2 .mrp-result-frame .advanced-grid-table td { white-space: nowrap; }
+.mrp-v2 .mrp-grid-operations .advanced-grid-popover button:not(:disabled):hover { background: var(--dg-row-hover-color); }
 .mrp-v2 .mrp-item { display: inline; }
 .mrp-v2 .mrp-item small { margin-inline-start: 6px; }
 #root .manufacturing-page.mrp-v2 .mrp-recommendation { padding: 0; border-radius: 0; background: none; color: var(--nx-text); font-size: inherit; font-weight: 500; }
-.mrp-v2 .mrp-result-count { padding: 8px 12px; border-top: 1px solid var(--mrp-line); border-radius: 0 0 6px 6px; background: var(--mrp-soft); color: var(--nx-muted); font-size: 12px; }
-.mrp-v2 .mrp-result-count:empty { display: none; }
-.mrp-v2 .mrp-result-count .advanced-grid-count { margin: 0; padding: 0; }
-#root .manufacturing-page.mrp-v2 .mrp-result-frame .mrp-empty-state { margin: 0; border: 0; border-top: 1px solid var(--mrp-line); border-radius: 0; min-height: 105px; }
 #root .manufacturing-page.mrp-v2 .mrp-conversion { margin-top: 0; padding: 0; border-radius: 7px; background: var(--mrp-surface); }
 .mrp-v2 .mrp-conversion-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
 #root .app-shell .manufacturing-page.mrp-v2 .mrp-conversion-header > button.primary:disabled { background: var(--mrp-soft) !important; color: var(--nx-muted) !important; border-color: var(--mrp-line) !important; box-shadow: none !important; }
