@@ -295,7 +295,10 @@ public static class WarehouseLocationEndpoints
         {
             return Results.Conflict(new { error = "Konum kodlarından en az biri bu depoda zaten kullanılıyor. Hiçbir konum eklenmedi." });
         }
-        catch (Exception ex) when (ex is SqlException { Number: 1205 } or DbUpdateException { InnerException: SqlException { Number: 1205 } })
+        catch (Exception ex) when (ex is SqlException { Number: 1205 or 1222 }
+            or DbUpdateException { InnerException: SqlException { Number: 1205 or 1222 } }
+            or InvalidOperationException { InnerException: SqlException { Number: 1205 or 1222 }
+                or DbUpdateException { InnerException: SqlException { Number: 1205 or 1222 } } })
         {
             return Results.Conflict(new { error = "Depo konumları eşzamanlı olarak değiştirildi. Listeyi yenileyip yeniden deneyin." });
         }

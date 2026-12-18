@@ -400,7 +400,11 @@ public static class InventoryStockCountEndpoints
         catch (DbUpdateConcurrencyException) { return Error("Sayım başka bir işlemde değişti. Kaydı yeniden açın."); }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 1205 or 2601 or 2627 })
         { return Error("Eşzamanlı işlem algılandı. Kaydı yeniden açın."); }
-        catch (SqlException e) when (e.Number is 1205 or 1222) { return Error("Sayım kapsamı başka bir işlemde kullanılıyor. Tekrar deneyin."); }
+        catch (Exception e) when (e is SqlException { Number: 1205 or 1222 }
+            or DbUpdateException { InnerException: SqlException { Number: 1222 } }
+            or InvalidOperationException { InnerException: SqlException { Number: 1205 or 1222 }
+                or DbUpdateException { InnerException: SqlException { Number: 1205 or 1222 } } })
+        { return Error("Sayım kapsamı başka bir işlemde kullanılıyor. Tekrar deneyin."); }
     }
 
     private sealed record StartRequest(Guid Id, Guid WarehouseId, Guid? LocationId);

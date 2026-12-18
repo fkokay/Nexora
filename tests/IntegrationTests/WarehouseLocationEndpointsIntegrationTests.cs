@@ -1,3 +1,4 @@
+using AIERP.Platform.Application;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Net;
@@ -126,7 +127,8 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
             InitialCatalog = $"AIERP_BulkLocations_{Guid.NewGuid():N}", ConnectTimeout = 15, TrustServerCertificate = true
         }.ConnectionString;
         var database = $"bulk-locations-{Guid.NewGuid():N}";
-        var rendezvous = new BulkRaceGateInterceptor();
+        var transitionWarehouseId = Guid.NewGuid();
+        var rendezvous = new BulkRaceGateInterceptor(transitionWarehouseId);
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddDbContext<TenantDbContext>(options =>
@@ -137,9 +139,11 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
         builder.Services.AddAuthentication("location-test")
             .AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("location-test", _ => { });
         builder.Services.AddAuthorization();
+        builder.Services.AddScoped<IPlatformPermissionAuthorizer, PlatformPermissionAuthorizer>();
         await using var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization();
         app.MapGroup("/api/warehouses").RequireAuthorization().MapWarehouseLocationEndpoints();
+        app.MapInventoryStockCountEndpoints();
         await app.StartAsync();
 
         var tenant = new Tenant { Id = TenantA, Name = "Synthetic A", Slug = "bulk-test-a" };
@@ -292,6 +296,27 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
             Assert.False(await db.JournalEntries.AnyAsync(x => x.TenantId == TenantA));
             Assert.Equal(8, await db.AuditEvents.CountAsync(x => x.TenantId == TenantA && x.Action == "warehouse-location.created"));
 
+            var transition = new Warehouse { Id = transitionWarehouseId, TenantId = TenantA, Code = "WH-TRANSITION", Name = "Transition", IsActive = true };
+            db.Warehouses.Add(transition);
+            await db.SaveChangesAsync();
+            var countId = Guid.NewGuid();
+            using var transitionTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var countTask = client.PostAsJsonAsync("/api/warehouses/stock-counts", new
+                { id = countId, warehouseId = transition.Id, locationId = (Guid?)null }, transitionTimeout.Token);
+            var firstBulkTask = client.PostAsJsonAsync($"/api/warehouses/{transition.Id}/locations/bulk", new
+                { items = new[] { Row("TRANSITION-CHILD", parentCode: "TRANSITION-PARENT"), Row("TRANSITION-PARENT") } }, transitionTimeout.Token);
+            await Task.WhenAll(countTask, firstBulkTask);
+            using var blockedCount = await countTask;
+            using var successfulRack = await firstBulkTask;
+            Assert.Equal(2, rendezvous.TransitionArrivals);
+            Assert.Equal(HttpStatusCode.Conflict, blockedCount.StatusCode);
+            Assert.Equal(HttpStatusCode.Created, successfulRack.StatusCode);
+            Assert.Equal(2, await db.WarehouseLocations.CountAsync(x => x.TenantId == TenantA && x.WarehouseId == transition.Id));
+            Assert.False(await db.InventoryStockCounts.AnyAsync(x => x.TenantId == TenantA && x.WarehouseId == transition.Id));
+            Assert.False(await db.AuditEvents.AnyAsync(x => x.TenantId == TenantA && x.Resource == countId.ToString("D")));
+            Assert.Equal(2, await db.AuditEvents.CountAsync(x => x.TenantId == TenantA && x.Action == "warehouse-location.created" && x.Resource.StartsWith("WH-TRANSITION/")));
+
+
         }
         finally
         {
@@ -299,11 +324,14 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
         }
     }
 
-    private sealed class BulkRaceGateInterceptor : SaveChangesInterceptor
+    private sealed class BulkRaceGateInterceptor(Guid transitionWarehouseId) : SaveChangesInterceptor
     {
         private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _arrivals;
         public int Arrivals => _arrivals;
+        private readonly TaskCompletionSource _releaseTransition = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _transitionArrivals;
+        public int TransitionArrivals => _transitionArrivals;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -313,6 +341,21 @@ public sealed class WarehouseLocationEndpointsIntegrationTests
             {
                 if (Interlocked.Increment(ref _arrivals) == 2) _release.TrySetResult();
                 await _release.Task.WaitAsync(TimeSpan.FromSeconds(25), cancellationToken);
+            }
+
+            if (eventData.Context is { } db)
+            {
+                var count = db.ChangeTracker.Entries<InventoryStockCount>().Any(entry =>
+                    entry.State == EntityState.Added && entry.Entity.WarehouseId == transitionWarehouseId);
+                var location = db.ChangeTracker.Entries<WarehouseLocation>().Any(entry =>
+                    entry.State == EntityState.Added && entry.Entity.WarehouseId == transitionWarehouseId);
+                if (count || location)
+                {
+                    // In the synthetic race only, force the count to be the deterministic SQL deadlock victim.
+                    if (count) await db.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY LOW", cancellationToken);
+                    if (Interlocked.Increment(ref _transitionArrivals) == 2) _releaseTransition.TrySetResult();
+                    await _releaseTransition.Task.WaitAsync(TimeSpan.FromSeconds(25), cancellationToken);
+                }
             }
             return result;
         }
