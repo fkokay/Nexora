@@ -30,6 +30,8 @@ internal static class DocumentPrintTemplateEndpoints
         "documentNo", "documentDate", "customerName", "deliveryDate", "project", "currency",
         "subtotal", "discountTotal", "taxTotal", "grandTotal", "companyName"
     };
+    private static readonly HashSet<string> SalesOrderPageDesignFields = new(SalesOrderDesignFields, StringComparer.Ordinal)
+        { "documentTitle", "copyStatus", "subtitle", "notes", "footer", "linkedOrder" };
     private static readonly HashSet<string> RequiredSalesOrderDesignColumns = new(StringComparer.Ordinal)
         { "item", "quantity", "price", "total" };
     private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)
@@ -232,9 +234,9 @@ internal static class DocumentPrintTemplateEndpoints
                 case "headerFields" when header is null && TryReadKeys(field, SalesOrderDesignFields, out header):
                 case "footerFields" when footer is null && TryReadKeys(field, SalesOrderDesignFields, out footer):
                 case "lineColumns" when columns is null && TryReadKeys(field, SalesOrderDesignColumns, out columns):
-                case "positions" when positions is null && TryReadPositions(field, out positions):
+                case "positions" when positions is null && TryReadPositions(field, SalesOrderDesignFields, out positions):
                 case "paper" when paper is null && TryReadPaper(field, out paper):
-                case "pagePositions" when pagePositions is null && TryReadPositions(field, out pagePositions):
+                case "pagePositions" when pagePositions is null && TryReadPositions(field, SalesOrderPageDesignFields, out pagePositions):
                     break;
                 case "companyTitle" when companyTitle is null && TryReadCompanyTitle(field, out companyTitle):
                     break;
@@ -264,14 +266,14 @@ internal static class DocumentPrintTemplateEndpoints
         return true;
     }
 
-    private static bool TryReadPositions(JsonElement input, out Dictionary<string, SalesOrderFieldPosition>? positions)
+    private static bool TryReadPositions(JsonElement input, HashSet<string> allowed, out Dictionary<string, SalesOrderFieldPosition>? positions)
     {
         positions = null;
         if (input.ValueKind != JsonValueKind.Object) return false;
         var parsed = new Dictionary<string, SalesOrderFieldPosition>(StringComparer.Ordinal);
         foreach (var property in input.EnumerateObject())
         {
-            if (!SalesOrderDesignFields.Contains(property.Name) || parsed.ContainsKey(property.Name)
+            if (!allowed.Contains(property.Name) || parsed.ContainsKey(property.Name)
                 || !TryReadExactIntegers(property.Value, PositionKeys, out var dimensions))
                 return false;
             parsed.Add(property.Name, new(dimensions["x"], dimensions["y"], dimensions["width"], dimensions["height"]));
@@ -330,7 +332,7 @@ internal static class DocumentPrintTemplateEndpoints
         if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
             return false;
         var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / ((design.Paper?.HeightMm ?? 297) - 24)));
-        if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderDesignFields.Contains(entry.Key)
+        if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderPageDesignFields.Contains(entry.Key)
             || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: minPageHeight))) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());

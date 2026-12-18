@@ -207,7 +207,7 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
         : companyProfileStatus === "loading" ? "Kayıtlı firma unvanı yükleniyor."
         : companyProfileStatus === "unavailable" ? "Kayıtlı firma unvanı okunamadı." : "Kayıtlı firma unvanı bulunamadı."} Bu alan yalnızca bu şablonun baskısını değiştirir.</small>
     </label>}
-    <label>Baskı başlığı<input value={draft.title} required maxLength={120} disabled={busy} onChange={(event) => patch({ title: event.target.value })} /></label>
+    <label>Baskı başlığı<input name="print-title" value={draft.title} required maxLength={120} disabled={busy} onChange={(event) => patch({ title: event.target.value })} /></label>
     <label data-selected={layoutDesigner && designBlock === "subtitle" || undefined}>Alt başlık<input value={draft.subtitle} maxLength={layoutDesigner ? 180 : 240} disabled={busy} onChange={(event) => patch({ subtitle: event.target.value })} /></label>
     <label data-selected={layoutDesigner && designBlock === "footer" || undefined}>Alt bilgi<textarea value={draft.footer} rows={2} maxLength={layoutDesigner ? 500 : 300} disabled={busy} onChange={(event) => patch({ footer: event.target.value })} /></label>
     <label>Yerleşim<select value={draft.layout} disabled={busy} onChange={(event) => patch({ layout: event.target.value as PrintTemplate["layout"] })}><option value="classic">Kurumsal</option><option value="modern">Modern</option><option value="compact">Kompakt</option></select></label>

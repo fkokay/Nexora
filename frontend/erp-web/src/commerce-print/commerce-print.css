@@ -199,3 +199,13 @@
 .nx-print-paper.nx-print-whole-sheet { position:relative; padding:0; min-height:0; overflow:hidden; }
 .nx-print-whole-sheet iframe { position:absolute; top:0; left:0; max-width:none; border:0; display:block; pointer-events:none; transform-origin:top left; }
 .nx-print-full-plane.nx-print-free-plane { position:absolute; width:auto; outline:1px dashed #a4bad3; outline-offset:-1px; border:0; overflow:hidden; background:transparent; }
+
+.nx-print-full-plane [data-backdrop-field] { background:transparent; border-color:transparent; }
+.nx-print-full-plane [data-backdrop-field]:is(:hover,:focus-within,[data-field-selected]) {
+  border-color:var(--nx-brand-accent); background:color-mix(in srgb,var(--nx-brand-accent) 14%,transparent);
+}
+.nx-print-full-plane [data-canvas-overlay] { background:transparent; }
+.nx-print-full-plane [data-canvas-overlay] .nx-print-free-move > * { opacity:0; }
+.nx-print-backdrop-lock { display:flex; justify-content:flex-end; align-items:center; }
+.nx-print-backdrop-columns { position:absolute; overflow:hidden; padding:0; border:1px solid transparent; background:transparent; cursor:pointer; }
+.nx-print-backdrop-columns:is(:hover,:focus-visible) { border-color:var(--nx-brand-accent); background:color-mix(in srgb,var(--nx-brand-accent) 14%,transparent); }

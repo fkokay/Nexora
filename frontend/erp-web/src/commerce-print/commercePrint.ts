@@ -1,5 +1,5 @@
 import { printBlockBoundary, validPrintOrder, type PrintBlock, type PrintOrderItem } from "./printBlockOrder";
-import { canvasHeightMm, defaultPrintPaper, isExtraSalesOrderColumn, isSalesOrderDesign, printRectangleStyle, salesOrderColumnIds, salesOrderColumns, salesOrderFields, type ExtraSalesOrderColumn, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderField } from "./salesOrderDesign";
+import { canvasHeightMm, defaultPrintPaper, isExtraSalesOrderColumn, isSalesOrderDesign, printRectangleStyle, salesOrderColumnIds, salesOrderColumns, salesOrderFields, salesOrderPageFields, type SalesOrderPageField, type ExtraSalesOrderColumn, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderField } from "./salesOrderDesign";
 
 export const printKinds = ["sales-request", "sales-order", "sales-delivery", "sales-invoice", "purchase-request", "purchase-order", "purchase-delivery", "purchase-invoice"] as const;
 export type PrintKind = typeof printKinds[number];
@@ -109,6 +109,19 @@ export function salesOrderFieldValue(record: PrintableDocument, field: SalesOrde
   return ({ documentNo: record.code, documentDate: record.date, customerName: record.party,
     deliveryDate: record.due, project: record.project, currency: record.currency })[field];
 }
+export const canPlaceCopyNotice = (record: PrintableDocument) =>
+  record.kind === "sales-order" && printStatus(record.kind, record.status) === "Bilgi amaçlı nüsha";
+export function salesOrderPageFieldValue(record: PrintableDocument, field: SalesOrderPageField, template: PrintTemplate): string {
+  switch (field) {
+    case "documentTitle": return template.title;
+    case "copyStatus": return printStatus(record.kind, record.status);
+    case "subtitle": return template.subtitle;
+    case "notes": return template.showNotes ? record.notes : "";
+    case "footer": return template.footer;
+    case "linkedOrder": return record.orderCode;
+    default: return salesOrderFieldValue(record, field, template);
+  }
+}
 export function salesOrderLineValue(row: Line, id: SalesOrderColumn): string {
   if (isExtraSalesOrderColumn(id)) {
     const value = row.extra?.[id] ?? "";
@@ -154,25 +167,30 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
     const pinned = items.filter(({ rect }) => rect);
     const placement = pinned.length ? `<section class="free-print-plane" aria-label="Serbest alanlar">${pinned.map(({ field, value, rect }) => {
       const { left, top, width, height } = printRectangleStyle(rect!);
-      return `<div class="free-print-field" data-field="${esc(field)}" style="left:${left};top:${top};width:${width};height:${height}"><small>${esc(salesOrderFields[field])}</small><p>${esc(value || "-")}</p></div>`;
+      return `<div class="free-print-field" data-field="${esc(field)}"${mark(field)} style="left:${left};top:${top};width:${width};height:${height}"><small>${esc(salesOrderFields[field])}</small><p>${esc(value || "-")}</p></div>`;
     }).join("")}</section>` : "";
-    return (flowing.length ? `<section class="identity">${flowing.map(({ field, value }) => `<div><small>${esc(salesOrderFields[field])}</small><p>${esc(value)}</p></div>`).join("")}</section>` : "") + placement;
+    return (flowing.length ? `<section class="identity">${flowing.map(({ field, value }) => `<div${mark(field)}><small>${esc(salesOrderFields[field])}</small><p>${esc(value)}</p></div>`).join("")}</section>` : "") + placement;
   };
-  const pagePositions = salesOrderDesign?.pagePositions;
+  const pagePositions = { ...salesOrderDesign?.pagePositions };
+  if (!canPlaceCopyNotice(record)) delete pagePositions.copyStatus;
   const movedField = (id: SalesOrderField) => Boolean(salesOrderDesign?.positions?.[id] || pagePositions?.[id]);
+  const shifted = (field: SalesOrderPageField) => Boolean(pagePositions?.[field]);
+  const mark = (field: SalesOrderPageField) => pageEditor && (field !== "copyStatus" || canPlaceCopyNotice(record)) ? ' data-editor-field="' + field + '"' : "";
+  const markTotal = (label: string) => { const key = salesOrderTotalFields.find(id => salesOrderFields[id] === label); return key ? mark(key) : ""; };
   const fullPage = Object.keys(pagePositions ?? {}).length > 0;
   const pageFields = fullPage ? '<section class="free-print-page" aria-label="Tam sayfa serbest alanlar">' +
-    Object.entries(pagePositions!).map(([key, rect]) => {
-      const field = key as SalesOrderField;
+    Object.entries(pagePositions).map(([key, rect]) => {
+      const field = key as SalesOrderPageField;
       const { left, top, width, height } = printRectangleStyle(rect);
       return '<div class="free-print-field" data-field="' + esc(field) + '" style="left:' + left + ';top:' + top + ';width:' + width +
-        ';height:' + height + '"><small>' + esc(salesOrderFields[field]) + '</small><p>' + esc(salesOrderFieldValue(record, field, template) || "—") + '</p></div>';
+        ';height:' + height + '">' + (field === "documentTitle" || field === "copyStatus" ? "" : "<small>" + esc(salesOrderPageFields[field]) + "</small>") +
+        '<p>' + esc(salesOrderPageFieldValue(record, field, template) || "—") + '</p></div>';
     }).join("") + "</section>" : "";
   const company = printableCompanyTitle(record, template);
-  const companyBlock = template.showLogo && company && !boundFields.includes("companyName") ? `<small>${esc(company)}</small>` : "";
-  const subtitleBlock = template.subtitle ? `<p>${esc(template.subtitle)}</p>` : "";
-  const notesBlock = template.showNotes && record.notes ? `<section><b>Açıklama</b><p>${esc(record.notes)}</p></section>` : "";
-  const footerBlock = template.footer ? `<footer>${esc(template.footer)}</footer>` : "";
+  const companyBlock = template.showLogo && company && !boundFields.includes("companyName") ? `<small${mark("companyName")}>${esc(company)}</small>` : "";
+  const subtitleBlock = template.subtitle && !shifted("subtitle") ? `<p${mark("subtitle")}>${esc(template.subtitle)}</p>` : "";
+  const notesBlock = template.showNotes && record.notes && !shifted("notes") ? `<section${mark("notes")}><b>Açıklama</b><p>${esc(record.notes)}</p></section>` : "";
+  const footerBlock = template.footer && !shifted("footer") ? `<footer${mark("footer")}>${esc(template.footer)}</footer>` : "";
   const blockHtml: Record<PrintBlock, string> = { company: companyBlock, subtitle: subtitleBlock, notes: notesBlock, footer: footerBlock };
   const orderedBlocks = (beforeLines: boolean) => {
     if (!customOrder) return "";
@@ -203,8 +221,8 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
   const geometryCss = paper ? `@media screen{main{width:${paperWidth};max-width:none;min-height:${paper.heightMm}mm;padding:12mm}.identity{gap:8px}h1{font-size:24px}}@media print{main{width:auto;padding:0;min-height:0;max-width:none}.identity{gap:8px}h1{font-size:24px}}` : "";
   const extraCss = Object.keys(salesOrderDesign?.positions ?? {}).length
     ? `.free-print-plane{position:relative;height:${canvasHeightMm}mm;margin-block:4px;break-inside:avoid}.free-print-field{position:absolute;overflow:visible;padding-inline:2px;overflow-wrap:anywhere}.free-print-field small,.free-print-field p{display:block;margin:0}.free-print-field p{font-weight:600}` : "";
-  const pageCss = fullPage && paper ? `main{position:relative}.free-print-page{position:absolute;z-index:1;top:12mm;left:12mm;width:${paper.widthMm - 24}mm;height:${paper.heightMm - 24}mm;pointer-events:none}.free-print-page .free-print-field{position:absolute;overflow-wrap:anywhere;padding-inline:2px;line-height:1.08}.free-print-page small,.free-print-page p{display:block;margin:0}.free-print-page p{font-weight:600}@media print{.free-print-page{top:0;left:0}}` : "";
+  const pageCss = fullPage && paper ? `main{position:relative}.free-print-page{position:absolute;z-index:1;top:12mm;left:12mm;width:${paper.widthMm - 24}mm;height:${paper.heightMm - 24}mm;pointer-events:none}.free-print-page .free-print-field{position:absolute;overflow-wrap:anywhere;padding-inline:2px;line-height:1.08}.free-print-page small,.free-print-page p{display:block;margin:0}.free-print-page p{font-weight:600}.free-print-page [data-field="documentTitle"] p{font-size:24px;color:var(--accent);font-weight:700}.free-print-page [data-field="copyStatus"] p{font-weight:700}@media print{.free-print-page{top:0;left:0}}` : "";
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${esc(record.code)} · ${esc(printLabels[record.kind])}</title><style>
   :root{--accent:${accent};font: ${compact ? 11 : 13}px/1.42 Arial,sans-serif;color:#0A192F}*{box-sizing:border-box}body{margin:0;background:#F8F9FA}main{margin:auto;max-width:${paperWidth};min-height:${paperMinHeight};background:white;padding:12mm}header{border-${modern ? "left" : "top"}:3px solid var(--accent);padding:12px 10px;display:flex;justify-content:space-between;gap:20px}h1{margin:0;color:var(--accent);font-size:24px}p{margin:.4em 0;white-space:pre-wrap;overflow-wrap:anywhere}small{font-size:.88em}header div:last-child{text-align:right}.identity{border-block:1px solid #c9d1db;padding:8px 0;margin:12px 0 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.flag{font-weight:700}.num{text-align:right;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;margin-top:10px;font-size:inherit}th,td{padding:${compact ? 4 : 7}px;border-bottom:1px solid #ccd3dc;text-align:left;vertical-align:top;overflow-wrap:anywhere}thead th{color:var(--accent);border-bottom:2px solid var(--accent)}tr{break-inside:avoid}thead{display:table-header-group}.totals{margin:12px 0 12px auto;max-width:320px;break-inside:avoid}.totals div{display:flex;justify-content:space-between;gap:12px;padding:4px 2px;border-bottom:1px solid #ccd3dc}.totals div:last-child{font-weight:700}footer{padding-top:8px;margin-top:14px;border-top:1px solid #ccd3dc;white-space:pre-wrap;overflow-wrap:anywhere}@page{size:${pageSize};margin:12mm}@media print{body{background:white}main{padding:0;min-height:0;max-width:initial}}@media(max-width:650px){main{padding:12px;min-height:0}.identity{gap:5px}h1{font-size:20px}}
-  ${previewCss}${geometryCss}${extraCss}${pageCss}${pageEditor ? '.free-print-page{visibility:hidden}' : ''}</style></head><body><main>${pageFields}<header><div>${customOrder ? "" : companyBlock}<h1>${esc(template.title)}</h1>${customOrder ? "" : subtitleBlock}</div><div>${movedField("documentNo") ? "" : `<strong>${esc(record.code)}</strong>`}${movedField("documentDate") ? "" : `<p>${esc(record.date)}</p>`}</div></header><p class="flag">${esc(printStatus(record.kind, record.status))}</p>${orderedBlocks(true)}${printPositionEnabled ? upperBandHtml : ""}<section class="identity">${movedField("customerName") ? "" : `<div><small>${record.kind.startsWith("sales-") ? "Müşteri" : "Tedarikçi"}</small><p>${esc(record.party || "—")}</p></div>`}${record.due && !movedField("deliveryDate") ? `<div><small>${record.kind.endsWith("-request") ? "İhtiyaç tarihi" : "Teslim / vade tarihi"}</small><p>${esc(record.due)}</p></div>` : ""}${record.project && !movedField("project") ? `<div><small>Proje</small><p>${esc(record.project)}</p></div>` : ""}${record.orderCode ? `<div><small>Bağlı sipariş</small><p>${esc(record.orderCode)}</p></div>` : ""}${record.currency && priced && !movedField("currency") ? `<div><small>Para birimi</small><p>${esc(record.currency)}</p></div>` : ""}</section>${printPositionEnabled ? "" : upperBandHtml}<table><thead><tr><th>#</th>${columnHeaders}</tr></thead><tbody>${record.lines.map(reorderedColumns ? orderedCells : cells).join("")}</tbody></table>${printedTotals.length ? `<section class="totals">${printedTotals.map(([label, value]) => `<div><span>${esc(label)}</span><span>${esc(value)} ${esc(record.currency)}</span></div>`).join("")}</section>` : ""}${fieldBand(salesOrderDesign?.footerFields)}${customOrder ? orderedBlocks(false) : notesBlock + footerBlock}</main></body></html>`;
+  ${previewCss}${geometryCss}${extraCss}${pageCss}${pageEditor ? 'html{overflow:hidden}' : ''}</style></head><body><main>${pageFields}<header><div>${customOrder ? "" : companyBlock}${shifted("documentTitle") ? "" : `<h1${mark("documentTitle")}>${esc(template.title)}</h1>`}${customOrder ? "" : subtitleBlock}</div><div>${movedField("documentNo") ? "" : `<strong${mark("documentNo")}>${esc(record.code)}</strong>`}${movedField("documentDate") ? "" : `<p${mark("documentDate")}>${esc(record.date)}</p>`}</div></header>${shifted("copyStatus") ? "" : `<p class="flag"${mark("copyStatus")}${pageEditor && !canPlaceCopyNotice(record) ? " data-editor-locked" : ""}>${esc(printStatus(record.kind, record.status))}</p>`}${orderedBlocks(true)}${printPositionEnabled ? upperBandHtml : ""}<section class="identity">${movedField("customerName") ? "" : `<div${mark("customerName")}><small>${record.kind.startsWith("sales-") ? "Müşteri" : "Tedarikçi"}</small><p>${esc(record.party || "—")}</p></div>`}${record.due && !movedField("deliveryDate") ? `<div${mark("deliveryDate")}><small>${record.kind.endsWith("-request") ? "İhtiyaç tarihi" : "Teslim / vade tarihi"}</small><p>${esc(record.due)}</p></div>` : ""}${record.project && !movedField("project") ? `<div${mark("project")}><small>Proje</small><p>${esc(record.project)}</p></div>` : ""}${record.orderCode && !shifted("linkedOrder") ? `<div${mark("linkedOrder")}><small>Bağlı sipariş</small><p>${esc(record.orderCode)}</p></div>` : ""}${record.currency && priced && !movedField("currency") ? `<div${mark("currency")}><small>Para birimi</small><p>${esc(record.currency)}</p></div>` : ""}</section>${printPositionEnabled ? "" : upperBandHtml}<table><thead${pageEditor ? " data-editor-columns" : ""}><tr><th>#</th>${columnHeaders}</tr></thead><tbody>${record.lines.map(reorderedColumns ? orderedCells : cells).join("")}</tbody></table>${printedTotals.length ? `<section class="totals">${printedTotals.map(([label, value]) => `<div${markTotal(label)}><span>${esc(label)}</span><span>${esc(value)} ${esc(record.currency)}</span></div>`).join("")}</section>` : ""}${fieldBand(salesOrderDesign?.footerFields)}${customOrder ? orderedBlocks(false) : notesBlock + footerBlock}</main></body></html>`;
 }

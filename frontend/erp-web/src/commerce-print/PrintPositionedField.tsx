@@ -1,10 +1,12 @@
 import { useRef, useState, type PointerEvent } from "react";
-import { clampPrintRectangle, printRectangleStyle, salesOrderFields, type PrintRectangle, type SalesOrderField } from "./salesOrderDesign";
+import { clampPrintRectangle, printRectangleStyle, salesOrderPageFields, type PrintRectangle, type SalesOrderPageField } from "./salesOrderDesign";
 
-type Pin = { id: SalesOrderField; start: PrintRectangle; mode: "move" | "resize"; pointer: number; clientX: number; clientY: number; width: number; height: number };
-export function PrintPositionedField({ id, rect, value, selected, disabled, clamp = clampPrintRectangle, onSelect, onChange }: {
-  id: SalesOrderField; rect: PrintRectangle; value: string; selected: boolean; disabled: boolean;
-  clamp?: (rect: PrintRectangle) => PrintRectangle; onSelect: () => void; onChange: (rect: PrintRectangle) => void;
+type Pin = { start: PrintRectangle; mode: "move" | "resize"; pointer: number; clientX: number; clientY: number; width: number; height: number };
+export function PrintPositionedField({ id, rect, value, selected, disabled, clamp = clampPrintRectangle, fromBackdrop = false, canvasOverlay = false, onSelect, onEdit, onChange }: {
+  id: SalesOrderPageField; rect: PrintRectangle; value: string; selected: boolean; disabled: boolean;
+  fromBackdrop?: boolean;
+  canvasOverlay?: boolean;
+  clamp?: (rect: PrintRectangle) => PrintRectangle; onSelect: () => void; onEdit?: () => void; onChange: (rect: PrintRectangle) => void;
 }) {
   const [visual, setVisual] = useState<PrintRectangle | null>(null);
   const drag = useRef<Pin | null>(null);
@@ -13,12 +15,13 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, clam
     const plane = event.currentTarget.closest(".nx-print-free-plane")?.getBoundingClientRect();
     if (!plane || !plane.width || !plane.height) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { id, pointer: event.pointerId, start: rect, mode, clientX: event.clientX, clientY: event.clientY, width: plane.width, height: plane.height };
+    drag.current = { pointer: event.pointerId, start: rect, mode, clientX: event.clientX, clientY: event.clientY, width: plane.width, height: plane.height };
     onSelect();
   };
   const fromPointer = (event: PointerEvent<HTMLButtonElement>) => {
     const operation = drag.current;
     if (!operation || operation.pointer !== event.pointerId) return null;
+    if (fromBackdrop && operation.mode === "move" && Math.hypot(event.clientX - operation.clientX, event.clientY - operation.clientY) < 3) return null;
     const { start } = operation, dx = (event.clientX - operation.clientX) / operation.width * 100, dy = (event.clientY - operation.clientY) / operation.height * 100;
     return clamp(operation.mode === "move" ? { ...start, x: start.x + dx, y: start.y + dy } : {
       ...start, width: Math.min(100 - start.x, start.width + dx), height: Math.min(100 - start.y, start.height + dy),
@@ -35,8 +38,8 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, clam
     onPointerCancel: () => { drag.current = null; setVisual(null); },
     onLostPointerCapture: () => { drag.current = null; setVisual(null); },
   });
-  return <div className="nx-print-free-field" data-placed-field={id} data-field-selected={selected || undefined} style={printRectangleStyle(visual ?? rect)}>
-    <button type="button" className="nx-print-free-move" disabled={disabled} aria-pressed={selected} onClick={onSelect}
+  return <div className="nx-print-free-field" data-placed-field={fromBackdrop ? undefined : id} data-backdrop-field={fromBackdrop && !visual ? id : undefined} data-canvas-overlay={canvasOverlay && !visual || undefined} data-field-selected={selected || undefined} style={printRectangleStyle(visual ?? rect)}>
+    <button type="button" className="nx-print-free-move" disabled={disabled} aria-pressed={selected} aria-label={fromBackdrop ? salesOrderPageFields[id] + " konumunu düzenle" : undefined} onClick={onSelect} onDoubleClick={onEdit}
       {...pointer("move")} onKeyDown={event => {
         const key = event.key;
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;
@@ -45,9 +48,9 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, clam
         const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
         onChange(clamp({ ...rect, x: rect.x + dx, y: rect.y + dy }));
       }}>
-      <small>{salesOrderFields[id]}</small><span>{value || "-"}</span>
+      <small>{salesOrderPageFields[id]}</small><span>{value || "-"}</span>
     </button>
-    {selected && <button className="nx-print-free-resize" type="button" disabled={disabled} aria-label={salesOrderFields[id] + " boyutlandır"} {...pointer("resize")}
+    {selected && <button className="nx-print-free-resize" type="button" disabled={disabled} aria-label={salesOrderPageFields[id] + " boyutlandır"} {...pointer("resize")}
       onKeyDown={event => {
         const key = event.key;
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) return;
