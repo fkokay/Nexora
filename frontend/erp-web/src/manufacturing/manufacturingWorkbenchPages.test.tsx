@@ -54,7 +54,7 @@ describe("manufacturing workbench pages",()=>{
     const workspace = grid.closest(".native-list-page");
     expect(workspace).not.toBeNull();
     expect(workspace?.querySelectorAll(".advanced-grid")).toHaveLength(1);
-    expect(container.querySelector(".nx-summary-row")!.compareDocumentPosition(filters)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".nx-summary-row")).toBeNull();
     fireEvent.click(within(grid).getByRole("button",{name:"Başlat"}));
     await waitFor(()=>expect(calls.filter(x=>x.url.startsWith("/api/manufacturing/operations")).length).toBeGreaterThanOrEqual(2));
     expect(calls.some(x=>x.method==="POST"&&x.url==="/api/manufacturing/orders/order1/operations/op1/start")).toBe(true);
