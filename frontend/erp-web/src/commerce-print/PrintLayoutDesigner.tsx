@@ -1,14 +1,17 @@
 import { ArrowDown, ArrowUp, GripVertical, RotateCcw } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { PrintTemplate, PrintableDocument } from "./commercePrint";
+import { PrintStudio } from "./PrintStudio";
 import { movePrintBlock, nudgePrintBlock, printBlockBoundary, printBlocks, readPrintBlock, standardPrintBlockOrder, validPrintOrder, type PrintBlock, type PrintOrderItem } from "./printBlockOrder";
+import type { SalesOrderDesign } from "./salesOrderDesign";
 
 const MIME = "application/x-nexora-print-block";
 const labels = Object.fromEntries(printBlocks.map(({ id, label }) => [id, label])) as Record<PrintBlock, string>;
 
-export function PrintLayoutDesigner({ template, record, disabled, onChange, selected, onSelect: select, children }: {
+export function PrintLayoutDesigner({ template, record, disabled, onChange, selected, onSelect: select, onDesignChange, properties, actions, children }: {
   template: PrintTemplate; record: PrintableDocument; disabled: boolean; onChange: (order: PrintOrderItem[] | null) => void;
-  selected: PrintBlock; onSelect: (block: PrintBlock) => void; children: ReactNode;
+  selected: PrintBlock; onSelect: (block: PrintBlock) => void; onDesignChange: (design: SalesOrderDesign | null) => void;
+  properties: ReactNode; actions: ReactNode; children: ReactNode;
 }) {
   const order = validPrintOrder(template.blockOrder) ? template.blockOrder : standardPrintBlockOrder;
   const canvas = useRef<HTMLElement>(null);
@@ -69,18 +72,16 @@ export function PrintLayoutDesigner({ template, record, disabled, onChange, sele
   const zone = (top: boolean) => {
     const items = (top ? order.slice(0, boundary) : order.slice(boundary + 1)).filter((item): item is PrintBlock => item !== printBlockBoundary);
     const key = top ? "top" : "bottom";
-    return <section className="nx-print-design-zone" aria-label={top ? "Üst alan" : "Alt alan"}>
-      <h4>{top ? "Üst alan" : "Alt alan"}</h4>
+    return <>
       <div className="nx-print-design-layers">
         {items.map((id) => <div key={id} data-drop-active={over === id || undefined} {...target(id, id)}>{blockButton(id, true)}</div>)}
         <div aria-hidden="true" className="nx-print-design-drop" data-drop-active={over === key || undefined} {...target(top ? printBlockBoundary : null, key)}>
           {items.length === 0 ? "Bileşen bırakın" : "+"}
         </div>
       </div>
-    </section>;
+    </>;
   };
-  return <>
-    <aside className="nx-print-design-palette" aria-label="Bileşenler">
+  const blocks = <>
       <h3>Bileşenler</h3>
       <p>Tuvale sürükleyin veya bir bileşen seçip taşıma düğmelerini kullanın.</p>
       {printBlocks.map(({ id }) => blockButton(id, false))}
@@ -91,12 +92,9 @@ export function PrintLayoutDesigner({ template, record, disabled, onChange, sele
       <button type="button" className="secondary nx-print-design-reset" disabled={disabled || template.blockOrder == null}
         onClick={() => { onChange(null); setStatus("Standart bileşen sırası geri yüklendi."); }}><RotateCcw size={14} aria-hidden="true" /> Standart sıra</button>
       <p role="status">{status}</p>
-    </aside>
-    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali" ref={canvas}>
-      <h3>Tasarım tuvali</h3>
-      {zone(true)}
-      {children}
-      {zone(false)}
-    </section>
   </>;
+  return <PrintStudio template={template} record={record} disabled={disabled} onChange={onDesignChange}
+    canvasRef={canvas} blocks={blocks} topBlocks={zone(true)} bottomBlocks={zone(false)} properties={properties} actions={actions}>
+    {children}
+  </PrintStudio>;
 }

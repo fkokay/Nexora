@@ -1,9 +1,10 @@
 import { printBlockBoundary, validPrintOrder, type PrintBlock, type PrintOrderItem } from "./printBlockOrder";
+import { isSalesOrderDesign, salesOrderColumnIds, salesOrderColumns, salesOrderFields, type SalesOrderDesign, type SalesOrderField } from "./salesOrderDesign";
 
 export const printKinds = ["sales-request", "sales-order", "sales-delivery", "sales-invoice", "purchase-request", "purchase-order", "purchase-delivery", "purchase-invoice"] as const;
 export type PrintKind = typeof printKinds[number];
 export type PrintLayout = "classic" | "modern" | "compact";
-export type PrintTemplate = { id: string; name: string; title: string; subtitle: string; footer: string; accentColor: string; layout: PrintLayout; showLogo: boolean; showNotes: boolean; blockOrder?: PrintOrderItem[] | null };
+export type PrintTemplate = { id: string; name: string; title: string; subtitle: string; footer: string; accentColor: string; layout: PrintLayout; showLogo: boolean; showNotes: boolean; blockOrder?: PrintOrderItem[] | null; salesOrderDesign?: SalesOrderDesign | null };
 export type TemplateCollection = { kind: PrintKind; defaultTemplateId: string | null; templates: PrintTemplate[] };
 type Line = { item: string; description: string; quantity: string; unit: string; price: string; priceUnit: string; total: string };
 export type PrintableDocument = { kind: PrintKind; code: string; date: string; due: string; party: string; company: string; project: string; currency: string; notes: string; status: string; orderCode: string; hasPrices: boolean; lines: Line[]; totals: [string, string][] };
@@ -91,6 +92,11 @@ export function printStatus(kind: PrintKind, status: string) {
 }
 const escaped = (value: string) => value.replace(/[&<>"']/g, character => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[character]!);
 
+export const salesOrderFieldValue = (record: PrintableDocument, field: SalesOrderField): string => ({
+  documentNo: record.code, documentDate: record.date, customerName: record.party,
+  deliveryDate: record.due, project: record.project, currency: record.currency,
+})[field];
+
 export function buildCommercePrintHtml(record: PrintableDocument, template: PrintTemplate, designPreview = false) {
   const esc = escaped;
   const accent = /^#[\dA-Fa-f]{6}$/.test(template.accentColor) ? template.accentColor : "#0A192F";
@@ -102,6 +108,13 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
   const priced = record.hasPrices;
   const amount = !record.kind.endsWith("-request") && priced;
   const customOrder = record.kind === "sales-order" && validPrintOrder(template.blockOrder) ? template.blockOrder : null;
+  const salesOrderDesign = record.kind === "sales-order" && isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : null;
+  const reorderedColumns = salesOrderDesign?.lineColumns.some((column, index) => column !== salesOrderColumnIds[index])
+    ? salesOrderDesign.lineColumns.filter(column => column !== "price" || priced).filter(column => column !== "total" || amount) : null;
+  const fieldBand = (fields: readonly SalesOrderField[] | undefined) => {
+    const values = fields?.map(field => [salesOrderFields[field], salesOrderFieldValue(record, field)]).filter(([, value]) => value) ?? [];
+    return values.length ? `<section class="identity">${values.map(([label, value]) => `<div><small>${esc(label)}</small><p>${esc(value)}</p></div>`).join("")}</section>` : "";
+  };
   const companyBlock = template.showLogo && record.company ? `<small>${esc(record.company)}</small>` : "";
   const subtitleBlock = template.subtitle ? `<p>${esc(template.subtitle)}</p>` : "";
   const notesBlock = template.showNotes && record.notes ? `<section><b>Açıklama</b><p>${esc(record.notes)}</p></section>` : "";
@@ -114,7 +127,19 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
       .map((key) => key === printBlockBoundary || !blockHtml[key] ? "" : `<div>${blockHtml[key]}</div>`).join("");
   };
   const cells = (line: Line, index: number) => `<tr><td>${index + 1}</td><td><b>${esc(line.item)}</b>${line.item && line.description ? "<br>" : ""}${esc(line.description)}</td><td class="num">${esc(line.quantity || "—")} ${esc(line.unit)}</td>${priced ? `<td class="num">${esc(line.price || "—")}${line.price && line.priceUnit ? ` <small>/ ${esc(line.priceUnit)}</small>` : ""}</td>` : ""}${amount ? `<td class="num">${esc(line.total || "—")}</td>` : ""}</tr>`;
+  const orderedCells = (line: Line, index: number) => {
+    const columns = {
+      item: `<td><b>${esc(line.item)}</b>${line.item && line.description ? "<br>" : ""}${esc(line.description)}</td>`,
+      quantity: `<td class="num">${esc(line.quantity || "-")} ${esc(line.unit)}</td>`,
+      price: `<td class="num">${esc(line.price || "-")}${line.price && line.priceUnit ? ` <small>/ ${esc(line.priceUnit)}</small>` : ""}</td>`,
+      total: `<td class="num">${esc(line.total || "-")}</td>`,
+    };
+    return `<tr><td>${index + 1}</td>${reorderedColumns!.map(column => columns[column]).join("")}</tr>`;
+  };
+  const columnHeaders = reorderedColumns
+    ? reorderedColumns.map(column => `<th${column === "item" ? "" : ' class="num"'}>${salesOrderColumns[column]}</th>`).join("")
+    : `<th>Stok / Hizmet</th><th class="num">Miktar / Birim</th>${priced ? `<th class="num">${record.kind.endsWith("-request") ? "Tahmini birim fiyat" : "Birim fiyat"}</th>` : ""}${amount ? '<th class="num">Tutar</th>' : ""}`;
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${esc(record.code)} · ${esc(printLabels[record.kind])}</title><style>
   :root{--accent:${accent};font: ${compact ? 11 : 13}px/1.42 Arial,sans-serif;color:#0A192F}*{box-sizing:border-box}body{margin:0;background:#F8F9FA}main{margin:auto;max-width:210mm;min-height:285mm;background:white;padding:12mm}header{border-${modern ? "left" : "top"}:3px solid var(--accent);padding:12px 10px;display:flex;justify-content:space-between;gap:20px}h1{margin:0;color:var(--accent);font-size:24px}p{margin:.4em 0;white-space:pre-wrap;overflow-wrap:anywhere}small{font-size:.88em}header div:last-child{text-align:right}.identity{border-block:1px solid #c9d1db;padding:8px 0;margin:12px 0 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.flag{font-weight:700}.num{text-align:right;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;margin-top:10px;font-size:inherit}th,td{padding:${compact ? 4 : 7}px;border-bottom:1px solid #ccd3dc;text-align:left;vertical-align:top;overflow-wrap:anywhere}thead th{color:var(--accent);border-bottom:2px solid var(--accent)}tr{break-inside:avoid}thead{display:table-header-group}.totals{margin:12px 0 12px auto;max-width:320px;break-inside:avoid}.totals div{display:flex;justify-content:space-between;gap:12px;padding:4px 2px;border-bottom:1px solid #ccd3dc}.totals div:last-child{font-weight:700}footer{padding-top:8px;margin-top:14px;border-top:1px solid #ccd3dc;white-space:pre-wrap;overflow-wrap:anywhere}@page{size:A4;margin:12mm}@media print{body{background:white}main{padding:0;min-height:0;max-width:initial}}@media(max-width:650px){main{padding:12px;min-height:0}.identity{gap:5px}h1{font-size:20px}}
-  ${previewCss}</style></head><body><main><header><div>${customOrder ? "" : companyBlock}<h1>${esc(template.title)}</h1>${customOrder ? "" : subtitleBlock}</div><div><strong>${esc(record.code)}</strong><p>${esc(record.date)}</p></div></header><p class="flag">${esc(printStatus(record.kind, record.status))}</p>${orderedBlocks(true)}<section class="identity"><div><small>${record.kind.startsWith("sales-") ? "Müşteri" : "Tedarikçi"}</small><p>${esc(record.party || "—")}</p></div>${record.due ? `<div><small>${record.kind.endsWith("-request") ? "İhtiyaç tarihi" : "Teslim / vade tarihi"}</small><p>${esc(record.due)}</p></div>` : ""}${record.project ? `<div><small>Proje</small><p>${esc(record.project)}</p></div>` : ""}${record.orderCode ? `<div><small>Bağlı sipariş</small><p>${esc(record.orderCode)}</p></div>` : ""}${record.currency && priced ? `<div><small>Para birimi</small><p>${esc(record.currency)}</p></div>` : ""}</section><table><thead><tr><th>#</th><th>Stok / Hizmet</th><th class="num">Miktar / Birim</th>${priced ? `<th class="num">${record.kind.endsWith("-request") ? "Tahmini birim fiyat" : "Birim fiyat"}</th>` : ""}${amount ? '<th class="num">Tutar</th>' : ""}</tr></thead><tbody>${record.lines.map(cells).join("")}</tbody></table>${record.totals.length ? `<section class="totals">${record.totals.map(([label, value]) => `<div><span>${esc(label)}</span><span>${esc(value)} ${esc(record.currency)}</span></div>`).join("")}</section>` : ""}${customOrder ? orderedBlocks(false) : notesBlock + footerBlock}</main></body></html>`;
+  ${previewCss}</style></head><body><main><header><div>${customOrder ? "" : companyBlock}<h1>${esc(template.title)}</h1>${customOrder ? "" : subtitleBlock}</div><div><strong>${esc(record.code)}</strong><p>${esc(record.date)}</p></div></header><p class="flag">${esc(printStatus(record.kind, record.status))}</p>${orderedBlocks(true)}<section class="identity"><div><small>${record.kind.startsWith("sales-") ? "Müşteri" : "Tedarikçi"}</small><p>${esc(record.party || "—")}</p></div>${record.due ? `<div><small>${record.kind.endsWith("-request") ? "İhtiyaç tarihi" : "Teslim / vade tarihi"}</small><p>${esc(record.due)}</p></div>` : ""}${record.project ? `<div><small>Proje</small><p>${esc(record.project)}</p></div>` : ""}${record.orderCode ? `<div><small>Bağlı sipariş</small><p>${esc(record.orderCode)}</p></div>` : ""}${record.currency && priced ? `<div><small>Para birimi</small><p>${esc(record.currency)}</p></div>` : ""}</section>${fieldBand(salesOrderDesign?.headerFields)}<table><thead><tr><th>#</th>${columnHeaders}</tr></thead><tbody>${record.lines.map(reorderedColumns ? orderedCells : cells).join("")}</tbody></table>${record.totals.length ? `<section class="totals">${record.totals.map(([label, value]) => `<div><span>${esc(label)}</span><span>${esc(value)} ${esc(record.currency)}</span></div>`).join("")}</section>` : ""}${fieldBand(salesOrderDesign?.footerFields)}${customOrder ? orderedBlocks(false) : notesBlock + footerBlock}</main></body></html>`;
 }
