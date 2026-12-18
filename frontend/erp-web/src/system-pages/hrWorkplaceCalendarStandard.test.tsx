@@ -153,6 +153,10 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     await h.select('IST');
     fireEvent.click(calendarNew());
     const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
+    expect(dialog.classList.contains('tenant-page-dialog--workplace-calendar')).toBe(true);
+    expect(within(dialog).getByText('Günlük süre (ss:dd)')).toBeTruthy();
+    expect(within(dialog).getAllByText('Haftalık toplam 45 sa')).toHaveLength(1);
+    expect(within(dialog).getByRole('button', { name: 'Satır ekle' }).closest('.workplace-calendar-exceptions-head')).toBeTruthy();
     fireEvent.change(document.getElementById('page-input-workplaceCode')!, { target: { value: 'ank' } });
     fireEvent.change(document.getElementById('page-input-effectiveFrom')!, { target: { value: isoToDisplay('2026-12-01') } });
     fireEvent.change(document.getElementById('page-input-policyReference')!, { target: { value: 'IK-2026' } });
@@ -194,7 +198,8 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     expect((document.getElementById('page-input-policyReference') as HTMLInputElement).value).toBe('IK-2026');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hafta içi 09:00 doldur' }));
     expect((screen.getByLabelText('Pzt') as HTMLInputElement).value).toBe('09:00');
-    expect(dialog.textContent).toContain('Haftalık toplam 45 sa · 1 istisna');
+    expect(within(dialog).getAllByText('Haftalık toplam 45 sa')).toHaveLength(1);
+    expect(within(dialog).getByText('1 istisna')).toBeTruthy();
   });
 
   it('creates a workplace assignment from an employee lookup', async () => {

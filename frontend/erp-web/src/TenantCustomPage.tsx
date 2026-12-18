@@ -15,6 +15,7 @@ import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, sales
 import { StockMovementStockFilter, movementStockFilter, movementStockOption } from "./system-pages/StockMovementStockFilter";
 import { AssignmentField, useAssignmentFilterOptions } from "./system-pages/AssetAssignmentFilters";
 import "./system-pages/depreciation-run-workspace.css";
+import "./system-pages/workplace-calendar-create.css";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
@@ -2603,10 +2604,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       // Kayıt penceresi açıkken (kısayollar pencere içinde çalışmaz) F2 İşlem Çubuğu'nun Yeni komutunu çalıştırır.
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
       const newCustomerAddress = runtime.customerCardStandard && component.id === "yeniAdresPenceresi";
+      const workplaceCreate = !!runtime.workplaceGrids && component.id === "createDialog" && props.saveQuery === "createCalendar";
       const addressCardCode = newCustomerAddress ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
       return <CommerceDetailGridContext.Provider key={component.id} value={compactCommerceDetail}><PageDialog id={component.id} title={compactInvoice ? "Satış faturası" : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
+        className={workplaceCreate ? "tenant-page-dialog--workplace-calendar" : newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
         titleContent={newCustomerAddress ? <span className="cari-address-dialog-identity">
           <span className="cari-address-dialog-icon"><MapPin size={19} aria-hidden="true" /></span>
           <span><strong>Yeni adres</strong>{addressCardCode && <small>Cari Kod <b>{addressCardCode}</b></small>}</span>
@@ -2660,6 +2662,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
       const raw = control ? runtime.inputValues[control.id] : props.value;
       return <WeeklySchedule key={component.id} value={textValue(raw)} mode={props.mode === "edit" ? "edit" : "display"}
+        workplaceCreate={!!runtime.workplaceGrids && component.id === "weeklyEdit" && props.controlInput === "weeklyInput"}
         onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
     }
     case "dateOverrides": {
@@ -2669,6 +2672,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const raw = control ? runtime.inputValues[control.id] : props.value;
       const weeklyRaw = weekly ? runtime.inputValues[weekly.id] : "{}";
       return <DateOverrides key={component.id} value={textValue(raw)} weeklyValue={textValue(weeklyRaw)} mode={props.mode === "edit" ? "edit" : "display"}
+        workplaceCreate={!!runtime.workplaceGrids && component.id === "dateOverrideEdit" && props.controlInput === "dateOverrideInput"}
         onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
     }
     default: return null;
