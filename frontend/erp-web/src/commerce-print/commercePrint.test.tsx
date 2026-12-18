@@ -24,7 +24,7 @@ describe("commercial print", () => {
     fireEvent.keyDown(within(plane).getByText("120 TRY").closest("button")!, { key: "ArrowDown", shiftKey: true });
     fireEvent.click(screen.getByText("Önizleme"));
     const html = screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")!;
-    expect(html).toContain('data-field="grandTotal" style="left:55%;top:60%;width:40%;height:10%"');
+    expect(html).toContain('data-field="grandTotal" style="left:55%;top:60%;width:40%;height:6%"');
     expect(html).not.toContain('data-field="grandTotal" style="left:55%;top:55%');
     expect(api.mock.calls.every(call => !call[2]?.method)).toBe(true);
   });

@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactN
 import { buildCommercePrintHtml, printStatus, salesOrderFieldValue, salesOrderLineValue, salesOrderTotalFields, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
-import { canvasHeightMm, clampPrintRectangle, defaultPrintPaper, defaultPrintRectangle, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, salesOrderColumns, salesOrderFieldIds, salesOrderFields,
+import { canvasHeightMm, clampPageRectangle, clampPrintRectangle, defaultPrintPaper, defaultPrintRectangle, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, salesOrderColumns, salesOrderFieldIds, salesOrderFields,
   type PrintRectangle, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderField, type SalesOrderFieldBand } from "./salesOrderDesign";
 
 const transferType = "application/x-nexora-sales-order-layout";
@@ -58,7 +58,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
     delete positions[id];
     const next = { ...design, headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id),
-      pagePositions: { ...design.pagePositions, [id]: clampPrintRectangle(position) } };
+      pagePositions: { ...design.pagePositions, [id]: clampPageRectangle(position) } };
     if (design.positions) next.positions = positions;
     patch(next, salesOrderFields[id] + " serbest sayfaya yerleştirildi.");
     setField(id); setInspector("fields");
@@ -179,7 +179,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
           {wholePage ? <button type="button" className="secondary" disabled={!field || disabled} onClick={() => {
             if (!field) return;
             const count = Object.keys(design.pagePositions ?? {}).length;
-            placeOnPage(field, selectedPosition ?? { x: 55, y: Math.min(90, 55 + count * 10), width: 40, height: 10 });
+            placeOnPage(field, selectedPosition ?? { x: 55, y: Math.min(94, 55 + count * 6), width: 40, height: 6 });
           }}>Sayfaya ekle</button> : <>
           <button type="button" className="secondary" disabled={!field || disabled} onClick={() => toPlane("headerFields")}>Üst alana ekle</button>
           <button type="button" className="secondary" disabled={!field || disabled} onClick={() => toPlane("footerFields")}>Alt alana ekle</button>
@@ -201,7 +201,7 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
               onBlur={event => {
                 const value = Number(event.currentTarget.value);
                 if (!event.currentTarget.value || !Number.isFinite(value)) { event.currentTarget.value = String(selectedPosition[key]); return; }
-                const next = clampPrintRectangle({ ...selectedPosition, [key]: value });
+                const next = (inPage ? clampPageRectangle : clampPrintRectangle)({ ...selectedPosition, [key]: value });
                 event.currentTarget.value = String(next[key]);
                 if (inPage) placeOnPage(field, next);
                 else place(field, design.headerFields.includes(field) ? "headerFields" : "footerFields", null, next);
@@ -230,13 +230,13 @@ export function PrintStudio({ template, record, disabled, onChange, canvasRef, b
         if (item.kind !== "field") return;
         const bounds = event.currentTarget.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
-        placeOnPage(item.id, { ...(design.pagePositions?.[item.id] ?? { width: 38, height: 10 }),
+        placeOnPage(item.id, { ...(design.pagePositions?.[item.id] ?? { width: 38, height: 6 }),
           x: (event.clientX - bounds.left) * 100 / bounds.width, y: (event.clientY - bounds.top) * 100 / bounds.height });
       })}>
       {Object.entries(design.pagePositions ?? {}).map(([key, rect]) => {
         const id = key as SalesOrderField;
         return <PrintPositionedField key={id} id={id} rect={rect} value={salesOrderFieldValue(record, id, template)}
-          selected={field === id} disabled={disabled} onSelect={() => { setField(id); setInspector("fields"); }}
+          selected={field === id} disabled={disabled} clamp={clampPageRectangle} onSelect={() => { setField(id); setInspector("fields"); }}
           onChange={next => placeOnPage(id, next)} />;
       })}
     </div>

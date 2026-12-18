@@ -328,15 +328,16 @@ internal static class DocumentPrintTemplateEndpoints
         if (design.Positions is { } positions && positions.Any(entry => !fields.Contains(entry.Key) || !ValidPosition(entry.Value)))
             return false;
         if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderDesignFields.Contains(entry.Key)
-            || fields.Contains(entry.Key) || !ValidPosition(entry.Value))) return false;
+            || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: 3))) return false;
         if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
             return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }
 
-    private static bool ValidPosition(SalesOrderFieldPosition? position) =>
-        position is { X: >= 0 and <= 100, Y: >= 0 and <= 100, Width: >= 12, Height: >= 10 }
+    private static bool ValidPosition(SalesOrderFieldPosition? position, int minWidth = 12, int minHeight = 10) =>
+        position is { X: >= 0 and <= 100, Y: >= 0 and <= 100 }
+        && position.Width >= minWidth && position.Height >= minHeight
         && position.Width <= 100 - position.X && position.Height <= 100 - position.Y;
 
     internal sealed record SalesOrderFieldPosition(int X, int Y, int Width, int Height);
