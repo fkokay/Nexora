@@ -116,7 +116,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "finance",
     title: ["Finans", "Finance"],
-    pages: [...Object.keys(financePageTitles), "finance-account-create", "finance-journal-voucher-document"],
+    pages: [...Object.keys(financePageTitles), "finance-account-create", "finance-journal-voucher-document", "finance-instrument-create"],
   },
   {
     railId: "manufacturing",

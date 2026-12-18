@@ -1,7 +1,7 @@
 /* Matched to the approved read-only employee workspace; ERP shell stays native. */
 .hr-profile {
-  --profile-ink: #0a192f;
-  --profile-accent: #f6c23e;
+  --profile-ink: var(--nx-brand-ink);
+  --profile-accent: var(--nx-brand-accent);
   --profile-paper: #f8f9fa;
   --profile-line: color-mix(in srgb, var(--profile-ink) 19%, var(--profile-paper));
   --profile-muted: color-mix(in srgb, var(--profile-ink) 68%, var(--profile-paper));
@@ -14,7 +14,7 @@
   font-size: 13px;
 }
 html[data-theme="dark"] .hr-profile {
-  --profile-paper: #0a192f;
+  --profile-paper: var(--nx-brand-ink);
   --profile-ink: #f8f9fa;
 }
 .hr-profile *, .hr-profile *::before { box-sizing: border-box; }
@@ -38,7 +38,7 @@ html[data-theme="dark"] .hr-profile {
   gap: 7px; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer;
 }
 .hr-profile-button { min-height: 36px; padding: 6px 11px; border: 1px solid var(--profile-line); border-radius: 4px; background: var(--profile-paper); }
-.hr-profile-button.is-primary { background: var(--profile-accent); color: #0a192f; border-color: var(--profile-accent); }
+.hr-profile-button.is-primary { background: var(--profile-accent); color: var(--nx-brand-ink); border-color: var(--profile-accent); }
 .hr-profile-button:not(:disabled):hover { border-color: var(--profile-accent); }
 .hr-profile-button:disabled { opacity: .55; cursor: default; }
 .hr-profile-small { border: 0; background: transparent; padding: 0; font-size: 12px; }

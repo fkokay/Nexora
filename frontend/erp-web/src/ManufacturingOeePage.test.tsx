@@ -21,12 +21,15 @@ it("lets keyboard users filter OEE by the work center in the grid", async () => 
   render(<CommandProvider><ManufacturingOeePage token="test" /></CommandProvider>);
   const table = screen.getByRole("table", { name: "İş merkezi verimliliği" });
   expect(table.classList.contains("advanced-grid-table")).toBe(true);
-  expect(table.querySelector("tfoot")?.textContent).toContain("Toplam");
+  await within(table).findByRole("rowheader", { name: "İş merkezi toplamı" });
   const action = await within(table).findByRole("button", { name: /IM\.234 Pompa Montaj/ });
   expect(action.getAttribute("aria-pressed")).toBe("false");
   action.focus();
   await userEvent.keyboard("{Enter}");
-  expect(action.getAttribute("aria-pressed")).toBe("true");
-  expect((screen.getByRole("combobox", { name: "İş merkezi" }) as HTMLSelectElement).value).toBe("center-1");
+  const centerFilter = screen.getByRole<HTMLSelectElement>("combobox", { name: "İş merkezi" });
+  expect(centerFilter.value).toBe("center-1");
+  expect(document.activeElement).toBe(centerFilter);
+  const active = await within(table).findByRole("button", { name: /IM\.234 Pompa Montaj/ });
+  expect(active.getAttribute("aria-pressed")).toBe("true");
   await waitFor(() => expect(vi.mocked(authenticatedFetch).mock.calls.at(-1)?.[0]).toContain("workCenterId=center-1"));
 });

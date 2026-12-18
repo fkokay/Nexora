@@ -1,6 +1,6 @@
 .manufacturing-oee {
-  --moee-navy: #0a192f;
-  --moee-gold: #f6c23e;
+  --moee-navy: var(--nx-brand-ink);
+  --moee-gold: var(--nx-brand-accent);
   --moee-light: #f8f9fa;
   --moee-paper: var(--moee-light);
   --moee-ink: var(--moee-navy);

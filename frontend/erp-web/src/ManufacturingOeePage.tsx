@@ -101,6 +101,11 @@ export default function ManufacturingOeePage({ token }: { token: string }) {
   const [error, setError] = useState("");
   const centersHeading = useId(), trendHeading = useId(), quantityNote = useId();
   const currentRequest = useRef<AbortController | null>(null);
+  const workCenterSelect = useRef<HTMLSelectElement>(null);
+  const selectWorkCenterFromGrid = (id: string) => {
+    workCenterSelect.current?.focus();
+    setWorkCenterId(id);
+  };
 
   const load = useCallback(async () => {
     currentRequest.current?.abort();
@@ -147,7 +152,7 @@ export default function ManufacturingOeePage({ token }: { token: string }) {
     <div className="moee-filters" role="group" aria-label="OEE süzgeçleri">
       <label>Başlangıç<input aria-label="Başlangıç tarihi" type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
       <label>Bitiş<input aria-label="Bitiş tarihi" type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
-      <label>İş merkezi<select aria-label="İş merkezi" value={workCenterId} onChange={event => setWorkCenterId(event.target.value)}>
+      <label>İş merkezi<select ref={workCenterSelect} aria-label="İş merkezi" value={workCenterId} onChange={event => setWorkCenterId(event.target.value)}>
         <option value="">Tümü</option>
         {centerOptions.map(center => <option key={center.id} value={center.id}>{center.code} · {center.name}</option>)}
       </select></label>
@@ -168,9 +173,9 @@ export default function ManufacturingOeePage({ token }: { token: string }) {
           initialPinned={{ 0: "left" }} hideSearch hideFilters hideColumnChooser hidePivot hideExport hideExportCommand
           enableRowSelection={false} clientWorkspaceFooter={{ loading }}>
           <thead><tr>{columnLabels.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{rows.map(center => <tr key={center.id} className="moee-row" onClick={() => setWorkCenterId(center.id)}>
+          <tbody>{rows.map(center => <tr key={center.id} className="moee-row" onClick={() => selectWorkCenterFromGrid(center.id)}>
             <td><button type="button" className="moee-center-link" aria-label={`İş merkezi: ${center.code} ${center.name}`}
-              aria-pressed={workCenterId === center.id} onClick={event => { event.stopPropagation(); setWorkCenterId(center.id); }}>
+              aria-pressed={workCenterId === center.id} onClick={event => { event.stopPropagation(); selectWorkCenterFromGrid(center.id); }}>
               <strong>{center.code}</strong>
             </button><small className="moee-center-name">{center.name}{!center.isActive ? " · Pasif" : ""}</small></td>
             {[center.availableMinutes, center.operatingMinutes, center.plannedMinutes, center.goodQuantity, center.scrapQuantity].map((value, index) =>

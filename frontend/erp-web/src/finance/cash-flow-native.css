@@ -1,5 +1,5 @@
 /* Nakit Akışı: one full-width report surface, isolated from the other ledger reports. */
-#root .ledger-report-host.cf-native { --cf-accent: #f6c23e; --cf-nav: #0a192f; gap: 14px; min-width: 0; }
+#root .ledger-report-host.cf-native { --cf-accent: var(--nx-brand-accent); --cf-nav: var(--nx-brand-ink); gap: 14px; min-width: 0; }
 #root .ledger-report-host.cf-native .cf-page-description { margin: -8px 0 1px; color: var(--nx-muted); font-size: 13px; }
 #root .ledger-report-host.cf-native .cf-period-toolbar {
   display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end;
@@ -8,7 +8,7 @@
 #root .ledger-report-host.cf-native .cf-period-field { display: grid; gap: 4px; min-width: 0; font-size: 12px; }
 #root .ledger-report-host.cf-native .cf-period-field :is(select, input) { inline-size: 128px; min-inline-size: 0; min-height: 36px; }
 #root .app-shell .ledger-report-host.cf-native .cf-run-report {
-  min-height: 36px; padding: 0 13px; border: 1px solid #ddb13b; border-radius: 6px; background: var(--cf-accent);
+  min-height: 36px; padding: 0 13px; border: 1px solid color-mix(in srgb, var(--nx-brand-accent) 89%, var(--nx-brand-ink)); border-radius: 6px; background: var(--cf-accent);
   color: var(--cf-nav); font: 700 12px/1.2 var(--nx-font);
 }
 .cf-run-report:disabled { opacity: .55; }

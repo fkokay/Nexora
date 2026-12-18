@@ -2,7 +2,7 @@
   --mrp-line: var(--nx-line);
   --mrp-soft: var(--nx-canvas);
   --mrp-surface: var(--nx-surface);
-  --mrp-accent: #F6C23E;
+  --mrp-accent: var(--nx-brand-accent);
   min-width: 0;
 }
 #root .manufacturing-page.mrp-v2 .mrp-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
@@ -26,7 +26,7 @@
 #root .app-shell .manufacturing-page.mrp-v2 .mrp-input-row .mrp-run-button,
 #root .manufacturing-page.mrp-v2 .mrp-input-row .mrp-run-button {
   min-height: 36px; width: auto; padding-inline: 12px; border: 1px solid var(--mrp-accent); border-radius: 5px;
-  background: var(--mrp-accent) !important; color: #0A192F !important; font-weight: 700; box-shadow: none !important;
+  background: var(--mrp-accent) !important; color: var(--nx-brand-ink) !important; font-weight: 700; box-shadow: none !important;
 }
 #root .manufacturing-page.mrp-v2 .mrp-input-row .mrp-run-button:disabled { background: var(--mrp-soft) !important; color: var(--nx-muted) !important; border-color: var(--mrp-line); }
 .mrp-v2 .mrp-demand-band { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--mrp-line); }

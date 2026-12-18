@@ -1,8 +1,8 @@
 /* Approved new-draft design. Existing planning list, detail and saved draft editor are not affected. */
 #root .budget-draft-form {
-  --bd-ink: #0a192f;
+  --bd-ink: var(--nx-brand-ink);
   --bd-paper: #f8f9fa;
-  --bd-accent: #f6c23e;
+  --bd-accent: var(--nx-brand-accent);
   --bd-line: color-mix(in srgb, var(--bd-ink) 20%, var(--bd-paper));
   --bd-soft: color-mix(in srgb, var(--bd-ink) 6%, var(--bd-paper));
   --bd-muted: color-mix(in srgb, var(--bd-ink) 70%, var(--bd-paper));
@@ -17,7 +17,7 @@
 }
 html[data-theme="dark"] #root .budget-draft-form {
   --bd-ink: #f8f9fa;
-  --bd-paper: #0a192f;
+  --bd-paper: var(--nx-brand-ink);
 }
 #root .budget-draft-form :is(h1, h2, p) { margin: 0; }
 #root .budget-draft-form .budget-draft-heading {
@@ -35,7 +35,7 @@ html[data-theme="dark"] #root .budget-draft-form {
   font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer; box-shadow: none !important;
 }
 #root .app-shell .budget-draft-form .budget-draft-button.is-primary {
-  color: #0a192f !important; background: var(--bd-accent) !important; border-color: var(--bd-accent);
+  color: var(--nx-brand-ink) !important; background: var(--bd-accent) !important; border-color: var(--bd-accent);
 }
 #root .app-shell .budget-draft-form .budget-draft-button:disabled { opacity: .55; cursor: not-allowed; }
 #root .app-shell .budget-draft-form :is(input, select, button):focus-visible { outline: 2px solid var(--bd-accent); outline-offset: 1px; box-shadow: none !important; }
@@ -66,7 +66,7 @@ html[data-theme="dark"] #root .budget-draft-form {
   gap: 16px; align-items: end; padding: 8px 12px;
 }
 #root .budget-draft-form .budget-draft-grid-head {
-  padding-block: 10px; background: #0a192f; color: #f8f9fa; font-size: 12px; font-weight: 650;
+  padding-block: 10px; background: var(--nx-brand-ink); color: #f8f9fa; font-size: 12px; font-weight: 650;
 }
 html[data-theme="dark"] #root .budget-draft-form .budget-draft-grid-head { background: var(--bd-soft); }
 #root .budget-draft-form .budget-draft-grid-row label > span { display: none; }
