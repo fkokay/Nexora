@@ -279,11 +279,12 @@ describe('Döviz Pozisyonu (characterization)', () => {
 });
 
 describe('Vade Takibi (characterization)', () => {
-  it('loads maturities with no parameters and keeps both explicit run and F9', async () => {
+  it('loads maturities with no parameters and exposes one shared refresh plus F9', async () => {
     renderScreen(<MaturityTrackingPage token="t" role="TenantAdmin" />);
     await settle();
     expect(queries(MAT)).toEqual([{}]);
-    await click('Raporu çalıştır');
+    expect(screen.getAllByRole('button', { name: 'Yenile' })).toHaveLength(1);
+    await click('Yenile');
     expect(queries(MAT)).toEqual([{}, {}]);
     fireEvent.keyDown(window, { key: 'F9' });
     await settle();
@@ -299,7 +300,11 @@ describe('Vade Takibi (characterization)', () => {
     expect(invoices.getByText('Bugün vadeli')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Excel' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Yeni' })).toBeNull();
-    expect(document.querySelectorAll('.maturity-grid .list-workspace-pager')).toHaveLength(1);
+    expect(document.querySelectorAll('.maturity-native-grid[data-flat-standard-list="standard-list"]')).toHaveLength(2);
+    expect(document.querySelectorAll('.maturity-native-grid .list-workspace-pager')).toHaveLength(2);
+    const agingRegion = within(screen.getByRole('region', { name: 'Yaşlandırma' }));
+    fireEvent.click(agingRegion.getByLabelText('Görünüm ayarları'));
+    expect(agingRegion.queryByRole('button', { name: 'Pivot görünümü' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Alacak\s*2$/ }));
     expect(invoices.queryByText('AF-4')).toBeNull();
     expect(aging.queryByRole('cell', { name: 'Borç' })).toBeNull();

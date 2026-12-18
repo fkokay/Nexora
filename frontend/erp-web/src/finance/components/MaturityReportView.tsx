@@ -1,14 +1,15 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, FileSpreadsheet, Filter, PanelLeftClose, Play, SlidersHorizontal } from "lucide-react";
+import { FileSpreadsheet, Filter, PanelLeftClose } from "lucide-react";
 import { localDateString } from "../../erpApi";
 import type { MaturityReport } from "../../erp-types";
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
+import type { GridPageTools } from "../../AdvancedDataGrid";
 import { financeGridDefaults } from "../../financeCatalog";
 import { ActionBarSlot, useSlotBreadcrumb } from "../../action-bar/ActionBarSlot";
 import { PageCommandsSlot } from "../../commands/PageCommandsSlot";
 import { useOptionalCommandRegistry, ViewKeyContext } from "../../commands/CommandProvider";
 import { ListChipGroup } from "../../list-page/ListToolbar";
-import { NativeListSearch } from "../../list-page/NativeListWorkspace";
+import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
 import { StatusTag } from "../../list-page/StatusTag";
 import { PageHeadingFrame, PageHeadingIdentity } from "../../page-header/PageHeadingFrame";
 import { isInPopup, openDialogs, useWindowKeyDown } from "../../record-form/recordFormKeys";
@@ -72,9 +73,9 @@ export function MaturityReportView({
   const paramToggle = useRef<HTMLButtonElement>(null);
   const filtersId = useId();
   const [paramsOpen, setParamsOpen] = useState(true);
-  const [agingTools, setAgingTools] = useState<HTMLDivElement | null>(null);
-  const [agingSettings, setAgingSettings] = useState<HTMLDivElement | null>(null);
-  const [invoiceTools, setInvoiceTools] = useState<HTMLDivElement | null>(null);
+  const agingTools = useRef<GridPageTools | null>(null);
+  const agingSection = useRef<HTMLElement>(null);
+  const invoiceSection = useRef<HTMLElement>(null);
   const { slotRef, breadcrumb } = useSlotBreadcrumb();
   const registry = useOptionalCommandRegistry();
   const viewKey = useContext(ViewKeyContext);
@@ -99,18 +100,18 @@ export function MaturityReportView({
   };
 
   useEffect(() => registry?.claimMoreMenu(viewKey, () => {
-    const details = invoiceTools?.querySelector("details");
+    const details = invoiceSection.current?.querySelector<HTMLDetailsElement>(".list-workspace-settings-menu");
     if (!details?.isConnected) return;
     details.open = !details.open;
     details.querySelector("summary")?.focus();
-  }), [invoiceTools, registry, viewKey]);
+  }), [registry, viewKey]);
 
   useWindowKeyDown(true, (event) => {
     if (event.defaultPrevented || event.altKey || event.metaKey || isInPopup(event.target) ||
       !root.current || root.current.closest("[hidden]") || openDialogs().length) return;
     if (event.key === "F9" && !event.ctrlKey && !event.shiftKey) {
       event.preventDefault();
-      onRun();
+      if (!loading) onRun();
     } else if (event.key === "." && event.ctrlKey && !event.shiftKey) {
       event.preventDefault();
       setParamsOpen(open => !open);
@@ -121,10 +122,10 @@ export function MaturityReportView({
     <div ref={root} className="maturity-workspace">
       <PageCommandsSlot commands={{
         shell: true,
-        refresh: { run: onRun },
+        refresh: { hidden: true },
         export: { disabledReason: exportDisabledReason, run: exportExcel },
         filter: { run: () => {
-          const input = root.current?.querySelector<HTMLInputElement>(".maturity-invoice-tools input");
+          const input = invoiceSection.current?.querySelector<HTMLInputElement>('input[type="search"]');
           input?.focus();
           input?.select();
         } },
@@ -136,9 +137,6 @@ export function MaturityReportView({
           <button type="button" className="maturity-control" ref={paramToggle}
             aria-expanded={paramsOpen} aria-controls={filtersId} onClick={() => setParamsOpen(open => !open)}>
             <Filter size={15} aria-hidden="true" />Parametreler
-          </button>
-          <button type="button" className="maturity-control maturity-run" aria-keyshortcuts="F9" onClick={onRun}>
-            <Play size={15} aria-hidden="true" />Raporu çalıştır <kbd aria-hidden="true">F9</kbd>
           </button>
         </>} />
       <div className="maturity-body" data-params-open={paramsOpen}>
@@ -166,40 +164,40 @@ export function MaturityReportView({
             {maturity && overdueCount > 0 && <StatusTag tone="warn">Rapor genelinde {overdueCount} faturanın vadesi geçmiş</StatusTag>}
             {loading && <span role="status">Yükleniyor…</span>}
           </div>
-          <section className="maturity-section" aria-label="Yaşlandırma">
-            <div className="maturity-section-head">
-              <h2>Yaşlandırma</h2>
-              <p>Satış vadesi cari ödeme gününden hesaplanır.</p>
-            </div>
-            <div className="maturity-grid tenant-page-data-grid tenant-page-data-grid--single-frame">
-              <div className="maturity-grid-tools">
-                <span>{summaries.length.toLocaleString("tr-TR")} kayıt</span>
-                <div className="maturity-views">
-                  <span className="maturity-scroll-hint">Sütunlar kaydırılabilir</span>
-                  <details className="maturity-aging-view" onKeyDown={event => {
-                    if (event.key !== "Escape" || !event.currentTarget.open) return;
-                    event.preventDefault();
-                    event.currentTarget.open = false;
-                    event.currentTarget.querySelector("summary")?.focus();
-                  }}>
-                    <summary className="maturity-control"><SlidersHorizontal size={15} aria-hidden="true" />Görünüm <ChevronDown size={14} aria-hidden="true" /></summary>
-                    <div className="maturity-aging-popover">
-                      <div ref={setAgingTools} />
-                      <div className="maturity-aging-settings" ref={setAgingSettings} />
-                    </div>
-                  </details>
-                </div>
-              </div>
+          <section ref={agingSection} className="maturity-grid-section" aria-label="Yaşlandırma">
+            <h2>Yaşlandırma</h2>
+            <NativeListWorkspace embedded title="Yaşlandırma" className="maturity-native-grid maturity-aging-grid"
+              commands={<div className="page-shell-bar maturity-aging-tools">
+                <span>Satış vadesi cari ödeme gününden hesaplanır.</span>
+              </div>}>
               <FinanceStudioGrid
                 key={canPivotAging ? "one-currency" : "separate-currencies"}
                 token={token}
                 screenKey="finance-maturity-aging"
                 defaults={financeGridDefaults["finance-maturity-aging"]}
-                toolbarContainer={agingTools}
-                workspaceSettingsContainer={agingSettings}
-                nativeReport={{ retainTools: true, allowPivot: canPivotAging }}
+                nativeReport={{
+                  retainTools: true, pager: true, allowPivot: canPivotAging,
+                  focusTools: () => agingSection.current?.querySelector<HTMLElement>(".list-workspace-settings-menu > summary")?.focus(),
+                  footer: { loading, refresh: { id: "refresh", kind: "normal", label: "Yenile", run: onRun, disabled: loading } },
+                  appearanceActions: <>
+                    <button type="button" className="maturity-control" disabled={!summaries.length} onClick={event => {
+                      event.currentTarget.closest<HTMLDetailsElement>("details")?.removeAttribute("open");
+                      agingTools.current?.openFilters();
+                    }}>Sütun filtreleri</button>
+                    {canPivotAging && <button type="button" className="maturity-control" onClick={event => {
+                      event.currentTarget.closest<HTMLDetailsElement>("details")?.removeAttribute("open");
+                      agingTools.current?.togglePivot();
+                    }}>Pivot görünümü</button>}
+                    <button type="button" className="maturity-control" disabled={!summaries.length} onClick={() => window.print()}>Yazdır</button>
+                    <button type="button" className="maturity-control" onClick={event => {
+                      event.currentTarget.closest<HTMLDetailsElement>("details")?.removeAttribute("open");
+                      agingTools.current?.toggleFullscreen();
+                    }}>Tam ekran</button>
+                  </>,
+                }}
+                pageToolsRef={agingTools}
+                fixedPageSize={Math.max(1, summaries.length)}
                 enableRowSelection={false}
-                externalPagination
                 hideSearch
                 hideExport
               >
@@ -241,29 +239,24 @@ export function MaturityReportView({
                   </tbody>
                 </table>
               </FinanceStudioGrid>
-            </div>
+            </NativeListWorkspace>
           </section>
 
-          <section className="maturity-section" aria-label="Açık faturalar">
-            <div className="maturity-section-head">
-              <h2>Açık faturalar</h2>
-              <span className="maturity-scroll-hint">Sütunlar kaydırılabilir</span>
-            </div>
-            <div className="maturity-grid tenant-page-data-grid tenant-page-data-grid--single-frame">
-              <div className="maturity-grid-tools maturity-invoice-tools">
+          <section ref={invoiceSection} className="maturity-grid-section" aria-label="Açık faturalar">
+            <h2>Açık faturalar</h2>
+            <NativeListWorkspace embedded title="Açık faturalar" className="maturity-native-grid"
+              commands={<div className="page-shell-bar maturity-invoice-tools">
                 <NativeListSearch label="Fatura veya cari ara" placeholder="Fatura no veya cari adı" value={query} onChange={onQueryChange} />
-                <div className="maturity-views">
-                  <button type="button" className="maturity-control" title={exportDisabledReason} disabled={!!exportDisabledReason}
-                    onClick={exportExcel}><FileSpreadsheet size={15} aria-hidden="true" />Excel</button>
-                  <div className="maturity-invoice-settings" ref={setInvoiceTools} />
-                </div>
-              </div>
+                <button type="button" className="page-shell-action page-shell-action--normal secondary"
+                  title={exportDisabledReason} disabled={!!exportDisabledReason} onClick={exportExcel}>
+                  <FileSpreadsheet size={15} aria-hidden="true" />Excel
+                </button>
+              </div>}>
               <FinanceStudioGrid
                 token={token}
                 screenKey="finance-maturities"
                 defaults={financeGridDefaults["finance-maturities"]}
-                workspaceSettingsContainer={invoiceTools}
-                nativeReport={{ pager: true, appearanceActions:
+                nativeReport={{ pager: true, footer: { loading }, appearanceActions:
                   <button type="button" className="maturity-control" disabled={!!exportDisabledReason}
                     onClick={() => downloadCsv(`${fileBase}.csv`, exportRows())}>CSV</button>,
                 }}
@@ -315,7 +308,7 @@ export function MaturityReportView({
                   </tbody>
                 </table>
               </FinanceStudioGrid>
-            </div>
+            </NativeListWorkspace>
           </section>
         </div>
       </div>

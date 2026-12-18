@@ -62,7 +62,11 @@ export function FinanceStudioGrid({
   /** Record detail mode: use the new grid chrome without replacing Studio columns or row controls. */
   embedded?: boolean;
   /** A report's single-frame list can dock its own header tools without bypassing tenant screen-view fields. */
-  nativeReport?: { retainTools?: boolean; pager?: boolean; allowPivot?: boolean; appearanceActions?: ReactNode };
+  nativeReport?: {
+    retainTools?: boolean; pager?: boolean; allowPivot?: boolean; appearanceActions?: ReactNode;
+    footer?: ComponentProps<typeof AdvancedDataGrid>["clientWorkspaceFooter"];
+    focusTools?: () => void;
+  };
   fixedPageSize?: number;
   hideColumnChooser?: boolean;
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
@@ -112,7 +116,9 @@ export function FinanceStudioGrid({
     hideFooter: !nativeReport.pager,
     settingsContainer: workspaceSettingsContainer,
     workspaceAppearanceActions: nativeReport.appearanceActions,
-    clientWorkspaceFooter: nativeReport.pager ? {} : undefined,
+    focusPageTools: nativeReport.focusTools,
+    clientWorkspaceFooter: nativeReport.pager ? (nativeReport.footer ?? {}) : undefined,
+    fixedPageSize,
   } : embedded ? {
     embedded: true,
     workspaceSettings: true,
