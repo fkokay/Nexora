@@ -610,6 +610,39 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(command('refresh')).toBeTruthy();
   }, 30000);
 
+  it('Malzeme planlama guides missing inputs and blocks duplicate requests without writing', async () => {
+    renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
+    const inputs = screen.getByRole('region', { name: 'Plan girdileri' });
+    const [scope, demands, action] = within(inputs).getAllByRole('heading', { level: 3 });
+    expect([scope, demands, action].map(heading => heading.textContent?.trim())).toEqual([
+      '1 Depo ve plan tarihi', '2 Planlanacak stok talepleri', '3 Planı oluştur',
+    ]);
+    const run = within(inputs).getByRole('button', { name: 'Planı hesapla ve kaydet' });
+    const hint = () => within(inputs).getByRole('status').textContent;
+    const fillStock = async (name: string) => {
+      fireEvent.click(within(screen.getByRole('group', { name })).getByRole('button', { name: 'Stok kartı' }));
+      fireEvent.click(await screen.findByRole('option', { name: /MAM-01.*Domates salçası/ }));
+    };
+    expect(hint()).toBe('Önce planlama deposunu seçin.');
+    expect(run.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(within(inputs).getByRole('button', { name: 'Planlama deposu' }));
+    fireEvent.click(await screen.findByRole('option', { name: /D03.*Üretim Deposu/ }));
+    expect(hint()).toBe('Talep 1: stok kartını seçin.');
+    expect(run.hasAttribute('disabled')).toBe(true);
+    await fillStock('Talep 1');
+    fireEvent.change(within(inputs).getByLabelText('Plan tarihi'), { target: { value: mrpDate } });
+    fireEvent.change(within(inputs).getByLabelText('İhtiyaç tarihi'), { target: { value: mrpDate } });
+    fireEvent.click(within(inputs).getByRole('button', { name: '+ Talep ekle (1/100)' }));
+    expect(hint()).toBe('Talep 2: stok kartını seçin.');
+    await fillStock('Talep 2');
+    expect(within(inputs).getByRole('alert').textContent).toBe('Aynı stok kartı ve ihtiyaç tarihi bir kez eklenebilir.');
+    expect(run.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Talep 2' })).getByRole('button', { name: 'Talebi kaldır' }));
+    expect(run.hasAttribute('disabled')).toBe(false);
+    expect(hint()).toMatch(/Plan sonucu/);
+    expect(writes).toEqual([]);
+  }, 30000);
+
   it('Malzeme planlama keeps the plan payload, all grid rows, history and separated conversion', async () => {
     renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Planlama deposu' }));

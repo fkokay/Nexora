@@ -3799,6 +3799,16 @@ export default function ManufacturingPage({
     !warehouseId ||
     filledMrpDemands.length === 0 ||
     hasDuplicateMrpDemand;
+  const mrpIncompleteDemand = mrpDemands.findIndex(
+    (row) => !row.stockItemId || !row.requiredByDate || !row.quantity || Number(row.quantity) < 0.0001,
+  );
+  const mrpIncompleteRow = mrpDemands[mrpIncompleteDemand];
+  const mrpNextAction = busy ? "İşlem sürüyor."
+    : hasDuplicateMrpDemand ? "Aynı stok kartı ve ihtiyaç tarihi bir kez eklenebilir."
+    : !warehouseId ? "Önce planlama deposunu seçin."
+    : !mrpPlanDate ? "Plan tarihini girin."
+    : mrpIncompleteRow ? `Talep ${mrpIncompleteDemand + 1}: ${!mrpIncompleteRow.stockItemId ? "stok kartını seçin." : !mrpIncompleteRow.quantity || Number(mrpIncompleteRow.quantity) < 0.0001 ? "miktarı girin (en az 0,0001)." : "ihtiyaç tarihini girin."}`
+    : "Hesaplanan malzeme ihtiyaçları aşağıdaki Plan sonucu bölümünde gösterilir.";
   const currentRecipe =
     pagedBoms.find((bom) => bom.id === selectedRecipeId) ?? null;
   const recipeCommands: PageCommands = {
@@ -5030,155 +5040,155 @@ export default function ManufacturingPage({
           <section className="mrp-inputs" aria-labelledby="mrp-inputs-title">
             <header className="mrp-inputs-head">
               <h2 id="mrp-inputs-title">Plan girdileri</h2>
-              <small>Kapsam: açık satış siparişleri + ek talepler</small>
+              <p>Depoyu ve tarihi seçin, ardından en az bir stok talebi girin.</p>
             </header>
             <form className="mrp-input-form" onSubmit={runMrp}>
-              <div className="mrp-input-row">
-                <div className="mrp-picker-field">
-                  <span>Planlama deposu</span>
-                  <SearchableRecordPicker
-                    options={warehouses.map((x) => ({
-                      id: x.id,
-                      label: `${x.code} · ${x.name}`,
-                    }))}
-                    selectedId={warehouseId}
-                    onSelect={setWarehouseId}
-                    title="Planlama deposu seçin"
-                    placeholder="Depo seçin"
-                    searchPlaceholder="Depo kodu veya adıyla ara"
-                    emptyMessage="Aramanızla eşleşen depo bulunamadı."
-                    triggerLabel="Planlama deposu"
-                    modalKeyboard
-                    required
-                  />
-                </div>
-                <label>
-                  <span>Plan tarihi</span>
-                  <input
-                    type="date"
-                    value={mrpPlanDate}
-                    onChange={(e) => setMrpPlanDate(e.target.value)}
-                    required
-                  />
-                </label>
-                <button className="primary mrp-run-button" disabled={mrpRunDisabled}>Planı hesapla ve kaydet</button>
-              </div>
-              <div className="mrp-demand-band" role="group" aria-labelledby="mrp-demands-title">
-                <h3 id="mrp-demands-title">Ek talepler</h3>
-                <div className="mrp-demand-table">
-                {mrpDemands.map((demand, index) => (
-                  <div className="mrp-demand-line" key={index}>
-                    <div className="mrp-picker-field">
-                    <span>Stok kartı</span>
+              <div className="mrp-input-step" role="group" aria-labelledby="mrp-planning-title">
+                <h3 id="mrp-planning-title"><span aria-hidden="true">1</span> Depo ve plan tarihi</h3>
+                <div className="mrp-input-row">
+                  <div className="mrp-picker-field">
+                    <span>Planlama deposu</span>
                     <SearchableRecordPicker
-                      options={items.map((x) => ({
+                      options={warehouses.map((x) => ({
                         id: x.id,
                         label: `${x.code} · ${x.name}`,
-                        description: x.unitCode,
-                        searchText: x.unitCode,
                       }))}
-                      selectedId={demand.stockItemId}
-                      onSelect={(id) =>
-                        setMrpDemands((rows) =>
-                          rows.map((row, i) =>
-                            i === index ? { ...row, stockItemId: id } : row,
-                          ),
-                        )
-                      }
-                      onSearchChange={searchStockItems}
-                      title="Stok kartı seçin"
-                      placeholder="Stok kartı seçin"
-                      searchPlaceholder="Stok kodu veya adıyla ara"
-                      emptyMessage="Aramanızla eşleşen stok kartı bulunamadı."
-                      triggerLabel="Stok kartı"
+                      selectedId={warehouseId}
+                      onSelect={setWarehouseId}
+                      title="Planlama deposu seçin"
+                      placeholder="Depo seçin"
+                      searchPlaceholder="Depo kodu veya adıyla ara"
+                      emptyMessage="Aramanızla eşleşen depo bulunamadı."
+                      triggerLabel="Planlama deposu"
                       modalKeyboard
                       required
                     />
-                    </div>
-                    <label>
-                    <span>Miktar</span>
-                    <input
-                      type="number"
-                      min="0.0001"
-                      step="0.0001"
-                      aria-label="Miktar"
-                      value={demand.quantity}
-                      onChange={(e) =>
-                        setMrpDemands((rows) =>
-                          rows.map((row, i) =>
-                            i === index
-                              ? { ...row, quantity: e.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                      required
-                    />
-                    </label>
-                    <label>
-                    <span>İhtiyaç tarihi</span>
+                  </div>
+                  <label>
+                    <span>Plan tarihi</span>
                     <input
                       type="date"
-                      aria-label="İhtiyaç tarihi"
-                      value={demand.requiredByDate}
-                      onChange={(e) =>
-                        setMrpDemands((rows) =>
-                          rows.map((row, i) =>
-                            i === index
-                              ? { ...row, requiredByDate: e.target.value }
-                              : row,
-                          ),
-                        )
-                      }
+                      value={mrpPlanDate}
+                      onChange={(e) => setMrpPlanDate(e.target.value)}
                       required
                     />
-                    </label>
-                    <button
-                      type="button"
-                      className="manufacturing-remove"
-                      aria-label="Talebi kaldır"
-                      disabled={mrpDemands.length <= 1}
-                      onClick={() =>
-                        setMrpDemands((rows) =>
-                          rows.filter((_, i) => i !== index),
-                        )
-                      }
-                    >
-                      <X size={15} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-                </div>
-                <div className="mrp-demand-foot">
-                  <button
-                    type="button"
-                    className="mrp-link-button"
-                    disabled={mrpDemands.length >= 100}
-                    onClick={() =>
-                      setMrpDemands((rows) => [
-                        ...rows,
-                        {
-                          stockItemId: "",
-                          quantity: "1",
-                          requiredByDate: mrpPlanDate,
-                        },
-                      ])
-                    }
-                  >
-                    {`+ Talep ekle (${mrpDemands.length}/100)`}
-                  </button>
+                  </label>
                 </div>
               </div>
-              {hasDuplicateMrpDemand && (
-                <small className="mrp-demand-error" role="alert">
-                  Aynı stok kartı ve ihtiyaç tarihi bir kez eklenebilir.
-                </small>
-              )}
-              {mrpRunDisabled && !busy && !hasDuplicateMrpDemand && (
-                <small className="mrp-muted">
-                  Depo ve en az bir talep seçildiğinde etkin olur.
-                </small>
-              )}
+              <div className="mrp-input-step mrp-demand-band" role="group" aria-labelledby="mrp-demands-title" aria-describedby="mrp-scope-note">
+                <div className="mrp-demand-heading">
+                  <div>
+                    <h3 id="mrp-demands-title"><span aria-hidden="true">2</span> Planlanacak stok talepleri</h3>
+                    <p id="mrp-scope-note">En az bir stok talebi girin. Açık satış siparişleri de hesaba katılır.</p>
+                  </div>
+                  <div className="mrp-demand-foot">
+                    <button
+                      type="button"
+                      className="mrp-link-button"
+                      disabled={mrpDemands.length >= 100}
+                      onClick={() =>
+                        setMrpDemands((rows) => [
+                          ...rows,
+                          { stockItemId: "", quantity: "1", requiredByDate: mrpPlanDate },
+                        ])
+                      }
+                    >
+                      {`+ Talep ekle (${mrpDemands.length}/100)`}
+                    </button>
+                  </div>
+                </div>
+                <div className="mrp-demand-table">
+                  {mrpDemands.map((demand, index) => (
+                    <div className="mrp-demand-line" key={index} role="group" aria-label={`Talep ${index + 1}`}>
+                      <div className="mrp-picker-field">
+                        <span>Stok kartı</span>
+                        <SearchableRecordPicker
+                          options={items.map((x) => ({
+                            id: x.id,
+                            label: `${x.code} · ${x.name}`,
+                            description: x.unitCode,
+                            searchText: x.unitCode,
+                          }))}
+                          selectedId={demand.stockItemId}
+                          onSelect={(id) =>
+                            setMrpDemands((rows) =>
+                              rows.map((row, i) =>
+                                i === index ? { ...row, stockItemId: id } : row,
+                              ),
+                            )
+                          }
+                          onSearchChange={searchStockItems}
+                          title="Stok kartı seçin"
+                          placeholder="Stok kartı seçin"
+                          searchPlaceholder="Stok kodu veya adıyla ara"
+                          emptyMessage="Aramanızla eşleşen stok kartı bulunamadı."
+                          triggerLabel="Stok kartı"
+                          modalKeyboard
+                          required
+                        />
+                      </div>
+                      <label>
+                        <span>Miktar</span>
+                        <input
+                          type="number"
+                          min="0.0001"
+                          step="0.0001"
+                          aria-label="Miktar"
+                          value={demand.quantity}
+                          onChange={(e) =>
+                            setMrpDemands((rows) =>
+                              rows.map((row, i) =>
+                                i === index
+                                  ? { ...row, quantity: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          required
+                        />
+                      </label>
+                      <label>
+                        <span>İhtiyaç tarihi</span>
+                        <input
+                          type="date"
+                          aria-label="İhtiyaç tarihi"
+                          value={demand.requiredByDate}
+                          onChange={(e) =>
+                            setMrpDemands((rows) =>
+                              rows.map((row, i) =>
+                                i === index
+                                  ? { ...row, requiredByDate: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          required
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="manufacturing-remove"
+                        aria-label="Talebi kaldır"
+                        disabled={mrpDemands.length <= 1}
+                        onClick={() =>
+                          setMrpDemands((rows) =>
+                            rows.filter((_, i) => i !== index),
+                          )
+                        }
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="mrp-input-step mrp-submit-step" role="group" aria-labelledby="mrp-submit-title">
+                <div>
+                  <h3 id="mrp-submit-title"><span aria-hidden="true">3</span> Planı oluştur</h3>
+                  <p id="mrp-action-guidance" role={!busy && hasDuplicateMrpDemand ? "alert" : "status"} className={!busy && hasDuplicateMrpDemand ? "mrp-input-error" : undefined}>{mrpNextAction}</p>
+                </div>
+                <button type="submit" className="primary mrp-run-button" aria-describedby="mrp-action-guidance" disabled={mrpRunDisabled}>Planı hesapla ve kaydet</button>
+              </div>
             </form>
           </section>
           <section className="mrp-results" aria-labelledby="mrp-results-title">
