@@ -97,6 +97,19 @@ export const salesOrderFieldValue = (record: PrintableDocument, field: SalesOrde
   deliveryDate: record.due, project: record.project, currency: record.currency,
 })[field];
 
+export const SALES_ORDER_COMPANY_TITLE_MAX = 200;
+export function validSalesOrderCompanyTitle(value: unknown): string | null {
+  if (typeof value !== "string" || /[<>\p{Cc}\p{Zl}\p{Zp}]/u.test(value)) return null;
+  const title = value.trim();
+  return title.length > 0 && title.length <= SALES_ORDER_COMPANY_TITLE_MAX ? title : null;
+}
+
+export function printableCompanyTitle(record: PrintableDocument, template: PrintTemplate) {
+  const design = record.kind === "sales-order" && isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : null;
+  const custom = design ? validSalesOrderCompanyTitle(design.companyTitle) : null;
+  return custom ?? record.company;
+}
+
 export function buildCommercePrintHtml(record: PrintableDocument, template: PrintTemplate, designPreview = false) {
   const esc = escaped;
   const accent = /^#[\dA-Fa-f]{6}$/.test(template.accentColor) ? template.accentColor : "#0A192F";
@@ -115,7 +128,8 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
     const values = fields?.map(field => [salesOrderFields[field], salesOrderFieldValue(record, field)]).filter(([, value]) => value) ?? [];
     return values.length ? `<section class="identity">${values.map(([label, value]) => `<div><small>${esc(label)}</small><p>${esc(value)}</p></div>`).join("")}</section>` : "";
   };
-  const companyBlock = template.showLogo && record.company ? `<small>${esc(record.company)}</small>` : "";
+  const company = printableCompanyTitle(record, template);
+  const companyBlock = template.showLogo && company ? `<small>${esc(company)}</small>` : "";
   const subtitleBlock = template.subtitle ? `<p>${esc(template.subtitle)}</p>` : "";
   const notesBlock = template.showNotes && record.notes ? `<section><b>Açıklama</b><p>${esc(record.notes)}</p></section>` : "";
   const footerBlock = template.footer ? `<footer>${esc(template.footer)}</footer>` : "";
