@@ -105,7 +105,7 @@ import "./manufacturing/manufacturing-work-centers.css";
 export type { ManufacturingPageKey } from "./manufacturing/types";
 import { confirmDialog } from "./confirmDialog";
 import { problemDetail } from "./erpApi";
-import { openWorkCenterView, type WorkCenter } from "./manufacturing/workCenterView";
+import { openWorkCenterView, WORK_CENTER_VIEW, type WorkCenter } from "./manufacturing/workCenterView";
 import { dropPageParam, pageParamsOf, usePageParams, useTabRecord } from "./pageNavigation";
 
 type Item = {
@@ -399,7 +399,7 @@ export default function ManufacturingPage({
 }: {
   token: string;
   section: ManufacturingSection;
-  onNavigate: (page: ManufacturingSection) => void;
+  onNavigate: (page: ManufacturingSection | typeof WORK_CENTER_VIEW) => void;
   createOrderPage?: boolean;
 }) {
   const sectionLoadGeneration = useRef(0);

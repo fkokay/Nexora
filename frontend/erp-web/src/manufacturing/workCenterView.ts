@@ -18,7 +18,7 @@ export type WorkCenter = {
   shiftEndMinuteOfDay: number;
 };
 
-export function openWorkCenterView(value: string, navigate: (page: string, label?: string) => void) {
+export function openWorkCenterView(value: string, navigate: (page: typeof WORK_CENTER_VIEW, label?: string) => void) {
   const id = recordIdOf(value);
   if (!id) return;
   setPageParams(WORK_CENTER_VIEW, { id });
