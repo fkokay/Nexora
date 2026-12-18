@@ -69,6 +69,9 @@ export default function InventoryStockCountPage({token}:{token:string}) {
     return ()=>c.abort();
   },[countId,request]);
   useEffect(()=>{
+    // A saved count already has an immutable scope. Do not turn an old,
+    // inactive warehouse into a read error by asking if a new count can start.
+    if(countId) return;
     setScope(null);
     if(!warehouse) return;
     const c=new AbortController();
@@ -81,7 +84,7 @@ export default function InventoryStockCountPage({token}:{token:string}) {
         if(!c.signal.aborted) setScope({warehouse,token,info});
       }).catch(e=>{if(!c.signal.aborted){setScope({warehouse,token,info:null});setError((e as Error).message);}});
     return ()=>c.abort();
-  },[request,scopeRefresh,token,warehouse]);
+  },[countId,request,scopeRefresh,token,warehouse]);
   const load=useCallback((loaded:Count)=>{
     setCount(loaded); setWarehouse(loaded.warehouseId); setBin(loaded.locationId??"");
     setEdits(Object.fromEntries(loaded.lines.map(line=>[line.id,{value:inputValue(line.countedQuantity),note:line.note??""}])));

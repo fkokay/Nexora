@@ -150,6 +150,7 @@ describe("physical stock count",()=>{
     install(fixture(false,"PendingReview"),approver);
     fireEvent.click(await screen.findByRole("button",{name:/Merkez Hammadde · A-03-02/}));
     fireEvent.click(await screen.findByRole("button",{name:"Farkları onayla"}));
+    expect(auth.mock.calls.some(([url])=>String(url).includes("/scope?"))).toBe(false);
     expect(approver).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button",{name:/^Onayla$/}));
     await waitFor(()=>expect(approver).toHaveBeenCalledWith({revision:1}));
