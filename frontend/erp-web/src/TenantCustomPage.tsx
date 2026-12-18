@@ -52,6 +52,7 @@ import { orderDialogParts, orderGroupChildren } from "./page-templates/templateS
 import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Download, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { CommercePrintByIdButton } from "./commerce-print/CommercePrintButton";
+import { BulkWarehouseLocationAction, type BulkWarehouseLocation } from "./inventory/BulkWarehouseLocationAction";
 import type { PrintKind } from "./commerce-print/commercePrint";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
@@ -6306,7 +6307,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Older published category copies may still use the original default casing.
     const listTitle = pageTitle || (fixedAssetCategoryWorkspace && page.name === "Duran varlık kategorileri"
       ? "Duran Varlık Kategorileri" : page.name);
-    const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
+    const renderList = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={listTitle} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
@@ -6366,6 +6367,36 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
         </>} />;
+    const locationBulkStandard = !previewId && !onCanvas && systemScreenKey === "inventory-locations"
+      && page.source === "standard" && page.code === "@inventory-locations" && list.id === "konumListesi"
+      && listQueryId === "konumlar" && queryById.konumlar?.operation === "depo.konumlari"
+      && queryById.olustur?.operation === "depo.konum.olustur" && templateBar?.props?.newButton === "yeniKonumDugmesi"
+      && !runtime.readOnly && runtime.rights.view === true && runtime.rights.insert === true && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin";
+    const locationWarehouseId = locationBulkStandard ? recordIdOf(resolvePath(runtime.scope, "suzgec.warehouseId")) ?? "" : "";
+    const locationWarehouse = locationWarehouseId && runtime.states.depolar?.rows.find(row => recordIdOf(row.id) === locationWarehouseId);
+    const locationRowsReady = !!locationWarehouseId && !!listState?.ran && !listState?.loading && !listState?.error
+      && recordIdOf(listState.ranWith?.warehouseId) === locationWarehouseId;
+    const locationsForBulk: BulkWarehouseLocation[] = locationRowsReady ? listState!.rows.flatMap(row => {
+      const id = recordIdOf(row.id);
+      return !id || recordIdOf(row.warehouseId) !== locationWarehouseId || typeof row.code !== "string" || typeof row.name !== "string"
+        ? [] : [{ id, code: row.code, name: row.name, isActive: row.isActive === true }];
+    }) : [];
+    const locationBulkDisabled = !locationWarehouseId || !locationWarehouse ? "Önce bir depo seçin."
+      : locationWarehouse.isActive !== true ? "Pasif depoya konum eklenemez."
+      : !runtime.queryAllowed("olustur") || !runtime.queryAllowed("konumlar") ? NO_OPERATION_RIGHT
+      : !locationRowsReady ? "Depo konumlarının yüklenmesini bekleyin." : undefined;
+    const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) => !locationBulkStandard ? renderList(shellActions, commands)
+      : <BulkWarehouseLocationAction token={token} warehouseId={locationWarehouseId}
+        warehouseLabel={locationWarehouse ? [locationWarehouse.code, locationWarehouse.name].filter(Boolean).join(" · ") : ""}
+        locations={locationsForBulk} disabledReason={locationBulkDisabled}
+        onUncertain={() => runtime.rerun(["konumlar"])}
+        onSaved={(total) => { runtime.rerun(["konumlar"]); setActionStatus({ tone: "success", text: `${total} konum eklendi.` }); }}>
+        {(bulkAction) => {
+          const index = shellActions.findIndex(action => action.command === "new");
+          const position = index < 0 ? 0 : index + 1;
+          return renderList([...shellActions.slice(0, position), bulkAction, ...shellActions.slice(position)], commands);
+        }}
+      </BulkWarehouseLocationAction>;
     return <div className="list-template-page" ref={contentRef}>
       {templateBar ? <>
         {templateCommands(runtime, {
