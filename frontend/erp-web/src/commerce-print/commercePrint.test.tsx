@@ -54,7 +54,7 @@ describe("commercial print", () => {
     }
     render(<CommandProvider><Workspace /></CommandProvider>);
     fireEvent.click(screen.getByText("Siparişi aç"));
-    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     fireEvent.click(await screen.findByText("Tasarımı düzenle"));
     const designer = await screen.findByRole("region", { name: "Baskı Tasarımcısı" });
     expect(designer.closest("dialog")).toBeNull();
