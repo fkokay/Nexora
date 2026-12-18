@@ -26,7 +26,8 @@ function install(initial:ReturnType<typeof fixture>, onApprove?:(body:unknown)=>
     const target=new URL(String(url),"http://localhost"); const path=target.pathname;
     if(path===route+"/capabilities") return json({create:true,update:true,execute:true});
     if(path==="/api/warehouses") return json([{id:"W1",code:"WH",name:"Merkez Hammadde",isActive:true}]);
-    if(path==="/api/warehouses/W1/locations") return json([{id:"B1",code:"A-03-02",name:"Raf",isActive:true}]);
+    if(path===route+"/scope"&&target.searchParams.get("warehouseId")==="W1")
+      return json({mode:"location",locations:[{id:"B1",code:"A-03-02",name:"Raf"}],reason:null});
     const body=init?.body ? JSON.parse(String(init.body)) : null;
     if(path===route&&init?.method==="POST") return json(saved);
     if(path===route) return json([{...saved,warehouseName:"Merkez Hammadde",locationCode:"A-03-02"}]);
@@ -57,6 +58,66 @@ describe("physical stock count",()=>{
     expect(shelf.disabled).toBe(false);
     expect(auth.mock.calls.every(call=>!call[2]?.method)).toBe(true);
   });
+  it("starts a confirmed rackless warehouse with a null location and displays that scope",async()=>{
+    let started:unknown;
+    const saved={...fixture(),locationId:null};
+    auth.mockImplementation(async (url,_,init)=>{
+      const path=new URL(String(url),"http://localhost").pathname;
+      if(path===route+"/capabilities") return json({create:true,update:true,execute:false});
+      if(path==="/api/warehouses") return json([{id:"W1",name:"Rafsız depo",isActive:true}]);
+      if(path===route+"/scope") return json({mode:"warehouse",locations:[],reason:null});
+      if(path===route&&init?.method==="POST"){started=JSON.parse(String(init.body));return json(saved);}
+      if(path===route) return json([]);
+      throw new Error(path);
+    });
+    render(<CommandProvider><InventoryStockCountPage token="fixture"/></CommandProvider>);
+    await screen.findByRole("option",{name:"Rafsız depo"});
+    fireEvent.change(screen.getByLabelText("Depo"),{target:{value:"W1"}});
+    await screen.findByText("Tüm depo (rafsız)");
+    expect(screen.queryByLabelText("Raf")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Sayımı başlat"}));
+    await screen.findByText("Deponun sistem miktarları alındı. Fiziksel sayımı girebilirsiniz.");
+    expect(started).toEqual({id:expect.any(String),warehouseId:"W1",locationId:null});
+    expect(screen.getByText("Tüm depo (rafsız)")).toBeTruthy();
+  });
+
+  it("does not confuse a pending, failed or inactive rack response with rackless scope",async()=>{
+    let finishEmpty!:(result:Response)=>void;
+    const delayed=new Promise<Response>(resolve=>{finishEmpty=resolve;});
+    auth.mockImplementation(async (url)=>{
+      const target=new URL(String(url),"http://localhost"), path=target.pathname, warehouse=target.searchParams.get("warehouseId");
+      if(path===route+"/capabilities") return json({create:true,update:true,execute:false});
+      if(path==="/api/warehouses") return json([{id:"W1",name:"Yüklenen depo",isActive:true},
+        {id:"W2",name:"Pasif raflı depo",isActive:true},{id:"W3",name:"Bilgisi alınamayan depo",isActive:true},
+        {id:"W4",name:"Geçmişte raflı depo",isActive:true}]);
+      if(path===route+"/scope"&&warehouse==="W1") return delayed;
+      if(path===route+"/scope"&&warehouse==="W2") return json({mode:"unavailable",locations:[],reason:"Bu depoda raf tanımı var ancak etkin raf yok. Sayım başlatılamaz."});
+      if(path===route+"/scope"&&warehouse==="W3") return json({error:"Raf sorgusu başarısız"},503);
+      if(path===route+"/scope"&&warehouse==="W4") return json({mode:"unavailable",locations:[],reason:"Bu deponun raflı hareket geçmişi var. Rafsız sayım başlatılamaz."});
+      if(path===route) return json([]);
+      throw new Error(path);
+    });
+    render(<CommandProvider><InventoryStockCountPage token="fixture"/></CommandProvider>);
+    await screen.findByRole("option",{name:"Yüklenen depo"});
+    const warehouse=screen.getByLabelText("Depo");
+    const start=screen.getByRole("button",{name:"Sayımı başlat"});
+    fireEvent.change(warehouse,{target:{value:"W1"}});
+    expect(start).toHaveProperty("disabled",true);
+    fireEvent.change(warehouse,{target:{value:"W2"}});
+    await screen.findByText("Bu depoda raf tanımı var ancak etkin raf yok. Sayım başlatılamaz.");
+    finishEmpty(json({mode:"warehouse",locations:[],reason:null}));
+    expect(start).toHaveProperty("disabled",true);
+    fireEvent.change(warehouse,{target:{value:"W3"}});
+    await screen.findByRole("alert",{name:""}).then(alert=>expect(alert.textContent).toContain("Raf sorgusu başarısız"));
+    expect(start).toHaveProperty("disabled",true);
+    expect(screen.queryByText("Tüm depo (rafsız)")).toBeNull();
+    fireEvent.change(warehouse,{target:{value:"W4"}});
+    await screen.findByText("Bu deponun raflı hareket geçmişi var. Rafsız sayım başlatılamaz.");
+    expect(start).toHaveProperty("disabled",true);
+    expect(screen.queryByText("Tüm depo (rafsız)")).toBeNull();
+    expect(auth.mock.calls.every(call=>!call[2]?.method)).toBe(true);
+  });
+
   it("distinguishes blank, zero, invalid serial fractions and missing variance reasons",async()=>{
     install(fixture());
     await screen.findByRole("option",{name:"Merkez Hammadde"});

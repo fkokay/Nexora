@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore;
 
 public static class InventoryStockCountEndpoints
 {
-    private const string ActiveStatesMessage = "Bu raf için açık bir sayım var. Mevcut sayımı açın.";
-    private const string StaleMessage = "Bu rafta sayımdan sonra stok hareketi var. Yeniden sayım gerekli.";
+    private const string ActiveStatesMessage = "Bu sayım kapsamıyla çakışan açık bir sayım var. Mevcut sayımı açın.";
+    private const string RacklessScopeChanged = "Depoda raf tanımı veya raflı hareket var. Raf seçin; varsa açık depo sayımını iptal edin.";
     private const int MaxLines = 500;
     private const int MaxHistory = 20000;
     private const decimal MaxQuantity = 99999999999999.9999m;
@@ -25,6 +25,7 @@ public static class InventoryStockCountEndpoints
         var g = app.MapGroup("/api/warehouses/stock-counts").WithTags("Physical stock counts").RequireAuthorization();
         g.MapGet("", ListAsync);
         g.MapGet("/capabilities", CapabilitiesAsync);
+        g.MapGet("/scope", ScopeAsync);
         g.MapGet("/{id:guid}", DetailAsync);
         g.MapPost("", StartAsync);
         g.MapPut("/{id:guid}", SaveAsync);
@@ -81,6 +82,26 @@ public static class InventoryStockCountEndpoints
         return Results.Ok(items);
     }
 
+    private sealed record ScopeLocation(Guid Id, string Code, string Name);
+    private sealed record StockCountScope(string Mode, IReadOnlyList<ScopeLocation> Locations, string? Reason = null);
+
+    private static async Task<IResult> ScopeAsync(Guid warehouseId, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct)
+    {
+        if (!Identity(user, out var tenant, out _)) return Results.Forbid();
+        if (!db.Database.IsSqlServer()) return Error("Stok sayımı için SQL Server gereklidir.", 503);
+        if (!await ActiveWarehouse(db, tenant, warehouseId, ct)) return Results.NotFound();
+        var locations = WarehouseLocations(db, tenant, warehouseId);
+        var active = await locations.Where(x => x.IsActive).OrderBy(x => x.Code)
+            .Select(x => new ScopeLocation(x.Id, x.Code, x.Name)).ToListAsync(ct);
+        if (active.Count > 0) return Results.Ok(new StockCountScope("location", active));
+        if (await locations.AnyAsync(ct)) return Results.Ok(new StockCountScope("unavailable", [],
+            "Bu depoda raf tanımı var ancak etkin raf yok. Sayım başlatılamaz."));
+        if (await HasLocatedMovements(db, tenant, warehouseId, ct))
+            return Results.Ok(new StockCountScope("unavailable", [],
+                "Bu deponun raflı hareket geçmişi var. Rafsız sayım başlatılamaz."));
+        return Results.Ok(new StockCountScope("warehouse", []));
+    }
+
     private static async Task<IResult> DetailAsync(Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct)
     {
         if (!Identity(user, out var tenant, out var actor)) return Results.Forbid();
@@ -92,18 +113,22 @@ public static class InventoryStockCountEndpoints
         Write(user, db, ct, async (tenant, actor) =>
         {
             if (body.Id == Guid.Empty || body.WarehouseId == Guid.Empty || body.LocationId == Guid.Empty)
-                return Error("Depo, raf ve sayım kimliği gereklidir.", 400);
+                return Error("Depo ve sayım kimliği gereklidir; raf kimliği boş GUID olamaz.", 400);
             var existing = await Load(db, tenant, body.Id, ct);
             if (existing is not null) return existing.CreatedBy == actor && existing.WarehouseId == body.WarehouseId && existing.LocationId == body.LocationId
                 ? View(existing, actor) : Error("Sayım kimliği başka bir kayıt için kullanılmış.");
-            if (!await ActiveLocation(db, tenant, body.WarehouseId, body.LocationId, ct))
-                return Error("Seçili depoda etkin bir raf bulunamadı.", 404);
-            if (await db.InventoryStockCounts.AnyAsync(x => x.TenantId == tenant && x.WarehouseId == body.WarehouseId && x.LocationId == body.LocationId &&
-                (x.Status == InventoryStockCountStatus.Draft || x.Status == InventoryStockCountStatus.PendingReview), ct))
+            if (await ScopeGuard(db, tenant, body.WarehouseId, body.LocationId, ct, starting: true) is { } invalid) return invalid;
+            if (await db.InventoryStockCounts.AnyAsync(x => x.TenantId == tenant && x.WarehouseId == body.WarehouseId
+                && (body.LocationId == null || x.LocationId == null || x.LocationId == body.LocationId)
+                && (x.Status == InventoryStockCountStatus.Draft || x.Status == InventoryStockCountStatus.PendingReview), ct))
                 return Error(ActiveStatesMessage);
-            var now = DateTimeOffset.UtcNow;
-            var snapshot = await ReadBin(db, tenant, body.WarehouseId, body.LocationId, now, ct, buildLines: true);
+            var beforeSnapshot = DateTimeOffset.UtcNow;
+            var snapshot = await ReadScope(db, tenant, body.WarehouseId, body.LocationId, beforeSnapshot, ct, buildLines: true);
             if (snapshot.Error is not null) return Error(snapshot.Error);
+            // The selected ledger is now protected by the serializable range locks.
+            var now = DateTimeOffset.UtcNow;
+            if (AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(beforeSnapshot) != AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(now))
+                return Error("İş günü sayım başlatılırken değişti. Yeniden deneyin.");
             var count = new InventoryStockCount { TenantId = tenant, Id = body.Id, WarehouseId = body.WarehouseId, LocationId = body.LocationId,
                 CreatedBy = actor, CutoffAt = now, MovementFingerprint = snapshot.Fingerprint! };
             foreach (var row in snapshot.Lines!)
@@ -124,6 +149,8 @@ public static class InventoryStockCountEndpoints
             var count = await Load(db, tenant, id, ct);
             if (count is null) return Results.NotFound();
             if (DraftGuard(count, actor, body.Revision) is { } blocked) return blocked;
+            if (count.LocationId is null && await ScopeGuard(db, tenant, count.WarehouseId, null, ct) is { } invalidScope)
+                return invalidScope;
             if (Apply(count, body.Lines, submitting: false) is { } invalid) return invalid;
             count.Revision++;
             await db.SaveChangesAsync(ct);
@@ -136,6 +163,8 @@ public static class InventoryStockCountEndpoints
             var count = await Load(db, tenant, id, ct);
             if (count is null) return Results.NotFound();
             if (DraftGuard(count, actor, body.Revision) is { } blocked) return blocked;
+            if (count.LocationId is null && await ScopeGuard(db, tenant, count.WarehouseId, null, ct) is { } invalidScope)
+                return invalidScope;
             var search = body.Code?.Trim() ?? "";
             var tracking = body.TrackingCode?.Trim() ?? "";
             if (search.Length is < 1 or > 100 || tracking.Length > 80 || search.Any(char.IsControl) || tracking.Any(char.IsControl))
@@ -153,7 +182,7 @@ public static class InventoryStockCountEndpoints
             if (stock.TrackingMode == InventoryTrackingMode.None && tracking.Length != 0 || stock.TrackingMode != InventoryTrackingMode.Lot && body.ExpiryDate is not null)
                 return Error("Girilen izleme bilgisi stok kartının türüyle uyuşmuyor.", 400);
             if (count.Lines.Count >= MaxLines) return Error("Bir sayımda en fazla 500 satır olabilir.");
-            var snapshot = await ReadBin(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
+            var snapshot = await ReadScope(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
             if (snapshot.Error is not null) return Error(snapshot.Error);
             if (snapshot.Fingerprint != count.MovementFingerprint) return await MarkStale(db, count, actor, ct);
             var historical = stock.TrackingMode == InventoryTrackingMode.None ? [] : await db.InventoryTransactionTraces.AsNoTracking()
@@ -177,7 +206,9 @@ public static class InventoryStockCountEndpoints
             var count = await Load(db, tenant, id, ct);
             if (count is null) return Results.NotFound();
             if (DraftGuard(count, actor, body.Revision) is { } blocked) return blocked;
-            var snapshot = await ReadBin(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
+            if (count.LocationId is null && await ScopeGuard(db, tenant, count.WarehouseId, null, ct) is { } invalidScope)
+                return invalidScope;
+            var snapshot = await ReadScope(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
             if (snapshot.Error is not null) return Error(snapshot.Error);
             if (snapshot.Fingerprint != count.MovementFingerprint) return await MarkStale(db, count, actor, ct);
             if (Apply(count, body.Lines, submitting: true) is { } invalid) return invalid;
@@ -238,9 +269,31 @@ public static class InventoryStockCountEndpoints
     private static Task<InventoryStockCount?> Load(TenantDbContext db, Guid tenant, Guid id, CancellationToken ct) =>
         db.InventoryStockCounts.Include(x => x.Lines).SingleOrDefaultAsync(x => x.TenantId == tenant && x.Id == id, ct);
 
-    private static Task<bool> ActiveLocation(TenantDbContext db, Guid tenant, Guid warehouse, Guid location, CancellationToken ct) =>
-        db.WarehouseLocations.AsNoTracking().AnyAsync(x => x.TenantId == tenant && x.WarehouseId == warehouse && x.Id == location && x.IsActive
-            && db.Warehouses.Any(w => w.TenantId == tenant && w.Id == warehouse && w.IsActive && !w.IsQualityQuarantine), ct);
+    private static Task<bool> ActiveWarehouse(TenantDbContext db, Guid tenant, Guid warehouse, CancellationToken ct)
+        => db.Warehouses.AsNoTracking().AnyAsync(x => x.TenantId == tenant && x.Id == warehouse && x.IsActive && !x.IsQualityQuarantine, ct);
+
+    private static IQueryable<WarehouseLocation> WarehouseLocations(TenantDbContext db, Guid tenant, Guid warehouse)
+        => db.WarehouseLocations.AsNoTracking().Where(x => x.TenantId == tenant && x.WarehouseId == warehouse);
+
+    private static Task<bool> HasLocatedMovements(TenantDbContext db, Guid tenant, Guid warehouse, CancellationToken ct)
+        => db.InventoryTransactions.AsNoTracking().AnyAsync(x =>
+            x.TenantId == tenant && x.WarehouseId == warehouse && x.StorageLocationId != null, ct);
+
+    // Call only from the serializable write transaction. A warehouse is rackless only when
+    // it has no location definitions at all; an empty list of active racks is not enough.
+    private static async Task<IResult?> ScopeGuard(TenantDbContext db, Guid tenant, Guid warehouse, Guid? location,
+        CancellationToken ct, bool starting = false)
+    {
+        if (!await ActiveWarehouse(db, tenant, warehouse, ct))
+            return Error("Sayım deposu bulunamadı veya etkin değil.", starting ? 404 : 409);
+        var locations = WarehouseLocations(db, tenant, warehouse);
+        if (location.HasValue)
+            return await locations.AnyAsync(x => x.Id == location && x.IsActive, ct)
+                ? null : Error("Seçili depoda etkin bir raf bulunamadı.", starting ? 404 : 409);
+        if (await locations.AnyAsync(ct) || await HasLocatedMovements(db, tenant, warehouse, ct))
+            return Error(RacklessScopeChanged);
+        return null;
+    }
 
     private static InventoryStockCountLine Line(StockItem item, string code, DateOnly? expiry, decimal quantity) =>
         new() { StockItemId = item.Id, ItemCode = item.Code, ItemName = item.Name, UnitCode = item.UnitCode, TrackingMode = item.TrackingMode,
@@ -248,39 +301,43 @@ public static class InventoryStockCountEndpoints
 
     private sealed record Snapshot(string? Fingerprint, IReadOnlyList<InventoryStockCountLine>? Lines, string? Error);
 
-    // Reads the exact indexed bin range inside the caller's serializable transaction.
-    // Stable movement identities detect reversals/net-zero changes and backdated entries.
-    private static async Task<Snapshot> ReadBin(TenantDbContext db, Guid tenant, Guid warehouse, Guid location,
+    // Reads the entire warehouse range for rackless scope, and the exact bin for a
+    // rack count. Serializable range locks and stable movement IDs cover concurrent,
+    // backdated and net-zero changes. Keep the existing bin fingerprint wire shape.
+    private static async Task<Snapshot> ReadScope(TenantDbContext db, Guid tenant, Guid warehouse, Guid? location,
         DateTimeOffset cutoff, CancellationToken ct, bool buildLines = false)
     {
-        var query = db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant && x.WarehouseId == warehouse && x.StorageLocationId == location);
+        var scope = location.HasValue ? "rafta" : "depoda";
+        var query = db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant && x.WarehouseId == warehouse);
+        if (location.HasValue) query = query.Where(x => x.StorageLocationId == location);
+        else if (await query.AnyAsync(x => x.StorageLocationId != null, ct)) return new(null, null, RacklessScopeChanged);
         var events = await query.OrderBy(x => x.Id).Take(MaxHistory + 1)
             .Select(x => new { x.Id, x.StockItemId, x.Direction, x.Quantity, x.EntryDate, x.ReversalOfId }).ToListAsync(ct);
-        if (events.Count > MaxHistory) return new(null, null, "Bu raftaki hareket geçmişi ilk sayım kapsamının üstünde.");
+        if (events.Count > MaxHistory) return new(null, null, $"Bu {scope} hareket geçmişi ilk sayım kapsamının üstünde.");
         var cutoffDay = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(cutoff);
-        if (buildLines && events.Any(x => x.EntryDate > cutoffDay)) return new(null, null, "Bu rafta ileri tarihli stok hareketi var; fiziksel sayım başlatılamaz.");
+        if (buildLines && events.Any(x => x.EntryDate > cutoffDay)) return new(null, null, $"Bu {scope} ileri tarihli stok hareketi var; fiziksel sayım başlatılamaz.");
         var traceQuery = from t in db.InventoryTransactionTraces.AsNoTracking()
                          join m in query on new { t.TenantId, Id = t.InventoryTransactionId } equals new { m.TenantId, m.Id }
                          where t.TenantId == tenant
                          orderby t.Id
                          select new { t.Id, t.InventoryTransactionId, t.StockItemId, t.TrackingMode, t.TrackingCode, t.ExpiryDate, t.Quantity, m.Direction };
         var traces = await traceQuery.Take(MaxHistory + 1).ToListAsync(ct);
-        if (traces.Count > MaxHistory) return new(null, null, "Bu raftaki lot/seri hareketleri ilk sayım kapsamının üstünde.");
+        if (traces.Count > MaxHistory) return new(null, null, $"Bu {scope} lot/seri hareketleri ilk sayım kapsamının üstünde.");
         var key = Convert.ToHexString(SHA256.HashData(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { events, traces })));
         if (!buildLines) return new(key, null, null);
         var stockIds = events.Select(x => x.StockItemId).Distinct().ToArray();
-        if (stockIds.Length > MaxLines) return new(null, null, "Bu rafta ilk sayım kapsamından fazla stok kartı var.");
+        if (stockIds.Length > MaxLines) return new(null, null, $"Bu {scope} ilk sayım kapsamından fazla stok kartı var.");
         var items = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant && stockIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         var lines = new List<InventoryStockCountLine>();
         var traceByMovement = traces.ToLookup(t => t.InventoryTransactionId);
         foreach (var group in events.GroupBy(x => x.StockItemId))
         {
-            if (!items.TryGetValue(group.Key, out var item)) return new(null, null, "Raf hareketlerinde geçersiz stok kartı var.");
+            if (!items.TryGetValue(group.Key, out var item)) return new(null, null, "Sayım kapsamındaki hareketlerde geçersiz stok kartı var.");
             var expected = group.Sum(x => Signed(x.Direction, x.Quantity));
             if (item.TrackingMode == InventoryTrackingMode.None)
             {
                 if (expected < 0 || expected > MaxQuantity || expected != 0 && !item.IsActive)
-                    return new(null, null, $"Geçersiz raf bakiyesi: {item.Code}.");
+                    return new(null, null, $"Geçersiz sayım bakiyesi: {item.Code}.");
                 if (expected != 0) lines.Add(Line(item, "", null, expected));
             }
             else
@@ -321,7 +378,7 @@ public static class InventoryStockCountEndpoints
         count.Status = InventoryStockCountStatus.Stale; count.Revision++;
         Audit(db, count, actor, "stale");
         await db.SaveChangesAsync(ct);
-        return Error(StaleMessage);
+        return Error($"Bu {(count.LocationId.HasValue ? "rafta" : "depoda")} sayımdan sonra stok hareketi var. Yeniden sayım gerekli.");
     }
     private static void Audit(TenantDbContext db, InventoryStockCount count, Guid actor, string action) =>
         db.AuditEvents.Add(new AuditEvent { TenantId = count.TenantId, UserId = actor, Action = "inventory-stock-count." + action, Resource = count.Id.ToString("D") });
@@ -343,10 +400,10 @@ public static class InventoryStockCountEndpoints
         catch (DbUpdateConcurrencyException) { return Error("Sayım başka bir işlemde değişti. Kaydı yeniden açın."); }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 1205 or 2601 or 2627 })
         { return Error("Eşzamanlı işlem algılandı. Kaydı yeniden açın."); }
-        catch (SqlException e) when (e.Number is 1205 or 1222) { return Error("Raf başka bir işlemde kullanılıyor. Tekrar deneyin."); }
+        catch (SqlException e) when (e.Number is 1205 or 1222) { return Error("Sayım kapsamı başka bir işlemde kullanılıyor. Tekrar deneyin."); }
     }
 
-    private sealed record StartRequest(Guid Id, Guid WarehouseId, Guid LocationId);
+    private sealed record StartRequest(Guid Id, Guid WarehouseId, Guid? LocationId);
     private sealed record AddRequest(int Revision, string Code, string? TrackingCode, DateOnly? ExpiryDate);
     private sealed record LineWrite(Guid Id, decimal? CountedQuantity, string? Note);
     private sealed record SaveRequest(int Revision, IReadOnlyList<LineWrite>? Lines);
@@ -364,13 +421,12 @@ public static class InventoryStockCountEndpoints
                 return View(count, actor);
             if (count.Status != InventoryStockCountStatus.PendingReview || count.Revision != body.Revision)
                 return Error("Bu sayım artık onay beklemiyor. Kaydı yeniden açın.");
-            if (!await ActiveLocation(db, tenant, count.WarehouseId, count.LocationId, ct))
-                return Error("Sayım rafı veya deposu artık etkin değil.");
+            if (await ScopeGuard(db, tenant, count.WarehouseId, count.LocationId, ct) is { } invalidScope) return invalidScope;
             var now = DateTimeOffset.UtcNow;
             var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(now);
             if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenant, today, ct), "stok sayımı") is { } closed)
                 return closed;
-            var snapshot = await ReadBin(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
+            var snapshot = await ReadScope(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
             if (snapshot.Error is not null) return Error(snapshot.Error);
             if (snapshot.Fingerprint != count.MovementFingerprint) return await MarkStale(db, count, actor, ct);
             if (count.Lines.Any(x => x.CountedQuantity is null)) return Error("Boş sayım satırı onaylanamaz.");
@@ -425,9 +481,9 @@ public static class InventoryStockCountEndpoints
             count.Status = InventoryStockCountStatus.Posted; count.ReviewedBy = actor; count.PostedAt = now; count.Revision++;
             Audit(db, count, actor, "posted");
             await db.SaveChangesAsync(ct);
-            var posted = await ReadBin(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
+            var posted = await ReadScope(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
             if (posted.Error is not null || posted.Fingerprint is null)
-                throw new StockCountRollbackException(posted.Error ?? "Kaydedilen raf bakiyesi doğrulanamadı.");
+                throw new StockCountRollbackException(posted.Error ?? "Kaydedilen sayım bakiyesi doğrulanamadı.");
             count.PostedFingerprint = posted.Fingerprint;
             await db.SaveChangesAsync(ct);
             return View(count, actor);
@@ -445,15 +501,15 @@ public static class InventoryStockCountEndpoints
             if (count.Status == InventoryStockCountStatus.Reversed && count.Revision == body.Revision + 1)
                 return count.ReversedBy == actor && count.ReversalReason == reason ? View(count, actor) : Error("Geri alma isteği önceki gerekçeyle uyuşmuyor.");
             if (count.Status != InventoryStockCountStatus.Posted || count.Revision != body.Revision) return Error("Bu sayım geri alınamaz. Kaydı yeniden açın.");
-            if (!await ActiveLocation(db, tenant, count.WarehouseId, count.LocationId, ct)) return Error("Sayım rafı veya deposu artık etkin değil.");
+            if (await ScopeGuard(db, tenant, count.WarehouseId, count.LocationId, ct) is { } invalidScope) return invalidScope;
             var now = DateTimeOffset.UtcNow;
             var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(now);
             if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenant, today, ct), "stok sayımı ters kaydı") is { } closed)
                 return closed;
-            var snapshot = await ReadBin(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
+            var snapshot = await ReadScope(db, tenant, count.WarehouseId, count.LocationId, count.CutoffAt, ct);
             if (snapshot.Error is not null) return Error(snapshot.Error);
             if (snapshot.Fingerprint != count.PostedFingerprint)
-                return Error("Bu rafta sayım onayından sonra hareket var. Sayım geri alınamaz; yeni sayım yapın.");
+                return Error($"Bu {(count.LocationId.HasValue ? "rafta" : "depoda")} sayım onayından sonra hareket var. Sayım geri alınamaz; yeni sayım yapın.");
             var changes = count.Lines.Where(x => x.MovementId != null)
                 .Select(x => (Line: x, Delta: x.ExpectedQuantity - x.CountedQuantity!.Value)).ToArray();
             if (await ValidateQuantities(db, count, changes, ct) is { } invalid) return invalid;

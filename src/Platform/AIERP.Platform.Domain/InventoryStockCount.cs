@@ -9,7 +9,8 @@ public sealed class InventoryStockCount
     public Guid TenantId { get; set; }
     public Guid Id { get; set; }
     public Guid WarehouseId { get; set; }
-    public Guid LocationId { get; set; }
+    // A null location represents the entire scope of an authoritatively rackless warehouse.
+    public Guid? LocationId { get; set; }
     public Guid CreatedBy { get; set; }
     public DateTimeOffset CutoffAt { get; set; }
     public InventoryStockCountStatus Status { get; set; }

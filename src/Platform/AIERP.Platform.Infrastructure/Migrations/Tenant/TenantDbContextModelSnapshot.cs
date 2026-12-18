@@ -10762,7 +10762,7 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("LocationId")
+                    b.Property<Guid?>("LocationId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("MovementFingerprint")
@@ -21867,12 +21867,18 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
             modelBuilder.Entity("AIERP.Platform.Domain.InventoryStockCount", b =>
                 {
+                    b.HasOne("AIERP.Platform.Domain.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WarehouseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AIERP.Platform.Domain.WarehouseLocation", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "WarehouseId", "LocationId")
                         .HasPrincipalKey("TenantId", "WarehouseId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.InventoryStockCountLine", b =>
