@@ -123,7 +123,7 @@ export default function DirectCashBudgetPlanList({
     : "Bu durumda nakit bütçesi yok.";
 
   return (
-    <NativeListWorkspace title="Doğrudan nakit bütçesi" description={description}
+    <NativeListWorkspace title="Doğrudan Nakit Bütçesi" description={description}
       filters={{ count: countActiveFilters(Boolean(statusFilter)), id: filtersId, label: "Filtre", open: filtersOpen,
         leadingToggle: () => setFiltersOpen(value => !value),
         reset: { label: "Sıfırla", enabled: Boolean(statusFilter), run: () => {

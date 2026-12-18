@@ -44,6 +44,7 @@ export const english: Record<string, string> = {
   'Net nakit değişimi': 'Net cash change',
   'Bütçe özeti': 'Budget summary',
   'Doğrudan nakit bütçesi': 'Direct cash budget',
+  'Doğrudan Nakit Bütçesi': 'Direct cash budget',
   'Dış işlem no': 'External transaction no.',
   'BANKA EKSTRESİ': 'BANK STATEMENT',
   'Dönem başı': 'Period start',

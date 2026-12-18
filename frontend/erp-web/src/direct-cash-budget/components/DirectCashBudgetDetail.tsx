@@ -74,7 +74,7 @@ export default function DirectCashBudgetDetail({
         variant="detail"
         className="cash-budget-detail"
         title="Nakit bütçesi"
-        eyebrow="Doğrudan nakit bütçesi"
+        eyebrow="Doğrudan Nakit Bütçesi"
         code={selected.name}
         subtitle={`${selected.fiscalYear} · ${currency}`}
         status={draft ? { label: "Taslak", tone: "warning" } : { label: "Onaylı", tone: "success" }}
