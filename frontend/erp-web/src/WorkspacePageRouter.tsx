@@ -1,4 +1,5 @@
 import { PAYMENT_INSTRUMENT_CREATE } from "./payment-instruments/paymentInstrumentCreateNavigation";
+import { WORK_CENTER_VIEW } from "./manufacturing/workCenterView";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
@@ -200,6 +201,7 @@ const nonBuiltInPrefixes = ["custom-page:", "custom-page-preview:", "module:"];
 const isBuiltInPageKey = (key: string) => !nonBuiltInPrefixes.some((prefix) => key.startsWith(prefix));
 
 const EmployeeProfileView = lazy(() => import("./human-resources/EmployeeProfileView"));
+const WorkCenterReadOnlyPage = lazy(() => import("./manufacturing/components/WorkCenterReadOnlyPage"));
 const SupplierPaymentViewPage = lazy(() => import("./customers/components/SupplierPaymentViewPage"));
 
 export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
@@ -450,6 +452,8 @@ function LegacyPageRouter({
     return <LegacyCreateRedirect sourceKey="manufacturing-recipe-create" targetKey="manufacturing-recipe-document" noun="Reçete" onNavigate={onNavigate} />;
   if (page === "manufacturing-recipe-document")
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="manufacturing-recipe-document" noun="Reçete" openKey="manufacturing-recipes" openParam="id" createKey="manufacturing-recipe-document" />;
+  if (page === WORK_CENTER_VIEW)
+    return <WorkCenterReadOnlyPage key={tenant.id} token={token} navigate={onNavigateWithinWorkCenters} />;
   if (page === "manufacturing-work-centers")
     return <ManufacturingWorkCentersPage token={token} onNavigate={onNavigateWithinWorkCenters} />;
   if (page === "manufacturing-setup-families")

@@ -48,6 +48,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "finance-credit-security-create": "finance-credit-facilities",
   "manufacturing-recipe-document": "manufacturing-recipes",
   "manufacturing-work-center-create": "manufacturing-work-centers",
+  "manufacturing-work-center-view": "manufacturing-work-centers",
   "manufacturing-order-create": "manufacturing-orders",
   "fixed-asset-create": "fixed-assets",
   "fixed-asset-card": "fixed-assets",
@@ -149,7 +150,7 @@ export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | 
 export type WorkspaceMenuRail = WorkCenterRail | SharedDefinitionRail;
 
 export function isWorkCenterPage(page: string): boolean {
-  return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create";
+  return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create" || page === "manufacturing-work-center-view";
 }
 
 export function workCenterRailForPage(page: string, rail?: string): WorkCenterRail | undefined {

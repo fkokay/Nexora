@@ -105,6 +105,7 @@ import "./manufacturing/manufacturing-work-centers.css";
 export type { ManufacturingPageKey } from "./manufacturing/types";
 import { confirmDialog } from "./confirmDialog";
 import { problemDetail } from "./erpApi";
+import { openWorkCenterView, type WorkCenter } from "./manufacturing/workCenterView";
 import { dropPageParam, pageParamsOf, usePageParams, useTabRecord } from "./pageNavigation";
 
 type Item = {
@@ -120,18 +121,6 @@ type Employee = { id: string; personnelCode: string; fullName: string; status: s
 type SourceSalesOrderOption = { id: string; code: string; customerName: string; status: string; requestedDeliveryDate: string | null };
 type SourceSalesOrderLine = { lineNumber: number; stockItemId: string; stockCode: string; stockName: string; remainingQuantity: number };
 type SourceSalesOrderDetail = { id: string; code: string; lines: SourceSalesOrderLine[] };
-type WorkCenter = {
-  id: string;
-  code: string;
-  name: string;
-  capacityMinutesPerDay: number;
-  laborCostPerHourBase: number;
-  overheadCostPerHourBase: number;
-  workingDaysMask: number;
-  isActive: boolean;
-  shiftStartMinuteOfDay: number;
-  shiftEndMinuteOfDay: number;
-};
 type AnnualCapacityRule = {
   month: number;
   day: number;
@@ -527,6 +516,7 @@ export default function ManufacturingPage({
   const [wcEditingId, setWcEditingId] = useState("");
   const workCenterDefRef = useRef<HTMLDivElement>(null);
   const [calendarReloadKey, setCalendarReloadKey] = useState(0);
+  const [workCenterSettingsOpen, setWorkCenterSettingsOpen] = useState(false);
   const [calendarCenterId, setCalendarCenterId] = useState(""),
     [calendarMask, setCalendarMask] = useState(127),
     [calendarShiftStart, setCalendarShiftStart] = useState("08:00"),
@@ -1104,11 +1094,14 @@ export default function ManufacturingPage({
       calendarCenterId &&
       !workCenters.some((x) => x.id === calendarCenterId)
     )
+    {
+      setWorkCenterSettingsOpen(false);
       changeCalendarCenter("");
+    }
   }, [section, workCenters, calendarCenterId, loading]);
   // Esc = Vazgeç on the definition screen: closes the create form or the open work centre (and the drawer below 1280px).
   useEffect(() => {
-    if (section !== "manufacturing-work-centers" || (!wcCreating && !calendarCenterId)) return;
+    if (section !== "manufacturing-work-centers" || (!wcCreating && !wcEditingId && !workCenterSettingsOpen)) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       const root = workCenterDefRef.current;
@@ -1132,7 +1125,7 @@ export default function ManufacturingPage({
   }, [request]);
 
   useEffect(() => {
-    if (section !== "manufacturing-work-centers" || !calendarCenterId) return;
+    if (section !== "manufacturing-work-centers" || !workCenterSettingsOpen || !calendarCenterId) return;
     let active = true;
     const centerId = calendarCenterId,
       selectionGeneration = calendarSelectionGeneration.current;
@@ -1171,9 +1164,9 @@ export default function ManufacturingPage({
     return () => {
       active = false;
     };
-  }, [request, section, calendarCenterId, calendarReloadKey]);
+  }, [request, section, calendarCenterId, calendarReloadKey, workCenterSettingsOpen]);
   useEffect(() => {
-    if (section !== "manufacturing-work-centers" || !calendarCenterId) return;
+    if (section !== "manufacturing-work-centers" || !workCenterSettingsOpen || !calendarCenterId) return;
     let active = true;
     const centerId = calendarCenterId,
       selectionGeneration = calendarSelectionGeneration.current;
@@ -1199,7 +1192,7 @@ export default function ManufacturingPage({
     return () => {
       active = false;
     };
-  }, [request, section, calendarCenterId]);
+  }, [request, section, calendarCenterId, workCenterSettingsOpen]);
   function resetBomForm() {
     setRecipeTab("identity");
     setEditingBomId("");
@@ -1453,6 +1446,7 @@ export default function ManufacturingPage({
       0,
     );
   function clearWorkCenterPane() {
+    setWorkCenterSettingsOpen(false);
     setWcCreating(false);
     setWcEditingId("");
     setWcCode(""); setWcName(""); setWcCapacity("480"); setWcLabor("0"); setWcOverhead("0");
@@ -1462,14 +1456,23 @@ export default function ManufacturingPage({
   async function closeWorkCenterPane() {
     if (await confirmWorkCenterDiscard()) clearWorkCenterPane();
   }
-  async function openWorkCenter(id: string) {
+  async function selectWorkCenterFromList(id: string) {
     if (id === calendarCenterId && !wcCreating) return;
     if (!(await confirmWorkCenterDiscard())) return;
     setWcCreating(false);
     setWcEditingId("");
     changeCalendarCenter(id);
   }
+  async function editWorkCenterSettings(id: string) {
+    if (busy || !(await confirmWorkCenterDiscard())) return;
+    setWcCreating(false);
+    setWcEditingId("");
+    setWorkCenterTab("calendar");
+    changeCalendarCenter(id);
+    setWorkCenterSettingsOpen(true);
+  }
   function startWorkCenterCreate() {
+    setWorkCenterSettingsOpen(false);
     setError("");
     setNotice("");
     setWcCode(""); setWcName(""); setWcCapacity("480"); setWcLabor("0"); setWcOverhead("0");
@@ -3766,6 +3769,7 @@ export default function ManufacturingPage({
       return;
     }
     if (!(await confirmWorkCenterDiscard())) return;
+    setWorkCenterSettingsOpen(false);
     changeCalendarCenter(center.id);
     beginEditWorkCenter(center);
   };
@@ -3888,7 +3892,13 @@ export default function ManufacturingPage({
     ],
     filter: { hidden: true },
     print: { hidden: true },
-    view: { hidden: true },
+    view: {
+      disabledReason: commandWorkCenter ? busyReason : "Önce bir kayıt seçin",
+      run: () => {
+        const center = matchingWorkCenters.find((row) => row.id === focusedRecordId()) ?? commandWorkCenter;
+        if (center) openWorkCenterView(center.id, onNavigate);
+      },
+    },
     delete: { hidden: true },
     refresh: { disabledReason: busyReason, run: () => void refresh() },
     export: {
@@ -3986,7 +3996,7 @@ export default function ManufacturingPage({
         <DefinitionLayout
           rootRef={workCenterDefRef}
           className="work-center-def"
-          paneOpen={wcCreating || !!wcEditingId || !!selectedWorkCenter}
+          paneOpen={wcCreating || !!wcEditingId || (workCenterSettingsOpen && !!selectedWorkCenter)}
           paneLabel="İş merkezi kaydı"
           list={
           <section className="work-center-card work-center-list-card" aria-label="Tanımlı iş merkezleri">
@@ -4010,7 +4020,7 @@ export default function ManufacturingPage({
                   selectable
                   currentRowKey={calendarCenterId || null}
                   onCurrentRowChange={(id) => {
-                    if (id) void openWorkCenter(id);
+                    if (id) void selectWorkCenterFromList(id);
                   }}
                 >
                   <thead>
@@ -4045,8 +4055,9 @@ export default function ManufacturingPage({
                         ))}
                         <td className="work-centers-row-actions">
                           <RowActionsMenu menuClassName="work-centers-row-menu" label={`${center.code} satır işlemleri`} row={{}} actions={[
-                            { id: "open", label: "Aç", icon: Eye, visible: () => true, disabled: () => null, run: () => void openWorkCenter(center.id) },
+                            { id: "view", label: "Görüntüle", icon: Eye, visible: () => true, disabled: () => null, run: () => openWorkCenterView(center.id, onNavigate) },
                             { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => busyReason ?? null, run: () => void editWorkCenterFromList(center) },
+                            { id: "settings", label: "Takvim ve kuralları düzenle", icon: Clock3, visible: () => true, disabled: () => busyReason ?? null, run: () => void editWorkCenterSettings(center.id) },
                             { id: "state", label: center.isActive ? "Pasife al" : "Etkinleştir", icon: Power, visible: () => true, disabled: () => busyReason ?? null, run: () => void changeWorkCenterState(center) },
                           ]} />
                         </td>
@@ -4108,83 +4119,21 @@ export default function ManufacturingPage({
                   )}
                 </RecordFormPage>
               </section>
-            ) : selectedWorkCenter ? (
+            ) : workCenterSettingsOpen && selectedWorkCenter ? (
           <RecordDetailPanel
             className="mfg-work-center-detail"
-            ariaLabel="Seçili iş merkezi ayrıntısı"
+            ariaLabel="İş merkezi takvim ve kurallar düzenleme"
             code={selectedWorkCenter.code}
-            kind="İş merkezi"
+            kind="Takvim ve kurallar"
             title={selectedWorkCenter.name}
-            tags={<StatusTag tone={selectedWorkCenter.isActive ? "ok" : "off"}>{selectedWorkCenter.isActive ? "Etkin" : "Devre dışı"}</StatusTag>}
-            metrics={[
-              { label: "Günlük kapasite", value: selectedWorkCenter.capacityMinutesPerDay.toLocaleString("tr-TR"), unit: "dakika" },
-              { label: "Saatlik işçilik", value: selectedWorkCenter.laborCostPerHourBase.toLocaleString("tr-TR"), unit: "TRY" },
-            ]}
-            tabs={[["calendar", "Çalışma takvimi"], ["general", "Genel"], ["exceptions", "İstisnalar"]].map(([id, label]) => ({ id, label }))}
+            tabs={[["calendar", "Çalışma takvimi"], ["general", "Kurulum kuralları"], ["exceptions", "İstisnalar"]].map(([id, label]) => ({ id, label }))}
             activeTab={workCenterTab}
             onTabChange={(id) => setWorkCenterTab(id as typeof workCenterTab)}
-            facts={[
-              { label: "Genel gider / saat", value: `${selectedWorkCenter.overheadCostPerHourBase.toLocaleString("tr-TR")} TRY` },
-              { label: "Vardiya", value: `${minuteOfDayLabel(selectedWorkCenter.shiftStartMinuteOfDay)} – ${minuteOfDayLabel(selectedWorkCenter.shiftEndMinuteOfDay)}` },
-            ]}
             onClose={() => void closeWorkCenterPane()}
           >
-            <div className="mfg-work-center-detail-actions">
-              <button type="button" className="secondary small-button" onClick={() => beginEditWorkCenter(selectedWorkCenter)}>Düzenle</button>
-            </div>
-            {!selectedWorkCenter ? (
-              <div className="manufacturing-empty" role="status">
-                Çalışma takvimi ayarları için önce bir iş merkezi tanımlayın.
-              </div>
-            ) : (
               <>
                 {workCenterTab === "general" ? (
                   <div className="work-center-tab-body">
-                    <dl className="list-v2-facts">
-                      <div>
-                        <dt>Günlük kapasite</dt>
-                        <dd>
-                          {selectedWorkCenter.capacityMinutesPerDay.toLocaleString(
-                            "tr-TR",
-                          )}{" "}
-                          dk
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>İşçilik / saat</dt>
-                        <dd>
-                          {selectedWorkCenter.laborCostPerHourBase.toLocaleString(
-                            "tr-TR",
-                          )}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Genel gider / saat</dt>
-                        <dd>
-                          {selectedWorkCenter.overheadCostPerHourBase.toLocaleString(
-                            "tr-TR",
-                          )}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Durum</dt>
-                        <dd>
-                          {renderWorkCenterCell(selectedWorkCenter, "status")}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Vardiya</dt>
-                        <dd>
-                          {minuteOfDayLabel(
-                            selectedWorkCenter.shiftStartMinuteOfDay,
-                          )}{" "}
-                          –{" "}
-                          {minuteOfDayLabel(
-                            selectedWorkCenter.shiftEndMinuteOfDay,
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
                   <section
                     className="work-center-calendar"
                     aria-labelledby="setup-rules-title"
@@ -4929,7 +4878,6 @@ export default function ManufacturingPage({
                   </div>
                 )}
               </>
-            )}
           </RecordDetailPanel>
             ) : null
           }

@@ -18,7 +18,7 @@ const nativeEditors = new Set([
   "customer-free-receipt",
   "supplier-free-payment",
   "customer-account-closing",
-  "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create",
+  "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create", "manufacturing-work-center-view",
   "sales-order-create", "sales-quote-create", "sales-delivery-create", "sales-invoice-create", "sales-purchase-order-create",
   "finance-instrument-create", "finance-journal-vouchers", "finance-credit-facility-create", "finance-credit-schedule-create",
   "finance-credit-movement-create", "finance-credit-repayment-create", "finance-credit-security-create",
