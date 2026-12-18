@@ -2,8 +2,7 @@
 
 .manufacturing-capacity .mcap-toolbar,
 .mcap-summary,
-.mcap-grid-wrap,
-.mcap-details {
+.mcap-grid-wrap {
   min-inline-size: 0;
   border: 1px solid var(--nx-line);
   border-radius: 8px;
@@ -111,13 +110,22 @@
   outline-offset: -3px;
 }
 
-.mcap-details { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 25%); padding: 12px; gap: 12px; }
-.mcap-detail-content { min-width: 0; }
+.mcap-details { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.mcap-detail-content { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.mcap-allocation-workspace { min-inline-size: 0; }
+/* This subordinate report sits below the heatmap; only the standalone lists fill the viewport. */
+.mcap-allocation-workspace .list-workspace { height: auto; grid-template-rows: auto; }
+.mcap-allocation-workspace .list-workspace-results :is(.list-template-main, .list-template-main.is-stacked > .list-template-list,
+  .advanced-grid:not(.is-fullscreen), .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll) { flex: 0 1 auto; }
+.mcap-allocation-workspace .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { max-inline-size: 100%; max-block-size: min(44dvh, 420px); }
+.mcap-allocation-appearance { display: grid; }
+.mcap-allocation-appearance button { display: flex; align-items: center; gap: 7px; }
 .mcap-details h2, .mcap-legend h3 { margin: 0 0 6px; font-size: 15px; }
 .mcap-detail-date { margin: 0 0 9px; }
 .mcap-detail-status { margin: 0; color: var(--nx-muted); }
-.mcap-legend { border-inline-start: 1px solid var(--nx-line); padding-inline-start: 12px; }
-.mcap-legend ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 12px; }
+.mcap-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; min-inline-size: 0; }
+.mcap-legend h3 { margin: 0; }
+.mcap-legend ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; min-inline-size: 0; }
 .mcap-legend li { display: flex; align-items: center; gap: 6px; }
 .mcap-legend li > i { flex: 0 0 16px; width: 16px; height: 16px; border: 1px solid var(--nx-line); border-radius: 3px; }
 .mcap-order-link { padding: 0; border: 0; background: none; color: var(--nx-primary-strong, var(--nx-primary)); text-decoration: underline; cursor: pointer; }
@@ -131,6 +139,6 @@
   .mcap-summary > div { flex-basis: 130px; padding-inline: 9px; }
   .mcap-summary dd { font-size: 18px; }
   .mcap-grid .mcap-sticky { min-width: 108px; max-width: 135px; }
-  .mcap-details { grid-template-columns: minmax(0, 1fr); }
-  .mcap-legend { border-inline-start: 0; border-block-start: 1px solid var(--nx-line); padding: 8px 0 0; }
+  .mcap-legend { align-items: flex-start; }
+  .mcap-legend ul { flex-basis: 100%; }
 }

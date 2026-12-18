@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { authenticatedFetch } from "./authApi";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, Maximize2, Printer } from "lucide-react";
+import AdvancedDataGrid, { type GridPageTools } from "./AdvancedDataGrid";
+import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { PageCommandsSlot } from "./commands/PageCommandsSlot";
+import { NativeListWorkspace } from "./list-page/NativeListWorkspace";
+import { useOptionalCommandRegistry, ViewKeyContext } from "./commands/CommandProvider";
 import SearchableRecordPicker, { type SearchableRecordOption } from "./SearchableRecordPicker";
-import { ManufacturingListGrid } from "./manufacturing/ManufacturingListGrid";
 import "./manufacturing-capacity.css";
 
 type Day = { date: string; availableMinutes: number; allocatedMinutes: number; utilizationPercent: number | null };
@@ -52,6 +53,9 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
+  const allocationGridTools = useRef<GridPageTools | null>(null);
+  const registry = useOptionalCommandRegistry();
+  const viewKey = useContext(ViewKeyContext);
   const centerPickerId = useId();
   const bounds = mode === "month" ? monthBounds(month) : { from, to: endOfRange(from, mode), days: mode };
   const rangeFrom = bounds?.from ?? "";
@@ -95,6 +99,11 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
     void load();
     return () => request.current?.abort();
   }, [load]);
+  // Keep the workspace F5 shortcut without adding a second visible shell button.
+  useEffect(() => registry?.registerGlobal({ id: `${viewKey}:capacity-refresh`, shortcut: "F5",
+    when: () => registry.getActiveView() === viewKey,
+    run: () => { if (to && !loading) void load(); },
+  }), [registry, viewKey, to, loading, load]);
   const data = loaded?.token === token ? loaded.payload : null;
   // Do not display an older result under a pending or failed filter change.
   const displayed = loaded?.from === rangeFrom && loaded.to === to && loaded.centerId === centerId ? data : null;
@@ -133,7 +142,6 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
     ["Dolu / aşırı yüklü gün", displayed ? number(sums.overloaded) : "—"],
   ];
   return <div className="manufacturing-page manufacturing-workbench list-v2 manufacturing-capacity">
-    <PageCommandsSlot commands={{ refresh: loading ? { disabledReason: "Yükleniyor" } : { run: () => void load() } }} />
     <ListPageHeader listTitle={false} title="Kapasite yükleme" count={displayed?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || rangeDays} gün`} />
     <div className="mcap-toolbar nx-filter-panel" role="group" aria-label="Kapasite süzgeçleri">
       <label className="mcap-filter mcap-range-filter"><span>Aralık</span><select aria-label="Tarih aralığı" value={mode} onChange={(e) => {
@@ -162,8 +170,8 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
     </dl>
     {error && <div role="alert" className="mcap-error">{error}</div>}
     {!to && mode === "month" && <p className="mcap-detail-status" role="status">Kapasiteyi görmek için bir takvim ayı seçin.</p>}
-    {displayed && displayed.workCenters.length === 0 ? <div className="mcap-empty"><p>Önce iş merkezi tanımlayın.</p><button type="button" className="primary small-button" onClick={() => onNavigate("manufacturing-work-centers")}>İş merkezlerine git</button></div> : to && data && <>
-      {displayed && <section className="mcap-grid-wrap" aria-label="Günlük kapasite tablosu" tabIndex={0}>
+    {displayed && displayed.workCenters.length === 0 ? <div className="mcap-empty"><p>Önce iş merkezi tanımlayın.</p><button type="button" className="primary small-button" onClick={() => onNavigate("manufacturing-work-centers")}>İş merkezlerine git</button></div> :
+      displayed && <section className="mcap-grid-wrap" aria-label="Günlük kapasite tablosu" tabIndex={0}>
         <table className="mcap-grid"><thead><tr><th scope="col" className="mcap-sticky">İş merkezi</th>{dates.map((day)=><th scope="col" key={day.date} className={new Date(`${day.date}T12:00:00`).getDay() % 6 === 0 ? "is-weekend" : ""}><span>{dateLabel(day.date)}</span><small>{dayName(day.date)}</small></th>)}</tr></thead>
           <tbody>{displayed.workCenters.map((center)=><tr key={center.id}><th scope="row" className="mcap-sticky"><b>{center.code}</b><small>{center.name}{!center.isActive ? " · Pasif" : ""}</small></th>{center.days.map((day)=><td key={day.date}><button type="button" aria-label={`${center.code} ${day.date}, ${day.availableMinutes === 0 ? "Kapalı; " : ""}${number(day.allocatedMinutes)} / ${day.availableMinutes} dakika`} aria-pressed={visibleSelection?.centerId === center.id && visibleSelection.date === day.date} className={`mcap-cell ${utilizationClass(day.utilizationPercent)}${visibleSelection?.centerId === center.id && visibleSelection.date === day.date ? " is-selected" : ""}`} onClick={() => { const cell = {centerId:center.id,date:day.date}; if (inFilter(cell)) setSelected(cell); }}><span>{day.availableMinutes === 0 ? "Kapalı" : `${number(day.allocatedMinutes)} / ${day.availableMinutes} dk`}</span>{day.utilizationPercent != null && <small>%{number(day.utilizationPercent)}</small>}{day.availableMinutes === 0 && day.allocatedMinutes > 0 && <small>{number(day.allocatedMinutes)} dk tahsisli</small>}</button></td>)}</tr>)}</tbody>
         </table>
@@ -172,16 +180,30 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
         <div className="mcap-detail-content">
         <h2>Tahsis ayrıntıları</h2>
         {visibleSelection && selectedCenter && <p className="mcap-detail-date">{selectedCenter.code} · {selectedCenter.name} · {longDate(visibleSelection.date)}</p>}
-        {selectedAllocations.length ? <ManufacturingListGrid gridId="manufacturing-capacity-allocations" label="Günlük tahsis kayıtları"
-          widths={[112,122,188,96,90,125]}
-          page={{page:1,pageSize:selectedAllocations.length,total:selectedAllocations.length}} loading={loading}>
-          <thead><tr><th>Saat</th><th>Emir</th><th>Mamul</th><th className="nx-num">Operasyon</th><th className="nx-num">Dakika</th><th>Durum</th></tr></thead>
-          <tbody>{selectedAllocations.map(x=><tr key={`${x.orderId}-${x.operationSequence}-${x.startMinuteOfDay}`}>
+        <NativeListWorkspace embedded title="Tahsis ayrıntıları" className="mcap-allocation-workspace">
+        <AdvancedDataGrid gridId="manufacturing-capacity-allocations" aria-label="Günlük tahsis kayıtları" settingsOwner={sessionPreferenceOwner(token)}
+          className="customer-table tenant-page-grid-table" initialColumnWidths={[112,122,228,96,90,125]} fillColumns
+          workspaceSettings pageToolsRef={allocationGridTools} fixedPageSize={Math.max(1, selectedAllocations.length)}
+          hideSearch hideFilters hidePivot hideExport hideExportCommand enableRowSelection={false}
+          clientWorkspaceFooter={{ loading, refresh: { id: "capacity-refresh", kind: "normal", label: "Yenile", shortcut: "F5", run: () => void load(), disabled: !to || loading,
+            disabledReason: !to ? "Tarih aralığı seçin" : loading ? "Güncelleniyor" : undefined } }}
+          workspaceAppearanceActions={<div className="mcap-allocation-appearance">
+            <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); window.print(); }}>
+              <Printer size={14} aria-hidden="true" />Yazdır
+            </button>
+            <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); allocationGridTools.current?.toggleFullscreen(); }}>
+              <Maximize2 size={14} aria-hidden="true" />Tam ekran
+            </button>
+          </div>}>
+          <thead><tr><th scope="col">Saat</th><th scope="col">Emir</th><th scope="col">Mamul</th><th scope="col" className="nx-num">Operasyon</th><th scope="col" className="nx-num">Dakika</th><th scope="col">Durum</th></tr></thead>
+          <tbody>{selectedAllocations.length ? selectedAllocations.map(x=><tr key={`${x.orderId}-${x.operationSequence}-${x.startMinuteOfDay}`}>
             <td>{timeLabel(x.startMinuteOfDay)}–{timeLabel(x.endMinuteOfDay)}</td>
             <td><button type="button" className="mcap-order-link" onClick={()=>onNavigate("manufacturing-orders")}>{x.orderCode}</button></td>
-            <td>{x.productName}</td><td className="nx-num">{x.operationSequence}</td><td className="nx-num">{number(x.minutes)}</td><td>{x.operationStatus}</td>
-          </tr>)}</tbody>
-        </ManufacturingListGrid> : <p className="mcap-detail-status" role="status">{emptyDetail}</p>}
+            <td>{x.productName}</td><td className="nx-num" data-grid-sort-value={x.operationSequence}>{x.operationSequence}</td>
+            <td className="nx-num" data-grid-sort-value={x.minutes}>{number(x.minutes)}</td><td>{x.operationStatus}</td>
+          </tr>) : <tr><td colSpan={6}><p className="mcap-detail-status" role="status">{emptyDetail}</p></td></tr>}</tbody>
+        </AdvancedDataGrid>
+        </NativeListWorkspace>
         </div>
         <aside className="mcap-legend" aria-label="Kapasite göstergesi">
           <h3>Gösterge</h3>
@@ -193,7 +215,6 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
           </ul>
         </aside>
       </section>
-    </>}
     {loading && <span className="mcap-loading" role="status">Yükleniyor…</span>}
   </div>;
 }
