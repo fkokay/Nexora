@@ -12,6 +12,7 @@ namespace AIERP.Api.IntegrationTests;
 public sealed class InventoryReportWarehouseScopeTests
 {
     private static readonly DateOnly Day = new(2026, 11, 20);
+    private static readonly DateOnly TransferDay = Day.AddDays(1);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [Fact]
@@ -45,7 +46,7 @@ public sealed class InventoryReportWarehouseScopeTests
             Assert.Equal(0m, balance.GetProperty("totalQuantity").GetDecimal());
             Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadMovements(Day, Day, data.A, null, null, scope, db, default))));
             Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadLocations(Day, data.A, scope, db, default))));
-            Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadTransfers(Day, Day, data.A, data.C, null, scope, db, default))));
+            Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadTransfers(TransferDay, TransferDay, data.A, data.C, null, scope, db, default))));
         }
     }
 
@@ -103,12 +104,14 @@ public sealed class InventoryReportWarehouseScopeTests
         Assert.Equal(8m, locations.GetProperty("totalQuantity").GetDecimal());
         Assert.Equal(40m, locations.GetProperty("totalValue").GetDecimal());
 
-        var transfers = Value(await InventoryReportEndpoints.ReadTransfers(Day, Day, null, null, null, scope, db, default));
+        var transfers = Value(await InventoryReportEndpoints.ReadTransfers(TransferDay, TransferDay, null, null, null, scope, db, default));
         var transfer = Assert.Single(Rows(transfers));
         Assert.Equal("QA-A-C", transfer.GetProperty("code").GetString());
         Assert.Equal("QA-C", transfer.GetProperty("targetWarehouseCode").GetString());
-        Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadTransfers(Day, Day, null, data.B, null, scope, db, default))));
-        Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadTransfers(Day, Day, null, null, "QA-B", scope, db, default))));
+        Assert.Equal("QA-SHARED", transfer.GetProperty("stockCode").GetString());
+        Assert.Equal(2m, transfer.GetProperty("quantity").GetDecimal());
+        Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadTransfers(TransferDay, TransferDay, null, data.B, null, scope, db, default))));
+        Assert.Empty(Rows(Value(await InventoryReportEndpoints.ReadTransfers(TransferDay, TransferDay, null, null, "QA-B", scope, db, default))));
     }
 
     private static JsonElement Value(IResult result) =>
@@ -165,9 +168,21 @@ public sealed class InventoryReportWarehouseScopeTests
         InventoryTransfer Transfer(Warehouse source, Warehouse dest, string code) => new()
         {
             TenantId = tenant.Id, FromWarehouseId = source.Id, ToWarehouseId = dest.Id,
-            RequestId = Guid.NewGuid(), Code = code, TransferDate = Day, Status = InventoryTransferStatus.Posted
+            RequestId = Guid.NewGuid(), Code = code, TransferDate = TransferDay, Status = InventoryTransferStatus.Posted
         };
-        db.InventoryTransfers.AddRange(Transfer(a, c, "QA-A-C"), Transfer(a, b, "QA-A-B"), Transfer(b, c, "QA-B-C"));
+        void RecordTransfer(InventoryTransfer transfer, Warehouse source, Warehouse dest, decimal quantity)
+        {
+            db.InventoryTransfers.Add(transfer);
+            var issue = Movement(source, shared, quantity, direction: InventoryDirection.Issue);
+            var receipt = Movement(dest, shared, quantity);
+            issue.InventoryTransferId = receipt.InventoryTransferId = transfer.Id;
+            issue.EntryDate = receipt.EntryDate = TransferDay;
+            db.InventoryTransactions.AddRange(issue, receipt);
+        }
+        // Each transfer posts both sides; later movements leave the prior-date stock and location assertions unchanged.
+        RecordTransfer(Transfer(a, c, "QA-A-C"), a, c, 2m);
+        RecordTransfer(Transfer(a, b, "QA-A-B"), a, b, 1m);
+        RecordTransfer(Transfer(b, c, "QA-B-C"), b, c, 1m);
         await db.SaveChangesAsync();
         return new(a.Id, b.Id, c.Id, closed.Id, quarantine.Id, foreign.Id);
     }
