@@ -1,4 +1,4 @@
-import { isPrintPaper as validPaper, printAreaMm } from "./salesOrderDesign";
+import { alignPrintRectangles, isPrintPaper as validPaper, printAreaMm } from "./salesOrderDesign";
 import { describe, expect, it } from "vitest";
 import { buildCommercePrintHtml, preparePrintableDocument, standardPrintTemplate } from "./commercePrint";
 import { clampPrintRectangle, isSalesOrderDesign, newSalesOrderDesign, type SalesOrderDesign } from "./salesOrderDesign";
@@ -107,4 +107,15 @@ it("validates four asymmetric margins and keeps a printable area", () => {
   expect(validPaper({ ...paper, margins: { ...paper.margins, leftMm: -1 } })).toBe(false);
   expect(validPaper({ ...paper, margins: { topMm: 17 } })).toBe(false);
   expect(printAreaMm()).toEqual({ topMm: 12, leftMm: 12, widthMm: 186, heightMm: 273 });
+});
+
+it("aligns selected rectangles without resizing them or moving the other axis", () => {
+  const first = { x: 11, y: 7, width: 25, height: 9 };
+  const second = { x: 65, y: 43, width: 30, height: 6 };
+  expect(alignPrintRectangles([first, second], "left")).toEqual([first, { ...second, x: 11 }]);
+  expect(alignPrintRectangles([first, second], "right")).toEqual([{ ...first, x: 70 }, second]);
+  expect(alignPrintRectangles([first, second], "hcenter").map(box => box.x)).toEqual([41, 38]);
+  expect(alignPrintRectangles([first, second], "top")).toEqual([first, { ...second, y: 7 }]);
+  expect(alignPrintRectangles([first, second], "bottom")).toEqual([{ ...first, y: 40 }, second]);
+  expect(alignPrintRectangles([first, second], "vcenter").map(box => box.y)).toEqual([24, 25]);
 });

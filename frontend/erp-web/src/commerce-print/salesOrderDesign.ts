@@ -100,6 +100,24 @@ export function clampPageRectangle(value: PrintRectangle, paper = defaultPrintPa
   const height = bound(value.height, minPageHeight(paper), 100);
   return { x: bound(value.x, 0, 100 - width), y: bound(value.y, 0, 100 - height), width, height };
 }
+export type PrintAlignment = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
+export function alignPrintRectangles(rectangles: readonly PrintRectangle[], alignment: PrintAlignment, paper = defaultPrintPaper) {
+  if (rectangles.length < 2) return rectangles.map(rect => ({ ...rect }));
+  const left = Math.min(...rectangles.map(rect => rect.x));
+  const right = Math.max(...rectangles.map(rect => rect.x + rect.width));
+  const top = Math.min(...rectangles.map(rect => rect.y));
+  const bottom = Math.max(...rectangles.map(rect => rect.y + rect.height));
+  return rectangles.map(rect => {
+    switch (alignment) {
+      case "left": return clampPageRectangle({ ...rect, x: left }, paper);
+      case "hcenter": return clampPageRectangle({ ...rect, x: (left + right - rect.width) / 2 }, paper);
+      case "right": return clampPageRectangle({ ...rect, x: right - rect.width }, paper);
+      case "top": return clampPageRectangle({ ...rect, y: top }, paper);
+      case "vcenter": return clampPageRectangle({ ...rect, y: (top + bottom - rect.height) / 2 }, paper);
+      case "bottom": return clampPageRectangle({ ...rect, y: bottom - rect.height }, paper);
+    }
+  });
+}
 export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
   left: x + "%", top: y + "%", width: width + "%", height: height + "%",
 });
@@ -132,7 +150,7 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
       salesOrderPageFieldIds.includes(id as SalesOrderPageField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle, design.paper ?? defaultPrintPaper)))) return false;
   if (keys.includes("valueOnlyFields") && (!Array.isArray(design.valueOnlyFields)
     || new Set(design.valueOnlyFields).size !== design.valueOnlyFields.length
-    || !design.valueOnlyFields.every(id => Object.hasOwn(design.pagePositions ?? {}, id)))) return false;
+    || !design.valueOnlyFields.every(id => typeof id === "string" && Object.hasOwn(design.pagePositions ?? {}, id)))) return false;
   if (keys.includes("textBoxes")) {
     const boxes = design.textBoxes;
     if (!Array.isArray(boxes) || boxes.length > maxPrintTextBoxes || !boxes.every(box =>

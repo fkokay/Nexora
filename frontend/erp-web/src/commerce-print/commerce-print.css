@@ -286,3 +286,15 @@
 .nx-print-field-label-option { display:flex; align-items:center; gap:6px; font-size:12px; }
 .nx-print-title-inspector > .nx-print-delete-field { justify-self:start; }
 .nx-print-full-plane [data-text-box]:not([data-canvas-overlay]) { border-style:dashed; }
+
+.nx-print-full-plane :is([data-placed-field],[data-text-box]) { z-index:1; }
+.nx-print-full-plane .nx-print-free-field[data-field-selected] { z-index:2; }
+.nx-print-group-picker { display:grid; gap:3px; padding:5px 7px; font-size:12px; }
+.nx-print-group-picker label { display:flex; align-items:center; min-width:0; gap:4px; overflow-wrap:anywhere; }
+
+@media (max-width:680px) {
+  .nx-commerce-print-design-page .nx-print-studio-inspector { padding-block-end:66px; }
+  .nx-commerce-print-design-page .nx-print-studio-inspector :is(button,input,summary,select,textarea) {
+    scroll-margin-block-end:calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+}
