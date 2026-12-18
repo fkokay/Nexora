@@ -178,7 +178,7 @@ describe('Kur ve değerleme (characterization)', () => {
     expect(screen.getByText('USD', { exact: true })).toBeTruthy();
     expect(screen.queryByText('EUR', { exact: true })).toBeNull();
     const footer = within(document.querySelector<HTMLElement>('.fx-workspace-footer')!);
-    const refresh = footer.getByRole('button', { name: 'Yenile', exact: true });
+    const refresh = footer.getByRole('button', { name: /^Yenile$/ });
     expect(refresh.getAttribute('aria-keyshortcuts')).toBe('F5');
     const counts = () => {
       const paths = apiMock.mock.calls.map(([url]) => url);
@@ -200,7 +200,7 @@ describe('Kur ve değerleme (characterization)', () => {
       fireEvent.change(voucherSearch, { target: { value: term } });
       expect(screen.getByText('KDF-2026-0001', { exact: true })).toBeTruthy();
     }
-    fireEvent.click(footer.getByRole('button', { name: 'Yenile', exact: true }));
+    fireEvent.click(footer.getByRole('button', { name: /^Yenile$/ }));
     await settle(50);
     fireEvent.keyDown(voucherSearch, { key: 'F5' });
     await settle(50);
