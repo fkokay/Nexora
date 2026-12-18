@@ -1,10 +1,11 @@
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { ArrowLeft, Printer, X } from "lucide-react";
 import { api } from "../erpApi";
 import { buildCommercePrintHtml, preparePrintableDocument, printableCompanyTitle, printLabels, printTemplatePath, SALES_ORDER_COMPANY_TITLE_MAX, standardPrintTemplate, validSalesOrderCompanyTitle, type PrintableDocument, type PrintKind, type PrintTemplate, type TemplateCollection } from "./commercePrint";
 import { ViewActiveContext, ViewKeyContext } from "../commands/CommandProvider";
 import { usePrintDesignWorkspace } from "./PrintDesignWorkspace";
 import { PrintStudio } from "./PrintStudio";
+import { printDraftHistory } from "./printDraftHistory";
 import { defaultPrintPaper, isSalesOrderDesign, newSalesOrderDesign, printMarginKeys, printPaperMargins, type SalesOrderDesign } from "./salesOrderDesign";
 import "./commerce-print.css";
 
@@ -87,8 +88,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
   const active = useContext(ViewActiveContext);
   const [templates, setTemplates] = useState<TemplateCollection | null>(designSession?.templates ?? null);
   const [selected, setSelected] = useState("");
-  const [draft, setDraft] = useState<PrintTemplate | null>(designSession?.draft ?? null);
-  const [companyTitleText, setCompanyTitleText] = useState<string | undefined>();
+  const [{ draft, companyTitleText, past }, dispatch] = useReducer(printDraftHistory, { draft: designSession?.draft ?? null, past: [] });
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -209,8 +209,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
         return;
       }
       acceptSaved(result);
-      setDraft(null);
-      setCompanyTitleText(undefined);
+      dispatch({ type: "open", draft: null });
     } catch (cause) { setError((cause as Error).message); }
     finally { lock.current = false; setBusy(false); }
   }
@@ -219,9 +218,10 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
     setSelected(result.id);
     setNotice("Firma tasarımı kaydedildi.");
   };
-  const patch = (value: Partial<PrintTemplate>) => setDraft(current => current ? { ...current, ...value } : current);
+  const patch = (value: Partial<PrintTemplate>, group?: string) => dispatch({ type: "patch", value, group, track: layoutDesigner });
+  const endTextEdit = () => dispatch({ type: "endGroup" });
   const preview = <iframe key={frameKey} ref={iframe} title="Belge baskı önizlemesi" sandbox="allow-same-origin allow-modals" srcDoc={html} onLoad={() => setLoadedFrame(frameKey)} />;
-  const openDraft = (value: PrintTemplate | null) => { setCompanyTitleText(undefined); setDraft(value); };
+  const openDraft = (value: PrintTemplate | null) => dispatch({ type: "open", draft: value });
   const startDesign = (value: PrintTemplate) => {
     setError(""); setNotice("");
     if (!workspace || !templates) { openDraft(value); return; }
@@ -230,27 +230,27 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
       <PrintDialog token={currentToken} document={record} admin={admin} onClose={close} onBack={tryClose} onDirty={setDirty} designSession={session} />);
     if (issue) setError(issue);
   };
-  const changeSalesOrderDesign = (value: SalesOrderDesign | null) => {
+  const changeSalesOrderDesign = (value: SalesOrderDesign | null, group?: string) => {
     const companyTitle = editable?.salesOrderDesign?.companyTitle;
-    patch({ salesOrderDesign: value ?? (companyTitle ? { ...newSalesOrderDesign(), companyTitle } : null) });
+    patch({ salesOrderDesign: value ?? (companyTitle ? { ...newSalesOrderDesign(), companyTitle } : null) }, group);
   };
   const designActions = <><button type="button" className="secondary" disabled={busy} onClick={() => designSession ? onClose() : openDraft(null)}>Vazgeç</button>
     <button type="submit" className="primary" disabled={busy} form={editorFormId}>Tasarımı kaydet</button></>;
   const editor = draft && <form id={editorFormId} onSubmit={(event) => void saveDraft(event)} className="nx-commerce-print-editor">
-    <label>Firma tasarımı adı<input value={draft.name} required maxLength={80} disabled={busy} onChange={(event) => patch({ name: event.target.value })} /></label>
+    <label>Firma tasarımı adı<input value={draft.name} required maxLength={80} disabled={busy} onChange={(event) => patch({ name: event.target.value }, "name")} onBlur={endTextEdit} /></label>
     {layoutDesigner && <label>Baskıdaki firma unvanı
       <input aria-label="Baskıdaki firma unvanı" value={companyTitleText ?? existingDesign?.companyTitle ?? ""} maxLength={SALES_ORDER_COMPANY_TITLE_MAX} aria-describedby={companyTitleNoteId}
         placeholder={companyName || "Şablon için bir unvan yazın"} disabled={busy}
-        onChange={event => setCompanyTitleText(event.currentTarget.value)} />
+        onChange={event => dispatch({ type: "companyTitle", text: event.currentTarget.value })} onBlur={endTextEdit} />
       <small id={companyTitleNoteId}>{companyName ? "Boş bırakırsanız kayıtlı firma unvanı kullanılır."
         : companyProfileStatus === "loading" ? "Kayıtlı firma unvanı yükleniyor."
         : companyProfileStatus === "unavailable" ? "Kayıtlı firma unvanı okunamadı." : "Kayıtlı firma unvanı bulunamadı."} Bu alan yalnızca bu şablonun baskısını değiştirir.</small>
     </label>}
-    <label>Baskı başlığı<input name="print-title" value={draft.title} required maxLength={120} disabled={busy} onChange={(event) => patch({ title: event.target.value })} /></label>
-    <label>Alt başlık<input value={draft.subtitle} maxLength={layoutDesigner ? 180 : 240} disabled={busy} onChange={(event) => patch({ subtitle: event.target.value })} /></label>
-    <label>Alt bilgi<textarea value={draft.footer} rows={2} maxLength={layoutDesigner ? 500 : 300} disabled={busy} onChange={(event) => patch({ footer: event.target.value })} /></label>
+    <label>Baskı başlığı<input name="print-title" value={draft.title} required maxLength={120} disabled={busy} onChange={(event) => patch({ title: event.target.value }, "title")} onBlur={endTextEdit} /></label>
+    <label>Alt başlık<input value={draft.subtitle} maxLength={layoutDesigner ? 180 : 240} disabled={busy} onChange={(event) => patch({ subtitle: event.target.value }, "subtitle")} onBlur={endTextEdit} /></label>
+    <label>Alt bilgi<textarea value={draft.footer} rows={2} maxLength={layoutDesigner ? 500 : 300} disabled={busy} onChange={(event) => patch({ footer: event.target.value }, "footer")} onBlur={endTextEdit} /></label>
     {!layoutDesigner && <label>Yerleşim<select value={draft.layout} disabled={busy} onChange={(event) => patch({ layout: event.target.value as PrintTemplate["layout"] })}><option value="classic">Kurumsal</option><option value="modern">Modern</option><option value="compact">Kompakt</option></select></label>}
-    <label>Vurgu rengi<input type="color" value={draft.accentColor} disabled={busy} onChange={(event) => patch({ accentColor: event.target.value })} /></label>
+    <label>Vurgu rengi<input type="color" value={draft.accentColor} disabled={busy} onChange={(event) => patch({ accentColor: event.target.value }, "accentColor")} onBlur={endTextEdit} /></label>
     {(layoutDesigner || companyName) && <label className="nx-commerce-print-check"><input type="checkbox" checked={draft.showLogo} disabled={busy} onChange={(event) => patch({ showLogo: event.target.checked })} /> Firma unvanını göster</label>}
     <label className="nx-commerce-print-check"><input type="checkbox" checked={draft.showNotes} disabled={busy} onChange={(event) => patch({ showNotes: event.target.checked })} /> Açıklamayı göster</label>
     {!layoutDesigner && <div>{designActions}</div>}
@@ -281,7 +281,8 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
     <div className={`nx-commerce-print-body${layoutDesigner ? " is-layout-design" : ""}`}>
       {layoutDesigner && editable ? <>
         <PrintStudio template={editable} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy}
-          onChange={changeSalesOrderDesign} onTitleChange={title => patch({ title })} properties={editor} actions={designActions}>{preview}</PrintStudio>
+          onChange={changeSalesOrderDesign} onTitleChange={title => patch({ title }, "title")} onTextEditEnd={endTextEdit}
+          canUndo={past.length > 0} onUndo={() => dispatch({ type: "undo" })} properties={editor} actions={designActions}>{preview}</PrintStudio>
       </> : <>{editor}{preview}</>}
     </div>
   </>;

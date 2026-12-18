@@ -1,4 +1,4 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, Undo2, X, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
@@ -9,9 +9,9 @@ import { alignPrintRectangles, distributePrintRectangles, clampPageRectangle, de
 const transferType = "application/x-nexora-sales-order-layout";
 type DragItem = { kind: "field"; id: SalesOrderPageField } | { kind: "column"; id: SalesOrderColumn };
 
-export function PrintStudio({ template, record, disabled, onChange, onTitleChange, properties, actions, children }: {
-  template: PrintTemplate; record: PrintableDocument; disabled: boolean; onChange: (design: SalesOrderDesign | null) => void;
-  onTitleChange: (title: string) => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
+export function PrintStudio({ template, record, disabled, onChange, onTitleChange, onTextEditEnd, canUndo, onUndo, properties, actions, children }: {
+  template: PrintTemplate; record: PrintableDocument; disabled: boolean; onChange: (design: SalesOrderDesign | null, group?: string) => void;
+  onTitleChange: (title: string) => void; onTextEditEnd: () => void; canUndo: boolean; onUndo: () => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
 }) {
   const design = isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : newSalesOrderDesign();
   const paper = design.paper ?? defaultPrintPaper;
@@ -75,8 +75,8 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const [target, setTarget] = useState("");
   const dragged = useRef<DragItem | null>(null);
   const clearDrag = () => { dragged.current = null; setTarget(""); };
-  const patch = (value: SalesOrderDesign, note: string) => {
-    if (!disabled && JSON.stringify(value) !== JSON.stringify(design)) { onChange(value); setStatus(note); }
+  const patch = (value: SalesOrderDesign, note: string, group?: string) => {
+    if (!disabled && JSON.stringify(value) !== JSON.stringify(design)) { onChange(value, group); setStatus(note); }
   };
   const textBoxes = design.textBoxes ?? [];
   const currentTextBox = textBoxes.find(item => item.id === selectedTextBox);
@@ -93,7 +93,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     patch({ ...design, textBoxes: [...textBoxes, box] }, "Serbest metin kutusu eklendi.");
     selectTextBox(id, true);
   };
-  const patchTextBox = (box: PrintTextBox) => patch({ ...design, textBoxes: textBoxes.map(item => item.id === box.id ? box : item) }, "Serbest metin güncellendi.");
+  const patchTextBox = (box: PrintTextBox, group?: string) => patch({ ...design, textBoxes: textBoxes.map(item => item.id === box.id ? box : item) }, "Serbest metin güncellendi.", group);
   const removeTextBox = (id: string) => {
     const next = { ...design };
     const rest = textBoxes.filter(item => item.id !== id);
@@ -355,7 +355,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     </header>
     <label className="nx-print-title-label">Başlık metni
       <input ref={titleInputRef} name="print-title" value={template.title} maxLength={120} disabled={disabled}
-        onChange={event => onTitleChange(event.target.value)} />
+        onChange={event => onTitleChange(event.target.value)} onBlur={onTextEditEnd} />
     </label>
     {selectedPosition && <div className="nx-print-title-geometry"><h4>Konum ve boyut</h4>{coordinates}</div>}
     <div className="nx-print-title-actions" aria-label="Başlık yerleşimi">
@@ -375,7 +375,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     <label className="nx-print-title-label">Metin
       <input ref={textBoxInput} value={currentTextBox.text} placeholder="Örn. Müşteri bilgileri"
         maxLength={maxPrintTextLength} disabled={disabled}
-        onChange={event => patchTextBox({ ...currentTextBox, text: event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, "") })} />
+        onChange={event => patchTextBox({ ...currentTextBox, text: event.target.value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, "") }, currentTextBox.id)} onBlur={onTextEditEnd} />
     </label>
     <div className="nx-print-title-geometry"><h4>Konum ve boyut</h4>
       {editCoordinates(currentTextBox.id, currentTextBox.position, position => patchTextBox({ ...currentTextBox, position }))}
@@ -559,6 +559,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
           setSelectedGroup(current => current.length ? current : selected ? [selected] : []);
           setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
         }}><MousePointer2 size={14} aria-hidden="true" /> Çoklu seçim</button>
+      <button type="button" className="secondary" disabled={disabled || !canUndo} title="Son tasarım değişikliğini geri al"
+        onClick={() => { onUndo(); setStatus("Son tasarım değişikliği geri alındı."); }}>
+        <Undo2 size={15} aria-hidden="true" /> Geri Al
+      </button>
       <div className="nx-print-mode-group" aria-label="Görünüm"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Tasarım</button>
         <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}><Eye size={14} aria-hidden="true" /> Önizleme</button></div>
     </div>
