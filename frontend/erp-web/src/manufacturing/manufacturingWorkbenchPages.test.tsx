@@ -189,7 +189,7 @@ describe("manufacturing workbench pages",()=>{
     expect(reasonsRows[1][0]).toBe("Ambalaj");
     fireEvent.click(screen.getByRole("checkbox", { name: "Yalnız fireli" }));
     await waitFor(() => expect(calls.some(call => call.url.includes("onlyScrap=true") && !call.url.includes("amb"))).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Filtre" })).getByRole("button", { name: "Sıfırla" }));
     expect((screen.getByRole("searchbox", { name: "Fire nedeni ara" }) as HTMLInputElement).value).toBe("");
     await within(reasonGrid).findByText("Hatalı kesim");
     fireEvent.keyDown(reasonsTab, { key: "Home" });
