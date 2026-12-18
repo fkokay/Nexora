@@ -148,7 +148,7 @@ export function DistrictGrid({
       case "name":
         return item.name;
       case "status":
-        return item.isActive ? "Aktif" : "Pasif";
+        return <span className={item.isActive ? "cld-tag is-ok" : "cld-tag is-off"}>{item.isActive ? "Aktif" : "Pasif"}</span>;
       case "actions":
         return <RowActionsMenu label={`${item.name} ilçe işlemleri`} row={{ id: item.id }} actions={[
           { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => null, run: () => onEdit(item) },
@@ -164,7 +164,7 @@ export function DistrictGrid({
       <AdvancedDataGrid
         className="customer-table"
         gridId="customer-districts"
-        {...screenViewGridDefaults(visibleFields, (field) => (field.key === "actions" ? 103 : field.key === "status" ? 155 : 400))}
+        {...screenViewGridDefaults(visibleFields, (field) => (field.key === "actions" ? 112 : field.key === "status" ? 160 : 390))}
         externalPagination
         fillColumns
         hideSearch

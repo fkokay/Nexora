@@ -1,3 +1,4 @@
+import { useId, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { LocationFilters, type LocationStatusFilter } from "./LocationFilters";
 import type { CustomerLocationProvinceView } from "../../erp-types";
@@ -9,6 +10,7 @@ type Props = {
   totalCount: number;
   districtCounts: Map<number, number>;
   selectedProvinceId: number;
+  selectedProvinceName?: string;
   loading: boolean;
   query: string;
   status: ProvinceStatusFilter;
@@ -24,6 +26,7 @@ export function ProvinceList({
   totalCount,
   districtCounts,
   selectedProvinceId,
+  selectedProvinceName,
   loading,
   query,
   status,
@@ -32,17 +35,41 @@ export function ProvinceList({
   onSelect,
   onNew,
 }: Props) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const mobileButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const select = (id: number) => {
+    onSelect(id);
+    if (expanded) {
+      setExpanded(false);
+      if (mobileButton.current?.getClientRects().length) mobileButton.current.focus();
+    }
+  };
+
   return (
-    <section className="cld-panel cld-provinces" aria-labelledby="cld-provinces-title">
-      <header className="cld-panel-head">
-        <div className="cld-panel-title">
+    <section className="cld-section cld-provinces" aria-label="İller">
+      <div className="cld-mobile-province">
+        <div><small>Seçili il</small><strong>{selectedProvinceName || "İl seçilmedi"}</strong></div>
+        <button ref={mobileButton} type="button" className="secondary small-button" aria-expanded={expanded} aria-controls={contentId}
+          onClick={() => {
+            setExpanded(!expanded);
+            if (!expanded) requestAnimationFrame(() => panel.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
+          }}>
+          {expanded ? "İlleri gizle" : "İl değiştir"}
+        </button>
+      </div>
+      <div ref={panel} id={contentId} className={expanded ? "cld-province-content is-open" : "cld-province-content"}>
+      <header className="cld-section-head">
+        <div className="cld-section-title">
           <h2 id="cld-provinces-title">İller</h2>
         </div>
         <button type="button" className="secondary small-button cld-head-action" onClick={onNew}>
           <Plus size={17} aria-hidden="true" /> Yeni il
         </button>
       </header>
-      <LocationFilters query={query} status={status} searchLabel="İl ara" statusLabel="Durum" resetLabel="İl filtrelerini sıfırla"
+      <LocationFilters query={query} status={status} searchLabel="İl ara" searchPlaceholder="İl adına göre ara" statusLabel="İl durumu" resetLabel="İl filtrelerini sıfırla"
         onQueryChange={onQueryChange} onStatusChange={onStatusChange} />
       <ul className="cld-province-list" aria-label="İl listesi">
         {provinces.map((item) => {
@@ -53,7 +80,7 @@ export function ProvinceList({
                 type="button"
                 className={`cld-province${selected ? " is-selected" : ""}${item.isActive ? "" : " is-inactive"}`}
                 aria-pressed={selected}
-                onClick={() => onSelect(item.id)}
+                onClick={() => select(item.id)}
               >
                 <span className="cld-province-name">{item.name}</span>
                 {!item.isActive && <span className="cld-tag is-off">Pasif</span>}
@@ -69,6 +96,7 @@ export function ProvinceList({
         )}
         {loading && provinces.length === 0 && <li className="cld-empty">İller yükleniyor…</li>}
       </ul>
+      </div>
     </section>
   );
 }

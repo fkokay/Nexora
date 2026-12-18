@@ -89,14 +89,20 @@ describe('Adres tanımları', () => {
     expect(toolbar.compareDocumentPosition(panels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.closest('.cld-heading')).toBeTruthy();
     expect(command('refresh')).toBeTruthy();
-    expect(command('export')).toBeTruthy();
+    expect(command('export')).toBeTruthy(); // registration remains for the keyboard shortcut
+    const districtTools = screen.getByRole('group', { name: 'İlçe işlem çubuğu' });
+    expect(within(districtTools).getByRole('button', { name: 'Excel' })).toBeTruthy();
+    expect(within(districtTools).getByRole('button', { name: 'Yeni ilçe' })).toBeTruthy();
+    expect(within(districtTools).getByRole('button', { name: 'Ankara il işlemleri' })).toBeTruthy();
+    fireEvent.change(within(districtTools).getByRole('searchbox', { name: 'İlçe ara' }), { target: { value: 'no-match' } });
+    expect(within(districtTools).getByRole<HTMLButtonElement>('button', { name: 'Excel' }).disabled).toBe(true);
   });
 
   it('filters provinces by name and status', async () => {
     await renderPage();
-    fireEvent.change(within(provincePanel()).getByRole('combobox', { name: 'Durum' }), { target: { value: 'inactive' } });
+    fireEvent.change(within(provincePanel()).getByRole('combobox', { name: 'İl durumu' }), { target: { value: 'inactive' } });
     expect(within(provinceList()).getAllByRole('button').map((button) => button.textContent)).toEqual(['ArdahanPasif0']);
-    fireEvent.change(within(provincePanel()).getByRole('combobox', { name: 'Durum' }), { target: { value: 'all' } });
+    fireEvent.change(within(provincePanel()).getByRole('combobox', { name: 'İl durumu' }), { target: { value: 'all' } });
     fireEvent.change(screen.getByRole('searchbox', { name: 'İl ara' }), { target: { value: 'ist' } });
     expect(within(provinceList()).getAllByRole('button').map((button) => button.textContent)).toEqual(['İstanbul1']);
   });

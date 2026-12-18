@@ -9,26 +9,32 @@ type Props = {
   searchLabel: string;
   statusLabel: string;
   resetLabel: string;
-  showStatusPrefix?: boolean;
+  searchPlaceholder: string;
   onQueryChange: (value: string) => void;
   onStatusChange: (value: LocationStatusFilter) => void;
 };
 
-export function LocationFilters({ query, status, searchLabel, statusLabel, resetLabel, showStatusPrefix, onQueryChange, onStatusChange }: Props) {
+export function LocationFilters({ query, status, searchLabel, statusLabel, resetLabel, searchPlaceholder, onQueryChange, onStatusChange }: Props) {
   const resettable = Boolean(query || status !== "all");
   return <div className="cld-filters" data-filter-active={resettable || undefined}>
-    <label className="cld-search">
-      <Search size={17} aria-hidden="true" />
-      <input type="search" value={query} onChange={(event) => onQueryChange(event.target.value)}
-        placeholder={searchLabel} aria-label={searchLabel} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} />
+    <label className="cld-field">
+      <span>{searchLabel}</span>
+      <span className="cld-search">
+        <Search size={15} aria-hidden="true" />
+        <input type="search" value={query} onChange={(event) => onQueryChange(event.target.value)}
+          placeholder={searchPlaceholder} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} />
+      </span>
     </label>
-    <label className="cld-status-select">
-      <select aria-label={statusLabel} value={status} onChange={(event) => onStatusChange(event.target.value as LocationStatusFilter)}>
-        <option value="all">{showStatusPrefix ? "Durum: Tümü" : "Durum"}</option>
-        <option value="active">Aktif</option>
-        <option value="inactive">Pasif</option>
-      </select>
-      <ChevronDown size={17} aria-hidden="true" />
+    <label className="cld-field">
+      <span>{statusLabel}</span>
+      <span className="cld-status-select">
+        <select value={status} onChange={(event) => onStatusChange(event.target.value as LocationStatusFilter)}>
+          <option value="all">Tümü</option>
+          <option value="active">Aktif</option>
+          <option value="inactive">Pasif</option>
+        </select>
+        <ChevronDown size={15} aria-hidden="true" />
+      </span>
     </label>
     {resettable && <button type="button" className="cld-reset" aria-label={resetLabel}
       title="Filtreleri sıfırla" onClick={() => { onQueryChange(""); onStatusChange("all"); }}>
