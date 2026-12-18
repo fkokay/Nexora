@@ -102,13 +102,14 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup() {
+function setup(denied: string[] = []) {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
         screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
-    if (endpoint === '/api/custom-pages/erp-operations') return catalog;
+    if (endpoint === '/api/custom-pages/erp-operations') return { operations: catalog.operations.map(operation =>
+      denied.includes(operation.name) ? { ...operation, allowed: false } : operation) };
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
     return respond(endpoint, method);
@@ -171,6 +172,34 @@ afterEach(() => {
 });
 
 describe('Üretim emirleri standart tanımı', { timeout: 30000 }, () => {
+  it('lists the authorized read actions at the right and opens the clicked order, not the current selection', async () => {
+    setup();
+    await select('URE-001');
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.at(-1)?.textContent).toContain('İşlemler');
+    const planned = within(rowOf('URE-001')).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.click(planned);
+    const plannedMenu = screen.getByRole('menu');
+    expect(within(plannedMenu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Görüntüle', 'Rota', 'Bileşenler']);
+    expect(plannedMenu.textContent).toContain('Ayrıntılar');
+    fireEvent.keyDown(within(plannedMenu).getByRole('menuitem', { name: 'Görüntüle' }), { key: 'Escape' });
+    expect(document.activeElement).toBe(planned);
+    fireEvent.click(within(rowOf('URE-004')).getByRole('button', { name: 'Satır işlemleri' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Görüntüle' }));
+    expect(await screen.findByRole('dialog', { name: /Üretim emri · URE-004/ }, T)).toBeTruthy();
+    expect(calls.some(call => call.method === 'GET' && call.url === '/api/manufacturing/orders/' + O4)).toBe(true);
+    expect(writes()).toEqual([]);
+  });
+
+  it('omits each action whose existing read operation is denied', async () => {
+    setup(['uretim.emir.getir', 'uretim.emir.bilesenleri']);
+    await cell('URE-001');
+    fireEvent.click(within(rowOf('URE-001')).getByRole('button', { name: 'Satır işlemleri' }));
+    const menu = within(screen.getByRole('menu'));
+    expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Rota']);
+    expect(writes()).toEqual([]);
+  });
+
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
