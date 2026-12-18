@@ -1,4 +1,5 @@
 .manufacturing-oee {
+  --moee-frame-radius: var(--nx-radius-card, 8px);
   --moee-navy: var(--nx-brand-ink);
   --moee-gold: var(--nx-brand-accent);
   --moee-light: #f8f9fa;
@@ -11,26 +12,52 @@
   min-width: 0;
 }
 :root[data-theme="dark"] .manufacturing-oee { --moee-paper: var(--moee-navy); --moee-ink: var(--moee-light); }
-.manufacturing-oee :is(.moee-panel, .moee-filters, .moee-metrics) { min-width: 0; border: 1px solid var(--moee-border); border-radius: 5px; color: var(--moee-ink); }
-.manufacturing-oee .moee-filters { display: grid; grid-template-columns: minmax(125px, 1fr) minmax(125px, 1fr) minmax(180px, 1.7fr); gap: 14px; margin-block-start: 14px; padding: 11px 14px; background: var(--moee-subtle); }
+.manufacturing-oee :is(.moee-panel, .moee-filters) { min-width: 0; border: 1px solid var(--nx-line); border-radius: var(--moee-frame-radius); color: var(--moee-ink); }
+.manufacturing-oee .moee-filters { display: grid; grid-template-columns: minmax(125px, 1fr) minmax(125px, 1fr) minmax(180px, 1.7fr); gap: 12px; margin-block-start: 12px; padding: 10px 12px; background: var(--nx-surface); }
 .manufacturing-oee .moee-filters label { display: grid; gap: 5px; min-width: 0; color: var(--moee-muted); font-size: 12px; font-weight: 650; }
 .manufacturing-oee .moee-filters :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; margin: 0; padding: 0 8px; border: 1px solid var(--moee-border); border-radius: 4px; color: var(--moee-ink); background: var(--moee-paper); font: inherit; font-size: 13px; }
 .manufacturing-oee .moee-filters :is(input, select):focus-visible, .manufacturing-oee .moee-center-link:focus-visible { outline: 2px solid var(--moee-ink); outline-offset: 1px; }
 .manufacturing-oee .moee-error { margin-block: 10px; padding: 9px 13px; border-inline-start: 3px solid var(--moee-gold); background: var(--moee-highlight); color: var(--moee-ink); font-size: 13px; }
-.manufacturing-oee .moee-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 14px 0 17px; padding: 0; background: var(--moee-paper); }
-.manufacturing-oee .moee-metrics div { padding: 10px 14px 12px; min-width: 0; border-inline-start: 1px solid var(--moee-border); }
-.manufacturing-oee .moee-metrics div:first-child { border-inline-start: 3px solid var(--moee-gold); border-radius: 4px 0 0 4px; background: var(--moee-highlight); }
+.manufacturing-oee .moee-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 11px 0 14px; padding: 0; }
+.manufacturing-oee .moee-metrics div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 12px 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--moee-frame-radius);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+}
+.manufacturing-oee .moee-metrics div:first-child dt::before {
+  content: "";
+  display: inline-block;
+  inline-size: 6px;
+  block-size: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--moee-gold);
+  vertical-align: .1em;
+}
 .manufacturing-oee .moee-metrics dt { color: var(--moee-muted); font-size: 12px; font-weight: 600; }
-.manufacturing-oee .moee-metrics dd { margin: 1px 0 0; font-size: 25px; font-weight: 700; line-height: 1.25; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.manufacturing-oee .moee-metrics dd { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 .manufacturing-oee .moee-panel { overflow: hidden; background: var(--moee-paper); }
 .manufacturing-oee .moee-panel-head { display: flex; justify-content: space-between; align-items: start; gap: 7px; padding: 9px 13px; }
 .manufacturing-oee .moee-panel-head h2 { margin: 0; font-size: 17px; font-weight: 680; letter-spacing: -.014em; }
 .manufacturing-oee .moee-panel-head p { margin: 2px 0 0; color: var(--moee-muted); font-size: 12px; }
 .manufacturing-oee .moee-panel-head small { color: var(--moee-muted); font-size: 11px; white-space: nowrap; }
-.manufacturing-oee .moee-centers .tenant-page-embedded-grid { margin: 0; min-width: 0; }
-.manufacturing-oee .moee-centers :is(.advanced-grid, .advanced-grid-scroll, .advanced-grid-footer) { border: 0; border-radius: 0; box-shadow: none; }
+.manufacturing-oee .moee-centers { background: var(--nx-surface); }
+.manufacturing-oee .moee-centers .tenant-page-embedded-grid { min-inline-size: 0; }
+#root .app-shell .manufacturing-oee .moee-centers :is(.tenant-page-embedded-grid, .advanced-grid:not(.is-fullscreen), .advanced-grid-scroll, .advanced-grid-table, .advanced-grid-footer, .list-workspace-pager) {
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#root .app-shell .manufacturing-oee .moee-centers :is(.advanced-grid-scroll, .list-workspace-pager) { border-block-start: 1px solid var(--nx-line); }
 .manufacturing-oee .moee-centers .advanced-grid-toolbar { display: none; }
-.manufacturing-oee .moee-centers .advanced-grid-scroll { border-block-start: 1px solid var(--moee-border); }
 .manufacturing-oee .moee-centers table { width: 100%; min-width: 840px; font-variant-numeric: tabular-nums; }
 #root .app-shell .manufacturing-oee .moee-centers .advanced-grid-table > thead > tr > th { color: var(--moee-ink); background: var(--moee-subtle); }
 .manufacturing-oee .moee-centers thead th, .manufacturing-oee .moee-centers tfoot :is(th,td) { color: var(--moee-ink); background: var(--moee-subtle); }
@@ -62,9 +89,7 @@
   .manufacturing-oee .moee-filters :is(input, select) { height: 33px; }
   .manufacturing-oee .moee-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 11px 0 13px; }
   .manufacturing-oee .moee-metrics div { padding: 7px 10px 8px; }
-  .manufacturing-oee .moee-metrics div:nth-child(n+3) { border-top: 1px solid var(--moee-border); }
-  .manufacturing-oee .moee-metrics div:nth-child(3) { border-inline-start: 0; }
-  .manufacturing-oee .moee-metrics dd { font-size: 22px; }
+  .manufacturing-oee .moee-metrics dd { font-size: 20px; }
   .manufacturing-oee .moee-panel-head { padding: 8px 10px; }
   .manufacturing-oee .moee-panel-head h2 { font-size: 15px; }
   .manufacturing-oee .moee-panel-head small { font-size: 10px; }
@@ -75,4 +100,4 @@
 }
 
 #root .app-shell .manufacturing-oee .moee-centers .advanced-grid-table .advanced-grid-sort { font-size: 11px; }
-#root .app-shell .manufacturing-oee .moee-filters :is(input, select) { border-color: var(--moee-border); border-radius: 4px; background: var(--moee-paper); color: var(--moee-ink); }
+#root .app-shell .manufacturing-oee .moee-filters :is(input, select) { border-color: var(--nx-line); border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-text); }
