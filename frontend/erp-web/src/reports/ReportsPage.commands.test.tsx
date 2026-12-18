@@ -4,6 +4,7 @@ import { ActionBar } from '../action-bar/ActionBar';
 import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { commandReason } from '../action-bar/commandReason';
 import { CommandProvider } from '../commands/CommandProvider';
+import { ConfirmDialogHost } from '../confirmDialog';
 import ReportsPage from '../ReportsPage';
 import { KeepAliveViews } from '../WorkspaceComponents';
 
@@ -50,13 +51,13 @@ beforeEach(() => {
     const method = init?.method ?? 'GET';
     calls.push({ url, method });
     if (url === '/api/reports/catalog') return respond(catalog);
-    if (url.startsWith('/api/reports/?kind=')) return respond([savedReport]);
+    if (url.startsWith('/api/reports/?kind=')) return respond(url.endsWith('List') ? [{ ...savedReport, name: 'Aktif cari listesi', kind: 'List' }] : [savedReport]);
     if (url === '/api/reports/companies') return respond([]);
     if (url === '/api/reports/sql-schema') return respond([
       { schema: 'dbo', name: 'CustomerAccounts', columns: [{ name: 'Code', dataType: 'text' }] },
       { schema: 'dbo', name: 'SalesInvoices', columns: [{ name: 'Code', dataType: 'text' }, { name: 'Total]', dataType: 'decimal' }] },
     ]);
-    if (url.endsWith('/history')) return respond([]);
+    if (url.endsWith('/history')) return respond([{ id: 'rev1', revision: 1, createdAt: savedReport.createdAt }]);
     if (url.endsWith('/run')) return respond(runResult);
     if (url === '/api/reports/' && method === 'POST') return respond({ ...savedReport, id: 'r2', name: 'Yeni rapor' });
     return respond(null, 204);
@@ -68,14 +69,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(role = 'TenantAdmin', onNavigate = vi.fn()) {
+function setup(role = 'TenantAdmin', onNavigate = vi.fn(), mode: 'report' | 'list' = 'report') {
   render(
     <CommandProvider>
       <ActionBarSlotProvider breadcrumb={<nav aria-label="crumb">Ana Sayfa</nav>}>
         <ActionBar locale="tr" />
         <KeepAliveViews activeKey="reports" openKeys={['reports']}>
-          <ReportsPage token="t" role={role} onNavigate={onNavigate} />
+          <ReportsPage token="t" role={role} onNavigate={onNavigate} mode={mode} />
         </KeepAliveViews>
+        <ConfirmDialogHost />
       </ActionBarSlotProvider>
     </CommandProvider>,
   );
@@ -147,7 +149,12 @@ describe('ReportsPage action bar', () => {
     await loaded();
     const slot = document.querySelector('[data-nx-action-bar-slot]')!;
     expect(slot.contains(bar())).toBe(true);
-    expect(document.querySelector('.report-topbar')!.querySelectorAll('button')).toHaveLength(1);
+    expect(document.querySelector('.report-topbar')!.querySelectorAll('button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Kayıtlı raporlar' })).toBeTruthy();
+    const identity = screen.getByRole('group', { name: 'Rapor tanımı' });
+    expect(within(identity).getByLabelText('Rapor adı')).toBeTruthy();
+    expect(within(identity).getByLabelText('Veri kaynağı')).toBeTruthy();
+    expect(within(identity).getByLabelText('Hazır şablon')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hazır raporlar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /CSV indir/ })).toBeNull();
   });
@@ -163,31 +170,84 @@ describe('ReportsPage action bar', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/api/reports/' && c.method === 'POST')).toBe(true));
   });
 
-  it('runs the report from Yenile, the İşlemler menu and F9; Excel needs a result', async () => {
+  it('uses a single main run button, keeps İşlemler, F5 and F9, and guards export until a result', async () => {
     setup();
     await loaded();
     // The page may still be loading ("Yükleniyor…") right after the saved-report count shows.
     await waitFor(() => expect(commandReason(button('export'))).toBe('Önce raporu çalıştırın'));
-    fireEvent.click(button('refresh'));
+    fireEvent.click(screen.getByRole('button', { name: 'Çalıştır' }));
     await waitFor(() => expect(calls.filter((c) => c.url === '/api/reports/run')).toHaveLength(1));
     await waitFor(() => expect(isDisabled(button('export'))).toBe(false));
     fireEvent.click(button('more'));
     fireEvent.click(screen.getByRole('menuitem', { name: /Raporu çalıştır/ }));
     await waitFor(() => expect(calls.filter((c) => c.url === '/api/reports/run')).toHaveLength(2));
     await waitFor(() => expect(isDisabled(button('refresh'))).toBe(false));
+    fireEvent.keyDown(document.body, { key: 'F5' });
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/reports/run')).toHaveLength(3));
+    await waitFor(() => expect(isDisabled(button('refresh'))).toBe(false));
     act(() => {
       fireEvent.keyDown(window, { key: 'F9' });
     });
-    await waitFor(() => expect(calls.filter((c) => c.url === '/api/reports/run')).toHaveLength(3));
+    await waitFor(() => expect(calls.filter((c) => c.url === '/api/reports/run')).toHaveLength(4));
   });
 
   it('Sil works on the opened saved report and stays admin-only', async () => {
     setup();
     await loaded();
     await waitFor(() => expect(commandReason(button('delete'))).toBe('Önce kayıtlı bir rapor açın'));
-    fireEvent.click(screen.getAllByRole('button', { name: /Aktif cariler/ })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Kayıtlı raporlar' }));
+    const drawer = screen.getByRole('dialog', { name: /Kayıtlı raporlar/ });
+    fireEvent.click(within(drawer).getByRole('button', { name: /^Aktif cariler/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(isDisabled(button('delete'))).toBe(false));
     expect(isDisabled(button('print'))).toBe(true);
+    expect(isDisabled(button('open'))).toBe(true);
+  });
+
+  it('keeps saved reports on demand and returns focus without executing on Escape or F9', async () => {
+    setup();
+    await loaded();
+    const trigger = screen.getByRole('button', { name: 'Kayıtlı raporlar' });
+    expect(screen.queryByRole('complementary', { name: /Kayıtlı raporlar/ })).toBeNull();
+    expect(screen.queryByText('Aktif cariler')).toBeNull();
+    fireEvent.click(trigger);
+    const drawer = screen.getByRole('dialog', { name: /Kayıtlı raporlar/ });
+    const close = within(drawer).getByRole('button', { name: 'Kapat' });
+    expect(document.activeElement).toBe(close);
+    expect(within(drawer).getByRole('button', { name: /^Aktif cariler/ })).toBeTruthy();
+    fireEvent.keyDown(close, { key: 'F9' });
+    expect(calls.every(call => call.method === 'GET')).toBe(true);
+    fireEvent(drawer, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('keeps saved revision access and uses the existing admin confirmation without attaching a second modal', async () => {
+    setup();
+    await loaded();
+    const trigger = screen.getByRole('button', { name: 'Kayıtlı raporlar' });
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('dialog', { name: /Kayıtlı raporlar/ })).getByRole('button', { name: /^Aktif cariler/ }));
+    await waitFor(() => expect(calls.some(call => call.url.endsWith('/r1/run'))).toBe(true));
+    await waitFor(() => expect(isDisabled(button('delete'))).toBe(false));
+    fireEvent.click(trigger);
+    const drawer = screen.getByRole('dialog', { name: /Kayıtlı raporlar/ });
+    expect(within(drawer).getByRole('heading', { name: /Tanım geçmişi/ })).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Raporu sil: Aktif cariler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const confirmation = await screen.findByRole('alertdialog');
+    expect(calls.some(call => call.method === 'DELETE')).toBe(false);
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Vazgeç' }));
+    expect(calls.some(call => call.method === 'DELETE')).toBe(false);
+  });
+
+  it('keeps dynamic list controls and the saved-list pane in place', async () => {
+    setup('TenantAdmin', vi.fn(), 'list');
+    await screen.findByRole('button', { name: /^Aktif cari listesi/ });
+    expect(screen.getByRole('complementary', { name: /Kayıtlı listeler/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kayıtlı raporlar' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Rapor tanımı' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Listeyi görüntüle' })).toBeTruthy();
     expect(isDisabled(button('open'))).toBe(true);
   });
 

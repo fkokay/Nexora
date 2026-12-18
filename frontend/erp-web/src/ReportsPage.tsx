@@ -5,9 +5,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import { authenticatedFetch } from "./authApi";
-import { Database, Play, Plus, Search, X } from "lucide-react";
+import { ChevronDown, Database, FolderOpen, Play, Plus, Search, X } from "lucide-react";
 import { ActionBarSlot, useSlotBreadcrumb } from "./action-bar/ActionBarSlot";
 import { usePageCommands } from "./commands/CommandProvider";
 import type { MenuCommand } from "./commands/types";
@@ -20,9 +21,11 @@ import {
 } from "./locale";
 import { localDateString } from "./dateUtils";
 import "./reports.css";
+import "./reports/report-builder-workspace.css";
 import { ReportFilters, operatorLabel } from "./reports/components/ReportFilters";
 import { ReportResults } from "./reports/components/ReportResults";
 import { ReportSqlSchemaDialog } from "./reports/components/ReportSqlSchemaDialog";
+import { SavedReportsDrawer } from "./reports/components/SavedReportsDrawer";
 import { SavedReportsPanel } from "./reports/components/SavedReportsPanel";
 import type {
   Source,
@@ -76,6 +79,9 @@ export default function ReportsPage({
   const [definition, setDefinition] = useState<Definition>(defaultDefinition);
   const [fieldSearch, setFieldSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [mobileFieldsOpen, setMobileFieldsOpen] = useState(false);
+  const savedOpener = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -671,6 +677,13 @@ export default function ReportsPage({
       label: tx("AI ile keşfet", "Explore with AI"),
       run: () => onNavigate("erp-assistant"),
     });
+  if (!isList)
+    reportMore.push({
+      id: "report-export-csv",
+      label: tx("Raporu CSV indir", "Download report CSV"),
+      disabledReason: exportReason,
+      run: () => void exportCsv(),
+    });
   if (canDesign)
     reportMore.push({
       id: "report-duplicate",
@@ -691,9 +704,9 @@ export default function ReportsPage({
     open: {
       disabledReason: isList
         ? tx("Sağdaki kayıtlı listelerden birini seçin", "Choose a saved list on the right")
-        : tx("Sağdaki kayıtlı raporlardan birini seçin", "Choose a saved report on the right"),
+        : tx("Kayıtlı raporlar düğmesinden bir rapor seçin", "Choose a report from Saved reports"),
     },
-    save: { primary: canDesign, disabledReason: saveReason, run: () => void save() },
+    save: { primary: canDesign && isList, disabledReason: saveReason, run: () => void save() },
     delete: {
       disabledReason: deleteReason,
       run: () => {
@@ -734,8 +747,165 @@ export default function ReportsPage({
     runReport();
   });
 
+  const nameField = (
+    <label className="report-name-field">
+      <span>
+        {isList
+          ? tx("Liste adı", "List name")
+          : tx("Rapor adı", "Report name")}
+      </span>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={120}
+        placeholder={
+          isList
+            ? tx(
+                "Örn. Açık satın alma talepleri",
+                "e.g. Open purchase requests",
+              )
+            : tx("Örn. Aktif müşteriler", "e.g. Active customers")
+        }
+        disabled={!canDesign || !!drilldownBase || busy}
+      />
+    </label>
+  );
+  const sourcePicker = (
+    <label className="report-pane-field">
+      <span>{tx("Veri kaynağı", "Data source")}</span>
+      <select
+        value={definition.source}
+        disabled={busy || loading || sources.length === 0}
+        onChange={(e) => {
+          const next = sources.find((s) => s.code === e.target.value);
+          const nextColumns = next?.columns ?? [];
+          setDrilldownBase(null);
+          setSelectedId("");
+          setFiltersOpen(false);
+          setDefinition({
+            ...defaultDefinition,
+            source: e.target.value,
+            columns: e.target.value === "customSql" ? [] : nextColumns.slice(0, 5).map((c) => c.code),
+            sortBy: e.target.value === "customSql" ? "sql" : nextColumns[0]?.code ?? defaultDefinition.sortBy,
+            sqlQuery: e.target.value === "customSql" ? "" : undefined,
+            companyIds: e.target.value === "customSql" ? companies.map((company) => company.id) : undefined,
+          });
+          setResult(null);
+        }}
+      >
+        {sources.length ? (
+          sources.map((x) => (
+            <option value={x.code} key={x.code}>
+              {localizedCatalogLabel(x.label)}
+            </option>
+          ))
+        ) : (
+          <option value="">
+            {loading
+              ? tx("Kaynaklar yükleniyor…", "Loading sources…")
+              : tx("Kullanılabilir kaynak yok", "No sources available")}
+          </option>
+        )}
+      </select>
+    </label>
+  );
+  const templatePicker = (
+    <label className="report-template-picker">
+      <span>{tx("Hazır şablon", "Ready-made template")}</span>
+      <select aria-label={tx("Hazır şablon", "Ready-made template")} value="" disabled={busy || loading}
+        onChange={(event) => applyTemplate(event.target.value)}>
+        <option value="" hidden disabled>{tx("Şablon seçin", "Choose a template")}</option>
+        {reportTemplates.filter((template) => sources.some((item) => item.code === template.source)).map((template) => (
+          <option key={template.id} value={template.id}>{template.label[english ? 1 : 0]}</option>
+        ))}
+      </select>
+      {isList && <small>{tx(
+        "Tahsilat ve ödemeleri tek listede görmek için bu şablonu kullanın. Tarih aralığını filtrelerden değiştirebilirsiniz.",
+        "Use this template to view collections and payments together. Adjust the date range in filters.",
+      )}</small>}
+    </label>
+  );
+  const runButton = (
+    <button
+      type="button"
+      className={isList ? "secondary report-run-button" : "report-hero-run"}
+      aria-keyshortcuts="F9"
+      disabled={!!runReason}
+      title={runReason ?? `${runLabel} (F9)`}
+      onClick={runReport}
+    >
+      <Play size={15} aria-hidden="true" />
+      <span>
+        {busy
+          ? tx("Çalıştırılıyor…", "Running…")
+          : isList
+            ? tx("Listeyi görüntüle", "View list")
+            : tx("Çalıştır", "Run")}
+      </span>
+      <kbd aria-hidden="true">F9</kbd>
+    </button>
+  );
+  const renderSavedPanel = (headingId?: string, closeControl?: ReactNode) => (
+    <SavedReportsPanel
+      isList={isList}
+      admin={admin}
+      canDesign={canDesign}
+      loading={loading}
+      busy={busy}
+      loadError={loadError}
+      saved={saved}
+      sources={sources}
+      selectedId={selectedId}
+      locale={locale}
+      drawerHeadingId={headingId}
+      closeControl={closeControl}
+      onRefresh={() => void refresh().catch(() => undefined)}
+      onOpen={(report) => {
+        if (!isList) setSavedOpen(false);
+        void openReport(report);
+      }}
+      onDuplicate={(report) => void duplicate(report)}
+      onRemove={(report) => {
+        // The existing app confirmation lives outside the native dialog's top layer.
+        if (!isList) setSavedOpen(false);
+        void remove(report);
+      }}
+    >
+      {selectedId && (
+        <section className="saved-history">
+          <div>
+            <h3>{tx("Tanım geçmişi", "Definition history")} · {selectedRevision}</h3>
+            <p>{tx(
+              "Eski tanım geri yüklendiğinde yeni bir sürüm oluşturulur.",
+              "Restoring an older definition creates a new revision.",
+            )}</p>
+          </div>
+          {history.map((item) => (
+            <article key={item.id}>
+              <span>{tx("Sürüm", "Revision")} {item.revision} ·{" "}
+                {new Date(item.createdAt).toLocaleString(locale)}</span>
+              {admin && item.revision !== selectedRevision && (
+                <button
+                  type="button"
+                  className="secondary small-button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!isList) setSavedOpen(false);
+                    void restore(item);
+                  }}
+                >
+                  {tx("Bu sürümü geri yükle", "Restore this revision")}
+                </button>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+    </SavedReportsPanel>
+  );
+
   return (
-    <div ref={pageRootRef} className={`reports-page report-studio${isList ? " custom-list-mode" : ""}`}>
+    <div ref={pageRootRef} className={`reports-page report-studio${isList ? " custom-list-mode" : " report-main-workspace"}`}>
       {breadcrumb}
       <header className="report-topbar">
         <div className="report-topbar-title">
@@ -747,16 +917,27 @@ export default function ReportsPage({
           <span className="report-topbar-meta" aria-live="polite">
             {loading
               ? tx("Yükleniyor…", "Loading…")
-              : `${sources.length.toLocaleString(locale)} ${tx("veri kaynağı", "data sources")} · ${saved.length.toLocaleString(locale)} ${
-                  isList
-                    ? tx("kayıtlı liste", "saved lists")
-                    : tx("kayıtlı rapor", "saved reports")
-                }`}
+              : `${sources.length.toLocaleString(locale)} ${tx("veri kaynağı", "data sources")}`}
+            {isList && !loading && ` · ${saved.length.toLocaleString(locale)} ${tx("kayıtlı liste", "saved lists")}`}
           </span>
         </div>
-        {!isList && onNavigate && <button type="button" className="secondary ready-report-open" onClick={() => onNavigate("ready-reports")}>{tx("Hazır raporlar", "Ready-made reports")}</button>}
+        {!isList && <div className="report-heading-actions">
+          <button type="button" className="secondary" ref={savedOpener} aria-haspopup="dialog" aria-describedby="report-saved-count"
+            onClick={() => setSavedOpen(true)}>
+            <FolderOpen size={15} aria-hidden="true" />
+            {tx("Kayıtlı raporlar", "Saved reports")}
+            <span className="report-count" aria-hidden="true">{loading ? "…" : saved.length.toLocaleString(locale)}</span>
+          </button>
+          <span className="report-visually-hidden" id="report-saved-count">{loading
+            ? tx("Yükleniyor…", "Loading…")
+            : `${saved.length.toLocaleString(locale)} ${tx("kayıtlı rapor", "saved reports")}`}</span>
+          {onNavigate && <button type="button" className="secondary ready-report-open" onClick={() => onNavigate("ready-reports")}>{tx("Hazır raporlar", "Ready-made reports")}</button>}
+        </div>}
       </header>
-      <ActionBarSlot slotRef={slotRef} />
+      {isList ? <ActionBarSlot slotRef={slotRef} /> : <div className="report-workspace-commands">
+        <ActionBarSlot slotRef={slotRef} />
+        {runButton}
+      </div>}
       {error && (
         <div className="report-alert error" role="alert">
           {error}
@@ -787,52 +968,31 @@ export default function ReportsPage({
           </button>
         </div>
       )}
+      {!isList && <div className="report-identity-strip" aria-label={tx("Rapor tanımı", "Report definition")} role="group">
+        {nameField}{sourcePicker}{templatePicker}
+      </div>}
       <div className="report-workspace" aria-busy={busy || loading}>
         <aside
           className="report-pane report-source-pane"
           aria-labelledby="report-source-pane-title"
         >
-          <h2 className="report-pane-title" id="report-source-pane-title">
+          {isList ? <h2 className="report-pane-title" id="report-source-pane-title">
             {tx("Veri kaynağı ve alanlar", "Data source and fields")}
-          </h2>
-          <label className="report-template-picker"><span>{tx("Hazır şablon", "Ready-made template")}</span><select aria-label={tx("Hazır şablon", "Ready-made template")} value="" disabled={busy || loading} onChange={(event) => applyTemplate(event.target.value)}><option value="" hidden disabled>{tx("Şablon seçin", "Choose a template")}</option>{reportTemplates.filter((template) => sources.some((item) => item.code === template.source)).map((template) => <option key={template.id} value={template.id}>{template.label[english ? 1 : 0]}</option>)}</select><small>{tx("Tahsilat ve ödemeleri tek listede görmek için bu şablonu kullanın. Tarih aralığını filtrelerden değiştirebilirsiniz.", "Use this template to view collections and payments together. Adjust the date range in filters.")}</small></label>
-          <label className="report-pane-field">
-            <span>{tx("Veri kaynağı", "Data source")}</span>
-            <select
-              value={definition.source}
-              disabled={busy || loading || sources.length === 0}
-              onChange={(e) => {
-                const next = sources.find((s) => s.code === e.target.value);
-                const nextColumns = next?.columns ?? [];
-                setDrilldownBase(null);
-                setSelectedId("");
-                setFiltersOpen(false);
-                setDefinition({
-                  ...defaultDefinition,
-                  source: e.target.value,
-                  columns: e.target.value === "customSql" ? [] : nextColumns.slice(0, 5).map((c) => c.code),
-                  sortBy: e.target.value === "customSql" ? "sql" : nextColumns[0]?.code ?? defaultDefinition.sortBy,
-                  sqlQuery: e.target.value === "customSql" ? "" : undefined,
-                  companyIds: e.target.value === "customSql" ? companies.map((company) => company.id) : undefined,
-                });
-                setResult(null);
-              }}
-            >
-              {sources.length ? (
-                sources.map((x) => (
-                  <option value={x.code} key={x.code}>
-                    {localizedCatalogLabel(x.label)}
-                  </option>
-                ))
-              ) : (
-                <option value="">
-                  {loading
-                    ? tx("Kaynaklar yükleniyor…", "Loading sources…")
-                    : tx("Kullanılabilir kaynak yok", "No sources available")}
-                </option>
-              )}
-            </select>
-          </label>
+          </h2> : <div className="report-fields-heading">
+            <h2 className="report-pane-title" id="report-source-pane-title">
+              {isSqlQuery ? tx("Firmalar", "Companies") : tx("Alanlar", "Fields")}
+              {!isSqlQuery && <b className="report-count">{definition.columns.length}/12</b>}
+            </h2>
+            <button type="button" className="report-fields-toggle" aria-expanded={mobileFieldsOpen} aria-controls="report-field-controls"
+              onClick={() => setMobileFieldsOpen(open => !open)}>
+              {isSqlQuery ? tx("Firmalar", "Companies") : tx("Alanlar", "Fields")}
+              {!isSqlQuery && <b className="report-count">{definition.columns.length}/12</b>}
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          </div>}
+          {isList && <>{templatePicker}{sourcePicker}</>}
+          <div className={isList ? "report-field-controls legacy" : "report-field-controls"} id="report-field-controls"
+            data-expanded={mobileFieldsOpen}>
           {isSqlQuery ? (
             <fieldset className="report-field-list report-sql-companies" disabled={busy || loading}>
               <legend>{tx("Sorgunun çalışacağı firmalar", "Companies to query")}</legend>
@@ -940,50 +1100,15 @@ export default function ReportsPage({
               </div>
             </>
           )}
-          <button
-            type="button"
-            className="secondary report-run-button"
-            disabled={!!runReason}
-            title={runReason ?? `${runLabel} (F9)`}
-            onClick={runReport}
-          >
-            <Play size={15} aria-hidden="true" />
-            <span>
-              {busy
-                ? tx("Çalıştırılıyor…", "Running…")
-                : isList
-                  ? tx("Listeyi görüntüle", "View list")
-                  : tx("Çalıştır", "Run")}
-            </span>
-            <kbd>F9</kbd>
-          </button>
+          </div>
+          {isList && runButton}
         </aside>
         <section
           className="report-builder report-pane report-main-pane"
           aria-label={isList ? tx("Liste tasarımı", "List design") : tx("Rapor tasarımı", "Report design")}
         >
-          <div className="report-main-head">
-            <label className="report-name-field">
-              <span>
-                {isList
-                  ? tx("Liste adı", "List name")
-                  : tx("Rapor adı", "Report name")}
-              </span>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={120}
-                placeholder={
-                  isList
-                    ? tx(
-                        "Örn. Açık satın alma talepleri",
-                        "e.g. Open purchase requests",
-                      )
-                    : tx("Örn. Aktif müşteriler", "e.g. Active customers")
-                }
-                disabled={!canDesign || !!drilldownBase || busy}
-              />
-            </label>
+          {isList && <div className="report-main-head">
+            {nameField}
             <small className="report-main-source">
               {source
                 ? localizedCatalogLabel(source.label)
@@ -991,7 +1116,7 @@ export default function ReportsPage({
                   ? tx("Kaynak yükleniyor", "Loading source")
                   : tx("Kaynak kullanılamıyor", "Source unavailable")}
             </small>
-          </div>
+          </div>}
           {isSqlQuery ? (
             <div className="report-sql-query">
               <label htmlFor="report-sql-query">{tx("SQL sorgusu (salt okunur SELECT)", "SQL query (read-only SELECT)")}</label>
@@ -1132,8 +1257,8 @@ export default function ReportsPage({
                         if (e.target.value) setGrouping([...groupingFields, e.target.value]);
                       }}
                     >
-                      <option value="">
-                        {`+ ${tx("Alan", "Field")} (${groupingFields.length}/3)`}
+                      <option value="" hidden disabled>
+                        {tx("+ Alan", "+ Field")}
                       </option>
                       {groupCandidates.map((column) => (
                         <option value={column.code} key={column.code}>
@@ -1198,12 +1323,18 @@ export default function ReportsPage({
             </div>
           )}
           {!result && !busy && !loading && !loadError && !error && (
-            <div className="report-preview-placeholder">
+            isList ? <div className="report-preview-placeholder">
               {tx(
                 "Önizlemeyi görmek için kaynağı ve alanları seçip raporu çalıştırın.",
                 "Choose a source and fields, then run the report to see a preview.",
               )}
-            </div>
+            </div> : <section className="report-result report-no-preview" aria-label={tx("Rapor önizlemesi", "Report preview")}>
+              <div className="report-result-heading"><h3>{tx("Sonuçlar", "Results")}</h3></div>
+              <div className="report-preview-placeholder">
+                <strong>{tx("Henüz önizleme yok", "No preview yet")}</strong>
+                <span>{tx("Sonuçları görmek için raporu çalıştırın.", "Run the report to see its results.")}</span>
+              </div>
+            </section>
           )}
           {result && (
             <ReportResults
@@ -1238,57 +1369,11 @@ export default function ReportsPage({
             )}
           </div>
         </section>
-        <SavedReportsPanel
-          isList={isList}
-          admin={admin}
-          canDesign={canDesign}
-          loading={loading}
-          busy={busy}
-          loadError={loadError}
-          saved={saved}
-          sources={sources}
-          selectedId={selectedId}
-          locale={locale}
-          onRefresh={() => void refresh().catch(() => undefined)}
-          onOpen={(report) => void openReport(report)}
-          onDuplicate={(report) => void duplicate(report)}
-          onRemove={(report) => void remove(report)}
-        >
-          {selectedId && (
-            <section className="saved-history">
-              <div>
-                <h3>
-                  {tx("Tanım geçmişi", "Definition history")} ·{" "}
-                  {selectedRevision}
-                </h3>
-                <p>
-                  {tx(
-                    "Eski tanım geri yüklendiğinde yeni bir sürüm oluşturulur.",
-                    "Restoring an older definition creates a new revision.",
-                  )}
-                </p>
-              </div>
-              {history.map((item) => (
-                <article key={item.id}>
-                  <span>
-                    {tx("Sürüm", "Revision")} {item.revision} ·{" "}
-                    {new Date(item.createdAt).toLocaleString(locale)}
-                  </span>
-                  {admin && item.revision !== selectedRevision && (
-                    <button
-                      className="secondary small-button"
-                      disabled={busy}
-                      onClick={() => void restore(item)}
-                    >
-                      {tx("Bu sürümü geri yükle", "Restore this revision")}
-                    </button>
-                  )}
-                </article>
-              ))}
-            </section>
-          )}
-        </SavedReportsPanel>
+        {isList && renderSavedPanel()}
       </div>
+      {!isList && savedOpen && <SavedReportsDrawer opener={savedOpener} onClose={() => setSavedOpen(false)}>
+        {renderSavedPanel}
+      </SavedReportsDrawer>}
     </div>
   );
 }

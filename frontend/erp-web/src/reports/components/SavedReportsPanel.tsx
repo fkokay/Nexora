@@ -20,6 +20,9 @@ type Props = {
   onRemove: (report: SavedReport) => void;
   /** Extra content below the list, e.g. the open definition's revision history. */
   children?: ReactNode;
+  /** The native drawer uses the same title and action row, rather than repeating a separate modal heading. */
+  drawerHeadingId?: string;
+  closeControl?: ReactNode;
 };
 
 export function SavedReportsPanel({
@@ -38,14 +41,16 @@ export function SavedReportsPanel({
   onDuplicate,
   onRemove,
   children,
+  drawerHeadingId,
+  closeControl,
 }: Props) {
   return (
     <aside
       className="report-saved report-pane"
-      aria-labelledby="report-saved-title"
+      aria-labelledby={drawerHeadingId ?? "report-saved-title"}
     >
       <div className="report-pane-head">
-        <h2 className="report-pane-title" id="report-saved-title">
+        <h2 className="report-pane-title" id={drawerHeadingId ?? "report-saved-title"}>
           {isList
             ? tx("Kayıtlı listeler", "Saved lists")
             : tx("Kayıtlı raporlar", "Saved reports")}
@@ -53,16 +58,19 @@ export function SavedReportsPanel({
             {loading ? "…" : saved.length.toLocaleString(locale)}
           </b>
         </h2>
-        <button
-          type="button"
-          className="report-icon-button"
-          title={tx("Yenile", "Refresh")}
-          aria-label={tx("Yenile", "Refresh")}
-          disabled={loading || busy}
-          onClick={onRefresh}
-        >
-          <RefreshCw size={14} />
-        </button>
+        <div className="report-saved-actions">
+          <button
+            type="button"
+            className="report-icon-button"
+            title={tx("Yenile", "Refresh")}
+            aria-label={tx("Yenile", "Refresh")}
+            disabled={loading || busy}
+            onClick={onRefresh}
+          >
+            <RefreshCw size={14} />
+          </button>
+          {closeControl}
+        </div>
       </div>
       {loading ? (
         <div className="report-empty-state" role="status">
