@@ -15,6 +15,8 @@ import { financeGridDefaults } from "../../financeCatalog";
 import { StatusTag } from "../../list-page/StatusTag";
 import { ListPagination } from "../../list-page/ListPagination";
 import { accountDeleteBlock, accountMoney } from "./FinanceAccountsList";
+// This native route is lazy; its PageDialog cannot depend on visiting a Studio screen first.
+import "../../tenant-custom-page.css";
 import "../finance-accounts.css";
 
 type CashFlowCategory = NonNullable<FinancialMovement["cashFlowCategory"]>;
