@@ -72,7 +72,7 @@
 .nx-print-studio-toolbar strong,.nx-print-studio-toolbar > span { padding-inline:6px; color:var(--nx-muted); font-size:12px; }
 .nx-print-studio-toolbar button { border-color:var(--nx-line); padding-inline:7px; }
 .nx-print-studio-toolbar button:last-child { margin-inline-start:auto; }
-.nx-print-paper-scroll { overflow:auto; max-height:min(69dvh,800px); min-height:420px; padding:9px 12px 14px; }
+.nx-print-paper-scroll { --nx-print-fit-height:min(69dvh,800px); overflow:auto; max-height:min(69dvh,800px); min-height:420px; padding:9px 12px 14px; }
 .nx-print-artboard { margin-inline:auto; width:min(100%,590px); display:grid; grid-template:19px auto / 18px minmax(0,1fr); min-width:0; }
 .nx-print-ruler { display:flex; position:relative; justify-content:space-between; align-items:center; gap:3px; font-size:9px; color:var(--nx-muted); background-color:var(--nx-filter-panel); }
 .nx-print-ruler.is-horizontal { grid-area:1/2; padding-inline:3px; background-image:repeating-linear-gradient(90deg,transparent 0 11px,var(--nx-line) 11px 12px); background-size:auto 5px; background-position:left bottom; background-repeat:repeat-x; }
@@ -122,7 +122,7 @@
   .nx-print-design-palette,.nx-print-studio-properties { grid-template-columns:minmax(0,1fr); }
   .nx-print-band-tree { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .nx-print-design-canvas { grid-row:auto; }
-  .nx-print-paper-scroll { max-height:62dvh; min-height:280px; padding-inline:6px; }
+  .nx-print-paper-scroll { --nx-print-fit-height:62dvh; max-height:62dvh; min-height:280px; padding-inline:6px; }
   .nx-print-paper { padding:5px; min-height:0; }
 }
 
@@ -195,3 +195,7 @@
 .nx-print-coordinate-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:10px; }
 .nx-print-coordinate-form label,.nx-print-coordinate-form input { min-width:0; width:100%; }
 .nx-print-column-preview,.nx-print-row-preview { overflow:auto; }
+
+.nx-print-paper.nx-print-whole-sheet { position:relative; padding:0; min-height:0; overflow:hidden; }
+.nx-print-whole-sheet iframe { position:absolute; top:0; left:0; max-width:none; border:0; display:block; pointer-events:none; transform-origin:top left; }
+.nx-print-full-plane.nx-print-free-plane { position:absolute; width:auto; outline:1px dashed #a4bad3; outline-offset:-1px; border:0; overflow:hidden; background:transparent; }

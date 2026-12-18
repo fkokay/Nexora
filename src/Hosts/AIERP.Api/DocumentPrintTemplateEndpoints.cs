@@ -217,7 +217,7 @@ internal static class DocumentPrintTemplateEndpoints
         if (input.ValueKind != JsonValueKind.Object) return false;
         var version = 0;
         string[]? header = null, footer = null, columns = null;
-        Dictionary<string, SalesOrderFieldPosition>? positions = null;
+        Dictionary<string, SalesOrderFieldPosition>? positions = null, pagePositions = null;
         SalesOrderPaper? paper = null;
         string? companyTitle = null;
         foreach (var property in input.EnumerateObject())
@@ -234,6 +234,8 @@ internal static class DocumentPrintTemplateEndpoints
                 case "lineColumns" when columns is null && TryReadKeys(field, SalesOrderDesignColumns, out columns):
                 case "positions" when positions is null && TryReadPositions(field, out positions):
                 case "paper" when paper is null && TryReadPaper(field, out paper):
+                case "pagePositions" when pagePositions is null && TryReadPositions(field, out pagePositions):
+                    break;
                 case "companyTitle" when companyTitle is null && TryReadCompanyTitle(field, out companyTitle):
                     break;
                 default:
@@ -241,7 +243,7 @@ internal static class DocumentPrintTemplateEndpoints
             }
         }
         if (header is null || footer is null || columns is null) return false;
-        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle);
+        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions);
         if (!ValidSalesOrderDesign(candidate)) return false;
         design = candidate;
         return true;
@@ -327,12 +329,16 @@ internal static class DocumentPrintTemplateEndpoints
             return false;
         if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
             return false;
+        var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / ((design.Paper?.HeightMm ?? 297) - 24)));
+        if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderDesignFields.Contains(entry.Key)
+            || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: minPageHeight))) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }
 
-    private static bool ValidPosition(SalesOrderFieldPosition? position) =>
-        position is { X: >= 0 and <= 100, Y: >= 0 and <= 100, Width: >= 12, Height: >= 10 }
+    private static bool ValidPosition(SalesOrderFieldPosition? position, int minWidth = 12, int minHeight = 10) =>
+        position is { X: >= 0 and <= 100, Y: >= 0 and <= 100 }
+        && position.Width >= minWidth && position.Height >= minHeight
         && position.Width <= 100 - position.X && position.Height <= 100 - position.Y;
 
     internal sealed record SalesOrderFieldPosition(int X, int Y, int Width, int Height);
@@ -340,7 +346,8 @@ internal static class DocumentPrintTemplateEndpoints
     internal sealed record SalesOrderDesign(int Version, string[] HeaderFields, string[] FooterFields, string[] LineColumns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? Positions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaper? Paper = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CompanyTitle = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CompanyTitle = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? PagePositions = null);
 
     // Tolerate an incompatible optional layout in stored company JSON without
     // hiding its existing template or exposing invalid identifiers to print.

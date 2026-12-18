@@ -2,9 +2,9 @@ import { useRef, useState, type PointerEvent } from "react";
 import { clampPrintRectangle, printRectangleStyle, salesOrderFields, type PrintRectangle, type SalesOrderField } from "./salesOrderDesign";
 
 type Pin = { id: SalesOrderField; start: PrintRectangle; mode: "move" | "resize"; pointer: number; clientX: number; clientY: number; width: number; height: number };
-export function PrintPositionedField({ id, rect, value, selected, disabled, onSelect, onChange }: {
+export function PrintPositionedField({ id, rect, value, selected, disabled, clamp = clampPrintRectangle, onSelect, onChange }: {
   id: SalesOrderField; rect: PrintRectangle; value: string; selected: boolean; disabled: boolean;
-  onSelect: () => void; onChange: (rect: PrintRectangle) => void;
+  clamp?: (rect: PrintRectangle) => PrintRectangle; onSelect: () => void; onChange: (rect: PrintRectangle) => void;
 }) {
   const [visual, setVisual] = useState<PrintRectangle | null>(null);
   const drag = useRef<Pin | null>(null);
@@ -20,7 +20,7 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, onSe
     const operation = drag.current;
     if (!operation || operation.pointer !== event.pointerId) return null;
     const { start } = operation, dx = (event.clientX - operation.clientX) / operation.width * 100, dy = (event.clientY - operation.clientY) / operation.height * 100;
-    return clampPrintRectangle(operation.mode === "move" ? { ...start, x: start.x + dx, y: start.y + dy } : {
+    return clamp(operation.mode === "move" ? { ...start, x: start.x + dx, y: start.y + dy } : {
       ...start, width: Math.min(100 - start.x, start.width + dx), height: Math.min(100 - start.y, start.height + dy),
     });
   };
@@ -43,7 +43,7 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, onSe
         event.preventDefault(); const step = event.shiftKey ? 5 : 1;
         const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
         const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
-        onChange(clampPrintRectangle({ ...rect, x: rect.x + dx, y: rect.y + dy }));
+        onChange(clamp({ ...rect, x: rect.x + dx, y: rect.y + dy }));
       }}>
       <small>{salesOrderFields[id]}</small><span>{value || "-"}</span>
     </button>
@@ -54,7 +54,7 @@ export function PrintPositionedField({ id, rect, value, selected, disabled, onSe
         event.preventDefault();
         const width = Math.min(100 - rect.x, rect.width + (key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0));
         const height = Math.min(100 - rect.y, rect.height + (key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0));
-        onChange(clampPrintRectangle({ ...rect, width, height }));
+        onChange(clamp({ ...rect, width, height }));
       }} />}
   </div>;
 }

@@ -21,6 +21,7 @@ export type PrintPaper = { widthMm: number; heightMm: number };
 export type SalesOrderDesign = {
   version: 1; headerFields: SalesOrderField[]; footerFields: SalesOrderField[]; lineColumns: SalesOrderColumn[];
   positions?: Partial<Record<SalesOrderField, PrintRectangle>>;
+  pagePositions?: Partial<Record<SalesOrderField, PrintRectangle>>;
   paper?: PrintPaper;
   companyTitle?: string;
 };
@@ -54,13 +55,24 @@ export function clampPrintRectangle(value: PrintRectangle): PrintRectangle {
   const height = bound(value.height, 10, 100);
   return { x: bound(value.x, 0, 100 - width), y: bound(value.y, 0, 100 - height), width, height };
 }
+const minPageHeight = (paper: PrintPaper) => Math.max(3, Math.ceil(720 / (paper.heightMm - 24)));
+function isPageRectangle(value: unknown, paper: PrintPaper): value is PrintRectangle {
+  return isRecord(value) && exactKeys(value, ["x", "y", "width", "height"]) &&
+    integerBetween(value.x, 0, 94) && integerBetween(value.y, 0, 100 - minPageHeight(paper)) &&
+    integerBetween(value.width, 6, 100 - value.x) && integerBetween(value.height, minPageHeight(paper), 100 - value.y);
+}
+export function clampPageRectangle(value: PrintRectangle, paper = defaultPrintPaper): PrintRectangle {
+  const width = bound(value.width, 6, 100);
+  const height = bound(value.height, minPageHeight(paper), 100);
+  return { x: bound(value.x, 0, 100 - width), y: bound(value.y, 0, 100 - height), width, height };
+}
 export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
   left: x + "%", top: y + "%", width: width + "%", height: height + "%",
 });
 export const salesOrderFieldIds = Object.keys(salesOrderFields) as SalesOrderField[];
 export const salesOrderColumnIds = Object.keys(baseSalesOrderColumns) as SalesOrderColumn[];
 const designKeys = ["version", "headerFields", "footerFields", "lineColumns"];
-const optionalKeys = ["positions", "paper", "companyTitle"];
+const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle"];
 export const newSalesOrderDesign = (): SalesOrderDesign => ({ version: 1, headerFields: [], footerFields: [], lineColumns: [...salesOrderColumnIds] });
 
 export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
@@ -77,6 +89,9 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
   if (keys.includes("positions") && (!isRecord(design.positions) ||
     !Object.entries(design.positions).every(([id, rectangle]) =>
       fields.includes(id as SalesOrderField) && isPrintRectangle(rectangle)))) return false;
+  if (keys.includes("pagePositions") && (!isRecord(design.pagePositions) ||
+    !Object.entries(design.pagePositions).every(([id, rectangle]) =>
+      salesOrderFieldIds.includes(id as SalesOrderField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle, design.paper ?? defaultPrintPaper)))) return false;
   return fields.length <= salesOrderFieldIds.length && new Set(fields).size === fields.length
     && fields.every(field => salesOrderFieldIds.includes(field))
     && new Set(design.lineColumns).size === design.lineColumns.length &&

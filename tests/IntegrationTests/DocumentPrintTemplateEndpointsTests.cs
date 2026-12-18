@@ -97,6 +97,37 @@ public sealed class DocumentPrintTemplateEndpointsTests
     }
 
     [Fact]
+    public async Task Whole_page_positions_round_trip_and_reject_wrong_fields()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var other = Client(app, OtherTenant, "TenantAdmin");
+        var design = new
+        {
+            version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
+            lineColumns = new[] { "item", "quantity", "price", "total" },
+            pagePositions = new Dictionary<string, object>
+            {
+                ["documentNo"] = new { x = 64, y = 97, width = 36, height = 3 },
+            },
+        };
+        var body = new { name = "Full page", title = "Order", salesOrderDesign = design };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Sales, body)).StatusCode);
+        var created = await admin.PostAsJsonAsync(SalesOrder, body);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var view = Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(64, 97, 36, 3), view.SalesOrderDesign!.PagePositions!["documentNo"]);
+        Assert.Empty((await CollectionAsync(other, SalesOrder)).Templates);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(SalesOrder + "/" + view.Id,
+            body with { salesOrderDesign = design with { headerFields = new[] { "documentNo" } } })).StatusCode);
+        design.pagePositions["documentNo"] = new { x = 70, y = 70, width = 36, height = 25 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(SalesOrder + "/" + view.Id, body)).StatusCode);
+        design.pagePositions["unknown"] = design.pagePositions["documentNo"];
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(SalesOrder + "/" + view.Id, body)).StatusCode);
+    }
+
+    [Fact]
     public async Task Bounded_sales_order_layout_round_trips_and_legacy_updates_preserve_it()
     {
         await using var app = await StartAsync();
