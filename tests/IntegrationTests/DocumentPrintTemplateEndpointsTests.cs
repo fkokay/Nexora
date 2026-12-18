@@ -371,6 +371,33 @@ public sealed class DocumentPrintTemplateEndpointsTests
     }
 
     [Fact]
+    public async Task Sales_order_value_only_fields_and_free_text_round_trip_with_bounds()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        var position = new { x = 4, y = 8, width = 36, height = 6 };
+        var box = new { id = "text-1", text = "Müşteri <başlığı>", position };
+        var design = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(),
+            lineColumns = new[] { "item", "quantity", "price", "total" }, pagePositions = new { documentNo = position },
+            valueOnlyFields = new[] { "documentNo" }, textBoxes = new[] { box, box with { id = "text-2", text = "" } } };
+        var created = await admin.PostAsJsonAsync(SalesOrder, new { name = "Serbest metin", title = "Sipariş", salesOrderDesign = design });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var json = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var route = SalesOrder + "/" + json.GetProperty("id").GetGuid();
+        foreach (var invalid in new[] { design with { valueOnlyFields = new[] { "customerName" } },
+            design with { textBoxes = new[] { box, box } },
+            design with { textBoxes = new[] { box with { text = new string('A', 201) } } },
+            design with { textBoxes = new[] { box with { position = position with { width = 100 } } } } })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(route, new { name = "Serbest metin", title = "Sipariş", salesOrderDesign = invalid })).StatusCode);
+        var saved = Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign!;
+        Assert.Equal(design.valueOnlyFields, saved.ValueOnlyFields);
+        Assert.Equal("Müşteri <başlığı>", saved.TextBoxes![0].Text);
+        Assert.Equal("", saved.TextBoxes[1].Text);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(4, 8, 36, 6), saved.TextBoxes[0].Position);
+    }
+
+    [Fact]
     public async Task Sales_order_print_hides_only_optional_fields_and_retains_them_in_the_template()
     {
         await using var app = await StartAsync();

@@ -187,6 +187,12 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
             throw new Error("Sayfa boyutu ve kenar boşlukları kayıtta doğrulanamadı.");
         }
         if (!isSalesOrderDesign(current) || JSON.stringify(current.hiddenFields ?? []) !== JSON.stringify(requested.hiddenFields ?? [])
+          || JSON.stringify(current.valueOnlyFields ?? []) !== JSON.stringify(requested.valueOnlyFields ?? [])
+          || (current.textBoxes?.length ?? 0) !== (requested.textBoxes?.length ?? 0)
+          || requested.textBoxes?.some(box => {
+            const saved = current.textBoxes?.find(item => item.id === box.id);
+            return !saved || saved.text !== box.text || (["x", "y", "width", "height"] as const).some(k => saved.position[k] !== box.position[k]);
+          })
           || current.companyTitle !== requested.companyTitle || Object.keys({ ...current.pagePositions, ...requested.pagePositions }).some(key => {
           const a = current.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];
           const b = requested.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];

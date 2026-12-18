@@ -282,3 +282,7 @@
 .nx-print-paper-warning { flex-basis:100%; }
 
 .nx-print-delete-field { display:inline-flex; align-items:center; gap:4px; }
+
+.nx-print-field-label-option { display:flex; align-items:center; gap:6px; font-size:12px; }
+.nx-print-title-inspector > .nx-print-delete-field { justify-self:start; }
+.nx-print-full-plane [data-text-box]:not([data-canvas-overlay]) { border-style:dashed; }

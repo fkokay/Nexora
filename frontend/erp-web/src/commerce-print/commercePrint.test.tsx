@@ -86,6 +86,13 @@ describe("commercial print", () => {
     fireEvent.click(within(designer).getByRole("button", { name: /^Baskıdan kaldır$/ }));
 
     expect(within(designer).queryByText("Satır alanları")).toBeNull();
+    fireEvent.click(within(designer).getByRole("button", { name: /^Serbest metin ekle$/ }));
+    const freeText = within(designer).getByRole("region", { name: "Serbest metin" });
+    expect(within(freeText).getByLabelText("Metin")).toHaveProperty("value", "");
+    fireEvent.change(within(freeText).getByLabelText("Metin"), { target: { value: "Özel <Başlık>" } });
+    const printHtml = within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc");
+    expect(printHtml).toContain("Özel &lt;Başlık&gt;");
+    expect(printHtml).not.toContain("Özel <Başlık>");
     fireEvent.click(within(designer).getByLabelText("Özellikler"));
     expect(within(designer).queryByText("Satır düzeni")).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Satır sütunlarını seç"));
@@ -111,7 +118,7 @@ describe("commercial print", () => {
     expect(screen.queryByRole("region", { name: "Baskı Tasarımcısı" })).toBeNull();
     const writes = api.mock.calls.filter(call => call[2]?.method === "PUT");
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { hiddenFields: ["notes"], paper: { widthMm: 210, heightMm: 297, margins: { topMm: 18, rightMm: 15, bottomMm: 24, leftMm: 7 } }, lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
+    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { hiddenFields: ["notes"], textBoxes: [{ id: "text-1", text: "Özel <Başlık>" }], paper: { widthMm: 210, heightMm: 297, margins: { topMm: 18, rightMm: 15, bottomMm: 24, leftMm: 7 } }, lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
   });
 
   it.each(printKinds)("renders the correct read-only standard and information-only marking for %s", (kind) => {
@@ -325,7 +332,7 @@ describe("commercial print", () => {
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
     await dialog.findByText("Firma tasarımı kaydedildi.");
     const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT").map(call => JSON.parse(call[2].body));
-    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], pagePositions: { documentNo: { x: 55, y: 55, width: 40, height: 6 } } });
+    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], pagePositions: { documentNo: { x: 55, y: 55, width: 40, height: 6 } }, valueOnlyFields: ["documentNo"] });
     fireEvent.click(dialog.getByText("Tasarımı düzenle"));
     fireEvent.click(dialog.getByLabelText("Satır sütunlarını seç"));
     fireEvent.click(dialog.getByText("Alan ve sütunları sıfırla"));

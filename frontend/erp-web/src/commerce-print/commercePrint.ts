@@ -178,14 +178,20 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
   const shifted = (field: SalesOrderPageField) => Boolean(pagePositions?.[field]);
   const mark = (field: SalesOrderPageField) => pageEditor && (field !== "copyStatus" || canPlaceCopyNotice(record)) ? ' data-editor-field="' + field + '"' : "";
   const markTotal = (label: string) => { const key = salesOrderTotalFields.find(id => salesOrderFields[id] === label); return key ? mark(key) : ""; };
-  const fullPage = Object.keys(pagePositions ?? {}).length > 0;
+  const valueOnly = new Set(salesOrderDesign?.valueOnlyFields);
+  const textBoxes = salesOrderDesign?.textBoxes?.filter(box => box.text.trim()) ?? [];
+  const fullPage = Object.keys(pagePositions).length > 0 || textBoxes.length > 0;
   const pageFields = fullPage ? '<section class="free-print-page" aria-label="Tam sayfa serbest alanlar">' +
     Object.entries(pagePositions).map(([key, rect]) => {
       const field = key as SalesOrderPageField;
       const { left, top, width, height } = printRectangleStyle(rect);
       return '<div class="free-print-field" data-field="' + esc(field) + '" style="left:' + left + ';top:' + top + ';width:' + width +
-        ';height:' + height + '">' + (field === "documentTitle" || field === "copyStatus" ? "" : "<small>" + esc(salesOrderPageFields[field]) + "</small>") +
+        ';height:' + height + '">' + (field === "documentTitle" || field === "copyStatus" || valueOnly.has(field) ? "" : "<small>" + esc(salesOrderPageFields[field]) + "</small>") +
         '<p>' + esc(salesOrderPageFieldValue(record, field, template) || "—") + '</p></div>';
+    }).join("") + textBoxes.map(box => {
+      const { left, top, width, height } = printRectangleStyle(box.position);
+      return '<div class="free-print-field" data-text-box="' + esc(box.id) + '" style="left:' + left + ';top:' + top
+        + ';width:' + width + ';height:' + height + '"><p>' + esc(box.text) + '</p></div>';
     }).join("") + "</section>" : "";
   const company = printableCompanyTitle(record, template);
   const companyBlock = template.showLogo && company && !hidden.has("companyName") && !boundFields.includes("companyName") ? `<small${mark("companyName")}>${esc(company)}</small>` : "";

@@ -32,12 +32,17 @@ export type SalesOrderFieldBand = "headerFields" | "footerFields";
 export type PrintRectangle = { x: number; y: number; width: number; height: number };
 export type PrintMargins = { topMm: number; rightMm: number; bottomMm: number; leftMm: number };
 export type PrintPaper = { widthMm: number; heightMm: number; margins?: PrintMargins };
+export type PrintTextBox = { id: string; text: string; position: PrintRectangle };
+export const maxPrintTextBoxes = 20;
+export const maxPrintTextLength = 200;
 export type SalesOrderDesign = {
   version: 1; headerFields: SalesOrderField[]; footerFields: SalesOrderField[]; lineColumns: SalesOrderColumn[];
   positions?: Partial<Record<SalesOrderField, PrintRectangle>>;
   pagePositions?: Partial<Record<SalesOrderPageField, PrintRectangle>>;
   paper?: PrintPaper;
   hiddenFields?: RemovablePrintField[];
+  valueOnlyFields?: SalesOrderPageField[];
+  textBoxes?: PrintTextBox[];
   companyTitle?: string;
 };
 export const defaultPrintPaper: PrintPaper = { widthMm: 210, heightMm: 297 };
@@ -101,7 +106,7 @@ export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
 export const salesOrderFieldIds = Object.keys(salesOrderFields) as SalesOrderField[];
 export const salesOrderColumnIds = Object.keys(baseSalesOrderColumns) as SalesOrderColumn[];
 const designKeys = ["version", "headerFields", "footerFields", "lineColumns"];
-const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle", "hiddenFields"];
+const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle", "hiddenFields", "valueOnlyFields", "textBoxes"];
 export const newSalesOrderDesign = (): SalesOrderDesign => ({ version: 1, headerFields: [], footerFields: [], lineColumns: [...salesOrderColumnIds] });
 
 export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
@@ -125,6 +130,18 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
   if (keys.includes("pagePositions") && (!isRecord(design.pagePositions) ||
     !Object.entries(design.pagePositions).every(([id, rectangle]) =>
       salesOrderPageFieldIds.includes(id as SalesOrderPageField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle, design.paper ?? defaultPrintPaper)))) return false;
+  if (keys.includes("valueOnlyFields") && (!Array.isArray(design.valueOnlyFields)
+    || new Set(design.valueOnlyFields).size !== design.valueOnlyFields.length
+    || !design.valueOnlyFields.every(id => Object.hasOwn(design.pagePositions ?? {}, id)))) return false;
+  if (keys.includes("textBoxes")) {
+    const boxes = design.textBoxes;
+    if (!Array.isArray(boxes) || boxes.length > maxPrintTextBoxes || !boxes.every(box =>
+      isRecord(box) && exactKeys(box, ["id", "text", "position"])
+      && typeof box.id === "string" && /^text-(?:[1-9]|1[0-9]|20)$/.test(box.id)
+      && typeof box.text === "string" && box.text.length <= maxPrintTextLength && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(box.text)
+      && isPageRectangle(box.position, design.paper ?? defaultPrintPaper))
+      || new Set(boxes.map(box => box.id)).size !== boxes.length) return false;
+  }
   return fields.length <= salesOrderFieldIds.length && new Set(fields).size === fields.length
     && fields.every(field => salesOrderFieldIds.includes(field))
     && new Set(design.lineColumns).size === design.lineColumns.length &&
