@@ -114,9 +114,23 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     const box = textBoxes.find(item => item.id === id);
     if (box) return [{ id, rect: box.position }];
     const key = id as SalesOrderPageField;
-    const rect = design.pagePositions?.[key] ?? backdropFields[key];
+    const rect = fieldRectangle(key);
     return rect ? [{ id, rect }] : [];
   });
+  const preserveCurrencyCaption = (positions: NonNullable<SalesOrderDesign["pagePositions"]>) => {
+    if (backdropFields.currencyLabel && !positions.currencyLabel && !design.hiddenFields?.includes("currencyLabel"))
+      positions.currencyLabel = backdropFields.currencyLabel;
+  };
+  function fieldRectangle(id: SalesOrderPageField) {
+    const saved = design.pagePositions?.[id];
+    const hasCombinedCurrency = id === "currency" && !!saved && !design.valueOnlyFields?.includes(id)
+      && !design.pagePositions?.currencyLabel && !design.hiddenFields?.includes("currencyLabel");
+    return (hasCombinedCurrency ? backdropFields[id] : saved) ?? saved ?? backdropFields[id];
+  }
+  const retainLegacyCurrencyValue = (positions: NonNullable<SalesOrderDesign["pagePositions"]>) => {
+    if (positions.currency && design.pagePositions?.currency && !design.valueOnlyFields?.includes("currency")
+        && backdropFields.currency && backdropFields.currencyLabel) positions.currency = backdropFields.currency;
+  };
   const alignGroup = (alignment: PrintAlignment | "horizontal" | "vertical") => {
     if (disabled || selectedRects.length < 2) return;
     const distribute = alignment === "horizontal" || alignment === "vertical";
@@ -136,6 +150,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       if (isSalesOrderBandField(key)) delete positions[key];
       adjustedFields.add(key);
     });
+    if (adjustedFields.has("currency")) {
+      preserveCurrencyCaption(pagePositions);
+      valueOnly.add("currency");
+    } else if (adjustedFields.has("currencyLabel")) retainLegacyCurrencyValue(pagePositions);
     const next = { ...design, headerFields: design.headerFields.filter(id => !adjustedFields.has(id)),
       footerFields: design.footerFields.filter(id => !adjustedFields.has(id)) };
     if (design.positions) next.positions = positions;
@@ -188,7 +206,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     if (!box) return;
     const ids: string[] = pageFields.filter(id => {
       if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return false;
-      const rect = design.pagePositions?.[id] ?? backdropFields[id];
+      const rect = fieldRectangle(id);
       return !!rect && overlaps(box, rect);
     });
     for (const item of textBoxes) if (overlaps(box, item.position)) ids.push(item.id);
@@ -213,7 +231,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     box.style.maxWidth = "100%";
     const value = doc.createElement("p");
     value.textContent = salesOrderPageFieldValue(record, id, template) || "-";
-    if (id !== "documentTitle" && id !== "copyStatus" && design.pagePositions?.[id] && !design.valueOnlyFields?.includes(id)) {
+    if (id !== "currency" && id !== "currencyLabel" && id !== "documentTitle" && id !== "copyStatus" && design.pagePositions?.[id] && !design.valueOnlyFields?.includes(id)) {
       const label = doc.createElement("small");
       label.textContent = salesOrderPageFields[id];
       box.append(label);
@@ -235,8 +253,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       footerFields: design.footerFields.filter(item => item !== id),
       pagePositions: { ...design.pagePositions, [id]: fit ? clampOnPaper(sizeForContent(id, position)) : clampOnPaper(position) } };
     if (design.positions) next.positions = positions;
-    if (!design.pagePositions?.[id] && id !== "documentTitle" && id !== "copyStatus")
-      next.valueOnlyFields = [...(design.valueOnlyFields ?? []), id];
+    if (id === "currency") preserveCurrencyCaption(next.pagePositions);
+    if (id === "currencyLabel") retainLegacyCurrencyValue(next.pagePositions);
+    if ((id === "currency" || !design.pagePositions?.[id]) && id !== "documentTitle" && id !== "copyStatus")
+      next.valueOnlyFields = [...new Set([...(design.valueOnlyFields ?? []), id])];
     const hidden = design.hiddenFields?.filter(item => item !== id);
     if (hidden?.length) next.hiddenFields = hidden; else delete next.hiddenFields;
     patch(next, salesOrderPageFields[id] + " serbest sayfaya yerleştirildi.");
@@ -247,6 +267,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     if (isSalesOrderBandField(id)) delete positions[id];
     const pagePositions = { ...design.pagePositions };
     delete pagePositions[id];
+    if (id === "currencyLabel" && hide) retainLegacyCurrencyValue(pagePositions);
     const next = { ...design, ...(design.positions ? { positions } : {}), headerFields: design.headerFields.filter(item => item !== id),
       footerFields: design.footerFields.filter(item => item !== id) };
     if (Object.keys(pagePositions).length) next.pagePositions = pagePositions; else delete next.pagePositions;
@@ -287,7 +308,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const fieldHidden = !!field && isRemovablePrintField(field) && !!design.hiddenFields?.includes(field);
   const inPage = !!field && Boolean(design.pagePositions?.[field]);
   const fieldPlaced = !!field && (inPage || design.headerFields.some(id => id === field) || design.footerFields.some(id => id === field));
-  const selectedPosition = field && !fieldHidden ? design.pagePositions?.[field] ?? backdropFields[field] : undefined;
+  const selectedPosition = field && !fieldHidden ? fieldRectangle(field) : undefined;
   const editPrintTitle = () => {
     if (disabled) return;
     selectField("documentTitle");
@@ -413,7 +434,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         </div>
         {coordinates}
         {fitSelectedField}
-        {field && inPage && field !== "copyStatus" && <label className="nx-print-field-label-option">
+        {field && inPage && field !== "copyStatus" && field !== "currency" && field !== "currencyLabel" && <label className="nx-print-field-label-option">
           <input type="checkbox" disabled={disabled} checked={!design.valueOnlyFields?.includes(field)} onChange={event => {
             const next = { ...design };
             const remaining = (design.valueOnlyFields ?? []).filter(id => id !== field);
@@ -495,10 +516,11 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         }} />}
       {pageFields.map(id => {
         if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return null;
-        const saved = design.pagePositions?.[id], rect = saved ?? backdropFields[id];
+        const saved = design.pagePositions?.[id];
+        const rect = fieldRectangle(id);
         if (!rect) return null;
         return <PrintPositionedField key={id} id={id} rect={rect} value={salesOrderPageFieldValue(record, id, template)}
-          selected={field === id || selectedGroup.includes(id)} multiMode={multiMode} onToggleSelect={() => toggleGroupItem(id)} showLabel={!design.valueOnlyFields?.includes(id)} canvasOverlay fromBackdrop={!saved} disabled={disabled} clamp={clampOnPaper}
+          selected={field === id || selectedGroup.includes(id)} multiMode={multiMode} onToggleSelect={() => toggleGroupItem(id)} showLabel={id !== "currency" && id !== "currencyLabel" && !design.valueOnlyFields?.includes(id)} canvasOverlay fromBackdrop={!saved} disabled={disabled} clamp={clampOnPaper}
           onSelect={() => {
             selectField(id);
             requestAnimationFrame(() => { if (fieldInspectorRef.current) fieldInspectorRef.current.scrollTop = 0; });

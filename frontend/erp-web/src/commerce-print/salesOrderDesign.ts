@@ -15,11 +15,11 @@ export const isExtraSalesOrderColumn = (value: SalesOrderColumn): value is Extra
   Object.hasOwn(extraSalesOrderColumns, value);
 export type SalesOrderField = keyof typeof salesOrderFields;
 export const salesOrderPageFields = {
-  ...salesOrderFields, documentTitle: "Baskı başlığı", copyStatus: "Nüsha bilgisi",
+  ...salesOrderFields, currency: "Para birimi değeri", currencyLabel: "Para birimi başlığı", documentTitle: "Baskı başlığı", copyStatus: "Nüsha bilgisi",
   subtitle: "Alt başlık", notes: "Açıklama", footer: "Alt bilgi", linkedOrder: "Bağlı sipariş",
 } as const;
 export type SalesOrderPageField = keyof typeof salesOrderPageFields;
-export const removablePrintFields = ["companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer"] as const;
+export const removablePrintFields = ["companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer", "currencyLabel"] as const;
 export type RemovablePrintField = typeof removablePrintFields[number];
 export const isRemovablePrintField = (field: SalesOrderPageField): field is RemovablePrintField =>
   (removablePrintFields as readonly SalesOrderPageField[]).includes(field);

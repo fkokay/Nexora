@@ -31,9 +31,9 @@ internal static class DocumentPrintTemplateEndpoints
         "subtotal", "discountTotal", "taxTotal", "grandTotal", "companyName"
     };
     private static readonly HashSet<string> SalesOrderPageDesignFields = new(SalesOrderDesignFields, StringComparer.Ordinal)
-        { "documentTitle", "copyStatus", "subtitle", "notes", "footer", "linkedOrder" };
+        { "documentTitle", "copyStatus", "subtitle", "notes", "footer", "linkedOrder", "currencyLabel" };
     private static readonly HashSet<string> RemovablePrintFields = new(StringComparer.Ordinal)
-        { "companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer" };
+        { "companyName", "subtitle", "deliveryDate", "project", "linkedOrder", "notes", "footer", "currencyLabel" };
     private static readonly HashSet<string> RequiredSalesOrderDesignColumns = new(StringComparer.Ordinal)
         { "item", "quantity", "price", "total" };
     private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)

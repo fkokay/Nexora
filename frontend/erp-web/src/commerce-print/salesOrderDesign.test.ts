@@ -142,3 +142,22 @@ describe("equal spacing in print layout", () => {
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
   });
 });
+
+it("selects the default currency caption and amount independently and never duplicates the moved caption", () => {
+  const record = preparePrintableDocument("sales-order", data)!;
+  const template = standardPrintTemplate("sales-order");
+  const standard = buildCommercePrintHtml(record, template, false, true);
+  expect(standard).toContain('<small data-editor-field="currencyLabel">Para birimi</small><p data-editor-field="currency">TRY</p>');
+  const label = { x: 8, y: 26, width: 20, height: 5 };
+  const value = { x: 65, y: 30, width: 15, height: 5 };
+  const change = { ...newSalesOrderDesign(), pagePositions: { currencyLabel: label, currency: value }, valueOnlyFields: ["currency"] as const };
+  const salesOrderDesign: SalesOrderDesign = { ...change, valueOnlyFields: [...change.valueOnlyFields] };
+  expect(isSalesOrderDesign(salesOrderDesign)).toBe(true);
+  const placed = buildCommercePrintHtml(record, { ...template, salesOrderDesign });
+  expect(placed).toContain('data-field="currencyLabel" style="left:8%;top:26%;width:20%;height:5%"><p>Para birimi</p>');
+  expect(placed).toContain('data-field="currency" style="left:65%;top:30%;width:15%;height:5%"><p>TRY</p>');
+  expect(placed.match(/Para birimi/g)).toHaveLength(1);
+  const hidden: SalesOrderDesign = { ...salesOrderDesign, pagePositions: { currency: value }, hiddenFields: ["currencyLabel"] };
+  expect(isSalesOrderDesign(hidden)).toBe(true);
+  expect(buildCommercePrintHtml(record, { ...template, salesOrderDesign: hidden })).not.toContain("Para birimi");
+});
