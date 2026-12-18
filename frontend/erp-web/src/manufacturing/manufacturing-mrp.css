@@ -75,14 +75,15 @@
 .mrp-v2 .mrp-item { display: inline; }
 .mrp-v2 .mrp-item small { margin-inline-start: 6px; }
 #root .manufacturing-page.mrp-v2 .mrp-recommendation { padding: 0; border-radius: 0; background: none; color: var(--nx-text); font-size: inherit; font-weight: 500; }
-#root .manufacturing-page.mrp-v2 .mrp-conversion { margin-top: 0; padding: 0; border-radius: 7px; background: var(--mrp-surface); }
-.mrp-v2 .mrp-conversion-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
-#root .app-shell .manufacturing-page.mrp-v2 .mrp-conversion-header > button.primary:disabled { background: var(--mrp-soft) !important; color: var(--nx-muted) !important; border-color: var(--mrp-line) !important; box-shadow: none !important; }
-.mrp-v2 .mrp-conversion-header small { display: block; margin: 3px 0 0 22px; color: var(--nx-muted); font-size: 12px; }
-#root .manufacturing-page.mrp-v2 .mrp-review-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--nx-text); font-size: 14px; font-weight: 700; box-shadow: none; cursor: pointer; }
-.mrp-v2 .mrp-review-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.mrp-v2 .mrp-review-lines:not([hidden]) { display: grid; gap: 8px; padding: 0 12px 12px; }
-#root .manufacturing-page.mrp-v2 .mrp-review-lines .mrp-conversion-row { border-radius: 5px; }
+#root .manufacturing-page.mrp-v2 .mrp-review-purpose { margin: 0 0 12px; color: var(--nx-muted); font-size: 13px; }
+.mrp-v2 .mrp-review-lines { display: grid; gap: 8px; min-width: 0; }
+#root .manufacturing-page.mrp-v2 .mrp-review-lines .mrp-conversion-row { border-radius: 5px; min-width: 0; }
+#root .manufacturing-page.mrp-v2 .mrp-review-dialog .tenant-page-dialog-body { min-width: 0; }
+#root .manufacturing-page.mrp-v2 .mrp-review-dialog :is(.mrp-review-purpose, .mrp-review-lines) { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  #root .manufacturing-page.mrp-v2 .tenant-page-dialog-backdrop:has(> .mrp-review-dialog) { padding: 12px; place-items: center; }
+  #root .manufacturing-page.mrp-v2 .mrp-review-dialog { max-width: min(100%, 440px); max-height: calc(100dvh - 24px); border-radius: 7px; }
+}
 @media (max-width: 750px) {
   #root .manufacturing-page.mrp-v2 .mrp-demand-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 36px; }
   #root .manufacturing-page.mrp-v2 .mrp-demand-line > .mrp-picker-field { grid-column: 1 / -1; }
@@ -98,5 +99,4 @@
   #root .manufacturing-page.mrp-v2 .mrp-stat-tiles > div { flex-direction: column; align-items: start; gap: 3px; }
   .mrp-v2 .mrp-grid-controls { flex-wrap: wrap; gap: 8px; }
   .mrp-v2 .mrp-grid-controls h3 { flex: 1 0 100%; }
-  .mrp-v2 .mrp-conversion-header { align-items: stretch; flex-direction: column; }
 }

@@ -27,7 +27,6 @@ import {
   Info,
   Plus,
   Trash2,
-  ChevronDown,
   X,
 } from "lucide-react";
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
@@ -61,6 +60,8 @@ import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { RowActionsMenu } from "./page-templates/RowActionsMenu";
+import { PageDialog } from "./custom-page/PageDialog";
+import "./tenant-custom-page.css";
 import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { activeBooleanCell } from "./list-page/BooleanCell";
@@ -167,6 +168,11 @@ type MrpPlan = {
   lines: MrpLine[];
   convertedLineIndexes?: number[];
 };
+function mrpLineCanConvert(plan: MrpPlan, line: MrpLine, index: number) {
+  return line.issue === null && (line.recommendation === "Üret" || line.recommendation === "Satın al")
+    && !plan.convertedLineIndexes?.includes(index);
+}
+
 type MrpPlanHistory = {
   id: string;
   warehouseId: string;
@@ -644,6 +650,34 @@ export default function ManufacturingPage({
     [purchaseRequestFieldValues, setPurchaseRequestFieldValues] = useState<
       Record<string, string>
     >({});
+  const mrpReviewOpener = useRef<HTMLButtonElement | null>(null);
+  const mrpReviewOriginal = useRef<{
+    selected: number[];
+    boms: Record<number, string>;
+    project: string;
+    fields: Record<string, string>;
+  } | null>(null);
+  const mrpConverting = useRef(false);
+  function openMrpReview(opener: HTMLButtonElement) {
+    if (busy || !mrpPlan?.planId || !mrpPlan.lines.some((line, i) => mrpLineCanConvert(mrpPlan, line, i))) return;
+    mrpReviewOpener.current = opener;
+    mrpReviewOriginal.current = { selected: mrpSelected, boms: mrpBomSelections, project: purchaseRequestProjectId, fields: purchaseRequestFieldValues };
+    setError("");
+    setMrpReviewOpen(true);
+  }
+  function closeMrpReview() {
+    if (busy || mrpConverting.current) return;
+    const original = mrpReviewOriginal.current;
+    if (original) {
+      setMrpSelected(original.selected);
+      setMrpBomSelections(original.boms);
+      setPurchaseRequestProjectId(original.project);
+      setPurchaseRequestFieldValues(original.fields);
+    }
+    mrpReviewOriginal.current = null;
+    setMrpReviewOpen(false);
+    setError("");
+  }
   const filledMrpDemands = mrpDemands.filter(
     (x) => x.stockItemId && x.requiredByDate,
   );
@@ -2024,7 +2058,8 @@ export default function ManufacturingPage({
     }
   }
   async function convertMrpPlan() {
-    if (!mrpPlan?.planId || mrpSelected.length === 0) return;
+    if (!mrpReviewOpen || !mrpPlan?.planId || busy || mrpConverting.current || mrpReviewInvalid) return;
+    mrpConverting.current = true;
     const captured = beginMrpRequest(),
       planId = mrpPlan.planId;
     setBusy(true);
@@ -2050,6 +2085,9 @@ export default function ManufacturingPage({
         }),
       });
       if (!mrpRequestIsCurrent(captured)) return;
+      mrpReviewOriginal.current = null;
+      setMrpReviewOpen(false);
+      setMrpSelected([]);
       setNotice(
         `${result.created.length} MRP önerisi ilgili talep ve üretim kayıtlarına dönüştürüldü.`,
       );
@@ -2058,7 +2096,6 @@ export default function ManufacturingPage({
       );
       if (!mrpRequestIsCurrent(captured)) return;
       setMrpPlan(plan);
-      setMrpSelected([]);
       const history = await request<MrpPlanHistory[]>(
         "/api/manufacturing/mrp/plans",
       );
@@ -2068,6 +2105,7 @@ export default function ManufacturingPage({
     } catch (e) {
       if (mrpRequestIsCurrent(captured)) setError((e as Error).message);
     } finally {
+      mrpConverting.current = false;
       if (mrpRequestIsCurrent(captured)) setBusy(false);
     }
   }
@@ -3765,6 +3803,16 @@ export default function ManufacturingPage({
         issues: mrpPlan.lines.filter((x) => x.issue !== null).length,
       }
     : null;
+  const hasMrpReviewableLines = !!mrpPlan?.planId && mrpPlan.lines.some((line, i) => mrpLineCanConvert(mrpPlan, line, i));
+  const mrpReviewHasPurchases = mrpSelected.some((i) => mrpPlan?.lines[i]?.recommendation === "Satın al");
+  const mrpReviewInvalid = !mrpPlan || !mrpSelected.length ? "En az bir öneri seçin."
+    : mrpSelected.some((i) => !mrpPlan.lines[i] || !mrpLineCanConvert(mrpPlan, mrpPlan.lines[i], i)) ? "Yalnızca dönüştürülmemiş uygun önerileri seçin."
+    : mrpSelected.some((i) => mrpPlan.lines[i]?.recommendation === "Üret" && !boms.some((bom) =>
+      bom.id === mrpBomSelections[i] && bom.isActive && bom.productStockItemId === mrpPlan.lines[i].stockItemId))
+      ? "Her üretim önerisi için geçerli bir reçete seçin."
+    : mrpReviewHasPurchases && purchaseRequestFields.some((field) => field.isRequired && !purchaseRequestFieldValues[field.code]?.trim())
+      ? "Zorunlu satın alma alanlarını doldurun."
+    : undefined;
   const mrpRunDisabled =
     busy ||
     !warehouseId ||
@@ -3896,7 +3944,7 @@ export default function ManufacturingPage({
         title={manufacturingSections[section].title}
         description={manufacturingSections[section].description}
       />}
-      {section !== "manufacturing-work-centers" && error && !trackingOrder && (
+      {section !== "manufacturing-work-centers" && !(section === "manufacturing-mrp" && mrpReviewOpen) && error && !trackingOrder && (
         <div className="alert inline-alert" role="alert">
           {error}
           <button onClick={() => setError("")}>×</button>
@@ -5144,36 +5192,20 @@ export default function ManufacturingPage({
                 <MrpResultGrid lines={mrpPlan.lines} fields={visibleMrpFields} busy={busy}
                   onHistory={() => void loadMrpHistory()}
                   onRefresh={mrpPlan.planId ? () => void openMrpPlan(mrpPlan.planId!) : undefined}
-                  emptyMessage="Karşılanmamış malzeme ihtiyacı bulunamadı." />
-                {mrpPlan.lines.some(
-                  (x, i) =>
-                    x.issue === null &&
-                    ["Üret", "Satın al"].includes(x.recommendation) &&
-                    !mrpPlan.convertedLineIndexes?.includes(i),
-                ) && (
-                  <div className="mrp-conversion">
-                    <div className="mrp-conversion-header">
-                      <div>
-                        <button type="button" className="mrp-review-toggle" aria-expanded={mrpReviewOpen} aria-controls="mrp-review-lines"
-                          onClick={() => setMrpReviewOpen(open => !open)}><ChevronDown size={16} aria-hidden="true" /> Önerileri uygulamaya hazırla</button>
-                        <small>Üretim: taslak emir · Satın alma: onaya gönderilen talep</small>
-                      </div>
-                      <button
-                        className="primary"
-                        type="button"
-                        disabled={ !mrpReviewOpen || busy || mrpSelected.length === 0 || mrpSelected.some(i =>
-                          mrpPlan.lines[i]?.recommendation === "Üret" && !mrpBomSelections[i]) }
-                        onClick={() => void convertMrpPlan()}
-                      >Seçili önerileri dönüştür</button>
-                    </div>
-                    <div id="mrp-review-lines" className="mrp-review-lines" hidden={!mrpReviewOpen}>
+                  emptyMessage="Karşılanmamış malzeme ihtiyacı bulunamadı."
+                  action={hasMrpReviewableLines ? <button type="button" className="page-shell-action page-shell-action--primary"
+                    aria-haspopup="dialog" disabled={busy} onClick={(event) => openMrpReview(event.currentTarget)}>Hazırla</button> : null} />
+                <PageDialog id="mrp-review" title="Önerileri uygulamaya hazırla" presentation="dialog"
+                  size="lg" className="mrp-review-dialog" open={mrpReviewOpen && hasMrpReviewableLines}
+                  backdropClose trapFocus onClose={closeMrpReview} returnFocus={mrpReviewOpener.current}
+                  status={error ? { tone: "error", text: error } : null} ids={["review"]}
+                  saveInDialogOnly
+                  save={{ label: "Seçili önerileri dönüştür", busy, disabledReason: mrpReviewInvalid, run: () => void convertMrpPlan() }}
+                  renderOwned={() => <>
+                    <p className="mrp-review-purpose">Üretim: taslak emir · Satın alma: onaya gönderilen talep</p>
+                    <div className="mrp-review-lines">
                     {mrpPlan.lines.map((line, i) => {
-                      if (
-                        line.issue !== null ||
-                        !["Üret", "Satın al"].includes(line.recommendation) ||
-                        mrpPlan.convertedLineIndexes?.includes(i)
-                      )
-                        return null;
+                      if (!mrpLineCanConvert(mrpPlan, line, i)) return null;
                       const checked = mrpSelected.includes(i);
                       return (
                         <div
@@ -5239,9 +5271,7 @@ export default function ManufacturingPage({
                         </div>
                       );
                     })}
-                    {mrpSelected.some(
-                      (i) => mrpPlan.lines[i]?.recommendation === "Satın al",
-                    ) &&
+                    {mrpReviewHasPurchases &&
                       <label className="mrp-field">
                         Proje (isteğe bağlı)
                         <select value={purchaseRequestProjectId} onChange={(e) => setPurchaseRequestProjectId(e.target.value)}>
@@ -5249,9 +5279,7 @@ export default function ManufacturingPage({
                           {operationalProjects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
                         </select>
                       </label>}
-                    {mrpSelected.some(
-                      (i) => mrpPlan.lines[i]?.recommendation === "Satın al",
-                    ) &&
+                    {mrpReviewHasPurchases &&
                       purchaseRequestFields
                         .filter((x) => x.isRequired)
                         .map((field) => (
@@ -5272,8 +5300,7 @@ export default function ManufacturingPage({
                           </label>
                         ))}
                     </div>
-                  </div>
-                )}
+                  </>} />
               </>
             )}
             {!mrpPlan && (
@@ -5423,4 +5450,3 @@ export default function ManufacturingPage({
     </div>
   );
 }
-

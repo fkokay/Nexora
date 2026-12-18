@@ -134,4 +134,3 @@ export function MrpResultGrid({ lines, fields, busy, onHistory, onRefresh, empty
     </NativeListWorkspace>
   );
 }
-
