@@ -15,6 +15,7 @@ import { useWorkspaceGlobalCommands } from "./useWorkspaceGlobalCommands";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
 import { useWorkspaceMenuData } from "./useWorkspaceMenuData";
 import { buildWorkspaceMenuSearch } from "./workspaceMenuSearch";
+import { payrollPage, usePayrollMenuAccess } from "./human-resources/usePayrollMenuAccess";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./service-status.css";
@@ -301,10 +302,12 @@ function AppContent() {
   const [error, setError] = useState("");
   const { standardMenu, activated: tenantModuleSearchItems, activatedReady: tenantModuleSearchReady,
     custom: customMenuSearchItems, lowCode } = useWorkspaceMenuData(token, tenant?.id ?? "", locale);
-  const hiddenMenuPages = useMemo(
-    () => new Set((standardMenu?.items ?? []).filter((item) => item.hidden).map((item) => item.page)),
-    [standardMenu],
-  );
+  const payrollMenuAccess = usePayrollMenuAccess(platformSession ? undefined : token, tenant?.id);
+  const hiddenMenuPages = useMemo(() => {
+    const hidden = new Set((standardMenu?.items ?? []).filter((item) => item.hidden).map((item) => item.page));
+    if (payrollMenuAccess !== "allowed") hidden.add(payrollPage);
+    return hidden;
+  }, [standardMenu, payrollMenuAccess]);
   const globalSearchPages: GlobalSearchResult[] = useMemo(() => {
     const pageResults: GlobalSearchResult[] = [
       {
@@ -522,8 +525,8 @@ function AppContent() {
       tenantRole: token && tenant?.id ? tenant.role : undefined,
       locale, labels: pageResults, standardMenu, lowCode,
       activatedModules: tenantModuleSearchItems, customMenus: customMenuSearchItems,
-    });
-  }, [token, locale, tenant?.id, tenant?.role, tenantModuleSearchItems, customMenuSearchItems, standardMenu, lowCode]);
+    }).filter((result) => payrollMenuAccess === "allowed" || result.page !== payrollPage);
+  }, [token, locale, tenant?.id, tenant?.role, tenantModuleSearchItems, customMenuSearchItems, standardMenu, lowCode, payrollMenuAccess]);
   const {
     page,
     setActivePage,
@@ -1031,7 +1034,8 @@ function AppContent() {
       theme={theme}
       standaloneStudio={standaloneStudio}
       developerModeOpen={developerModeOpen}
-      moduleTabs={moduleTabs}
+      moduleTabs={payrollMenuAccess === "allowed" ? moduleTabs : moduleTabs.filter(tab => tab.id !== payrollPage)}
+      payrollMenuAccess={payrollMenuAccess}
       workCenterRail={workCenterRail}
       sharedDefinitionRail={sharedDefinitionRail}
       dirtyTabs={dirtyTabs}

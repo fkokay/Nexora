@@ -1,3 +1,4 @@
+import { payrollPage, type PayrollMenuAccess } from "./human-resources/usePayrollMenuAccess";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind, SALES_REQUEST_EDIT_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
@@ -364,6 +365,7 @@ type Props = {
   globalSearchResults: GlobalSearchResult[];
   globalSearchPages: GlobalSearchResult[];
   hiddenMenuPages?: ReadonlySet<string>;
+  payrollMenuAccess?: PayrollMenuAccess;
   globalQuickLinks: GlobalSearchResult[];
   globalSearchActiveIndex: number;
   globalSearchInputRef: RefObject<HTMLInputElement | null>;
@@ -440,6 +442,7 @@ export function WorkspaceShellPage(props: Props) {
     globalSearchResults,
     globalSearchPages,
     hiddenMenuPages,
+    payrollMenuAccess = "denied",
     globalQuickLinks,
     globalSearchActiveIndex,
     globalSearchInputRef,
@@ -643,7 +646,13 @@ export function WorkspaceShellPage(props: Props) {
             <Suspense
               fallback={<WorkspacePageLoading locale={locale} />}
             >
-              <WorkspacePageRouter
+              {page === payrollPage && payrollMenuAccess !== "allowed"
+                ? payrollMenuAccess === "checking"
+                  ? <WorkspacePageLoading locale={locale} />
+                  : <div className="alert inline-alert" role="status">{locale === "en"
+                    ? "You do not have permission to open Payroll and pay."
+                    : "Bordro ve ücret ekranını açma yetkiniz yok."}</div>
+                : <WorkspacePageRouter
                 page={page}
                 employeeEditorOpen={moduleTabs.some(tab => tab.id === "hr-employee-create")}
                 token={token}
@@ -668,7 +677,7 @@ export function WorkspaceShellPage(props: Props) {
                 requestApi={requestApi}
                 onOpenStudio={onOpenStudio}
                 onDevelopModuleStarter={onDevelopModuleStarter}
-              />
+              />}
             </Suspense>
           </KeepAliveViews>
           </WorkspaceWidgetSignalContext.Provider>
