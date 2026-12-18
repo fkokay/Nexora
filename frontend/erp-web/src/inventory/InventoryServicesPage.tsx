@@ -124,7 +124,7 @@ function ServiceWorkspace({ token, owner, onNavigate }: { token: string; owner: 
       </>,
     }}
     commands={<div className="page-shell-bar"><button type="button" className="page-shell-action page-shell-action--primary primary" onClick={() => open()}>
-      <Plus size={15} className="page-shell-action-icon" aria-hidden="true" /> Yeni stok kartı
+      <Plus size={15} className="page-shell-action-icon" aria-hidden="true" /> Yeni Hizmet Kartı
     </button></div>}>
     <section className="tenant-page-data-grid" aria-label="Hizmet kartları">
       {loading && <span className="page-shell-sr-title" role="status">Hizmet kartları yükleniyor…</span>}
@@ -138,7 +138,7 @@ function ServiceWorkspace({ token, owner, onNavigate }: { token: string; owner: 
             <thead><tr><th>Kod</th><th>Ad</th><th>Birim</th><th className="nx-num">Satış fiyatı</th><th>Durum</th><th>Kategori</th><th data-grid-utility="menu" aria-label="İşlemler">İşlemler</th></tr></thead>
             <tbody>
               {!loading && !error && !visible.length && <tr><td colSpan={7} className="table-empty tenant-report-state">
-                {term || filterCount ? "Arama ve filtrelerle eşleşen hizmet kartı yok." : <>Henüz hizmet kartı yok. Yeni stok kartı formunda <b>Hizmet</b> türünü seçin.</>}
+                {term || filterCount ? "Arama ve filtrelerle eşleşen hizmet kartı yok." : <>Henüz hizmet kartı yok. Yeni Hizmet Kartı ile ekleyebilirsiniz.</>}
               </td></tr>}
               {visible.map((item) => <tr key={item.id} className="tenant-page-row-selectable" tabIndex={0}
                 onClick={() => open(item)} onKeyDown={(event) => {

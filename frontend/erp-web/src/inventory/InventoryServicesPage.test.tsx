@@ -44,7 +44,7 @@ describe("Hizmet Kartları sayfası", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Hizmet ara" }), { target: { value: "özel" } });
     fireEvent.click(screen.getByRole("button", { name: "HZM101" }));
     expect(setPageParams).toHaveBeenLastCalledWith("inventory-stock-create", { id: "s101", stockList: "inventory-services" });
-    fireEvent.click(screen.getByRole("button", { name: "Yeni stok kartı" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yeni Hizmet Kartı" }));
     expect(setPageParams).toHaveBeenLastCalledWith("inventory-stock-create", { stockList: "inventory-services" });
   });
   it("filters status, category and unit before paging; category is an actual grid value", async () => {

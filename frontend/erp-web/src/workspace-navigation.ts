@@ -1,6 +1,7 @@
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { InventoryPageKey, SalesPageKey, ManufacturingPageKey } from './erp-types'
 import type { CustomerPageKey } from './erp-types'
+import { stockCardOrigin } from './inventory/stockCardKind'
 
 export const customerPageTitles: Record<CustomerPageKey, string> = {
   customers: 'Cari Hesaplar', 'customer-create': 'Yeni Cari Kart', 'customer-edit': 'Cari Kart Düzenle',
@@ -40,6 +41,11 @@ const newSalesTabTitles: Record<string, Record<Locale, string>> = {
   'sales-customer-request-create': { tr: 'Yeni satış talebi', en: 'New sales request' },
   'sales-quote-document': { tr: 'Yeni satış teklifi', en: 'New sales quote' },
   'sales-delivery-document': { tr: 'Yeni satış irsaliyesi', en: 'New sales delivery note' },
+}
+
+export function newStockCardTabTitle(page: string, locale: Locale, id?: string, origin?: unknown): string | undefined {
+  return page === 'inventory-stock-create' && !id && stockCardOrigin(origin) === 'inventory-services'
+    ? (locale === 'en' ? 'New Service Item' : 'Yeni Hizmet Kartı') : undefined
 }
 
 export function newSalesTabTitle(page: string, locale: Locale, id?: string): string | undefined {

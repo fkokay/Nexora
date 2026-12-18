@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
 import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey, workspaceDirectPage } from './workspace-storage'
-import { knownPageTitle, newSalesTabTitle } from './workspace-navigation'
+import { knownPageTitle, newSalesTabTitle, newStockCardTabTitle } from './workspace-navigation'
 import { sharedDefinitionRailForPage, isWorkCenterPage, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from './shell/moduleMenus'
 import { projectIdFromPage } from './operational-projects/projectWorkspace'
+import { STOCK_CARD_ORIGIN_PARAM } from './inventory/stockCardKind'
 import { CLOSE_PAGE_EVENT, forgetOpener, OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, pageParamsOf, setPageParams, tabRecordIds, usePageParams, type RecordsDeletedDetail, type WorkspaceOpenRequest } from './pageNavigation'
 
 type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail; sharedDefinitionRail?: SharedDefinitionRail; customerGroupsRail?: "customers" | "modules" }
@@ -67,7 +68,8 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     if (result?.selection) onSelectModule(result.selection)
     const pageLabel = nextPage === 'erp-assistant' ? (locale === 'en' ? 'AI ERP Assistant' : 'AI ERP Asistanı') : nextPage === 'sales-order-create' ? (locale === 'en' ? 'New sales order' : 'Yeni Sipariş') : nextPage === 'sales-quote-create' ? (locale === 'en' ? 'New quote' : 'Yeni Teklif') : nextPage === 'customer-edit' ? (locale === 'en' ? 'Edit Customer' : 'Cari Düzenle') : undefined
     const projectLabel = projectIdFromPage(nextPage) ? pageParamsOf(nextPage).code || (locale === 'en' ? 'Project' : 'Proje') : undefined
-    const knownLabel = labelOverride || projectLabel || newSalesTabTitle(nextPage, locale, pageParamsOf(nextPage).id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
+    const params = pageParamsOf(nextPage)
+    const knownLabel = labelOverride || projectLabel || newStockCardTabTitle(nextPage, locale, params.id, params[STOCK_CARD_ORIGIN_PARAM]) || newSalesTabTitle(nextPage, locale, params.id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
     // Başlığı bilinmeyen ekranda ham anahtar yalnızca yeni sekmede kullanılır; var olan sekmenin başlığı ezilmez.
     const label = knownLabel || nextPage.replace(/[-_]/g, ' ')
     let pendingCustomerAction = false
@@ -138,7 +140,8 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
       }
       const result = pageResults.find(item => item.page === request.page)
       if (result?.selection) onSelectModule(result.selection)
-      const label = newSalesTabTitle(request.page, locale, pageParamsOf(request.page).id) || result?.label || knownPageTitle(request.page, locale) || request.page.replace(/[-_]/g, ' ')
+      const params = pageParamsOf(request.page)
+      const label = newStockCardTabTitle(request.page, locale, params.id, params[STOCK_CARD_ORIGIN_PARAM]) || newSalesTabTitle(request.page, locale, params.id) || result?.label || knownPageTitle(request.page, locale) || request.page.replace(/[-_]/g, ' ')
       clearTabLimitNotice()
       setActivePage(request.page)
       setModuleTabs(current => current.map(tab => tab.id === from ? { id: request.page, label } : tab))

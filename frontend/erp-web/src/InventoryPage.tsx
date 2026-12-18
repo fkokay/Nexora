@@ -3249,7 +3249,7 @@ export function InventoryPage({
           // A new record per card: PgUp / PgDn start untouched (Esc closes without asking).
           key={editingItem?.id ?? "new"}
           className="inventory-item-record-form"
-          title={editingItem ? editingItem.name : isServiceCard ? "Yeni hizmet kartı" : "Stok Kartı Tanımlama"}
+          title={editingItem ? editingItem.name : isServiceCard ? "Yeni Hizmet Kartı" : "Stok Kartı Tanımlama"}
           mode={editingItem ? "edit" : "create"}
           media={<StockCardImage token={token} itemId={editingItem?.id} />}
           subtitle={
@@ -3260,7 +3260,7 @@ export function InventoryPage({
                 {editingBalance?.belowMinimum && <StatusTag tone="bad">Minimum altı</StatusTag>}
                 {stockCardSummary(editingItem) && <span>{stockCardSummary(editingItem)}</span>}
               </>
-            ) : <span>{isServiceCard ? "Yeni hizmet kartı · kod ve hizmet bilgileri" : "Yeni stok kartı · kod ve ürün bilgileri"}</span>
+            ) : <span>{isServiceCard ? "Yeni Hizmet Kartı · kod ve hizmet bilgileri" : "Yeni stok kartı · kod ve ürün bilgileri"}</span>
           }
           dirty={itemDirty}
           recordNav={itemRecordNav}
