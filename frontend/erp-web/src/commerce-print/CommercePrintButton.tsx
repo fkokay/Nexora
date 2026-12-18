@@ -170,7 +170,11 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
       const result = await api<PrintTemplate>(id ? path + "/" + encodeURIComponent(id) : path, token, { method: id ? "PUT" : "POST", body: JSON.stringify(values) });
       if (record.kind === "sales-order" && isSalesOrderDesign(values.salesOrderDesign)) {
         const current = result?.salesOrderDesign, requested = values.salesOrderDesign;
-        if (!isSalesOrderDesign(current) || current.companyTitle !== requested.companyTitle || (["headerFields", "footerFields", "lineColumns"] as const).some(key =>
+        if (!isSalesOrderDesign(current) || current.companyTitle !== requested.companyTitle || Object.keys({ ...current.pagePositions, ...requested.pagePositions }).some(key => {
+          const a = current.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];
+          const b = requested.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];
+          return a?.x !== b?.x || a?.y !== b?.y || a?.width !== b?.width || a?.height !== b?.height;
+        }) || (["headerFields", "footerFields", "lineColumns"] as const).some(key =>
           current[key].length !== requested[key].length || current[key].some((item, index) => item !== requested[key][index])))
           throw new Error("Tasarımın sipariş alanları ve sütunları kayıtta doğrulanamadı.");
       }

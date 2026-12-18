@@ -21,6 +21,7 @@ export type PrintPaper = { widthMm: number; heightMm: number };
 export type SalesOrderDesign = {
   version: 1; headerFields: SalesOrderField[]; footerFields: SalesOrderField[]; lineColumns: SalesOrderColumn[];
   positions?: Partial<Record<SalesOrderField, PrintRectangle>>;
+  pagePositions?: Partial<Record<SalesOrderField, PrintRectangle>>;
   paper?: PrintPaper;
   companyTitle?: string;
 };
@@ -60,7 +61,7 @@ export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
 export const salesOrderFieldIds = Object.keys(salesOrderFields) as SalesOrderField[];
 export const salesOrderColumnIds = Object.keys(baseSalesOrderColumns) as SalesOrderColumn[];
 const designKeys = ["version", "headerFields", "footerFields", "lineColumns"];
-const optionalKeys = ["positions", "paper", "companyTitle"];
+const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle"];
 export const newSalesOrderDesign = (): SalesOrderDesign => ({ version: 1, headerFields: [], footerFields: [], lineColumns: [...salesOrderColumnIds] });
 
 export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
@@ -77,6 +78,9 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
   if (keys.includes("positions") && (!isRecord(design.positions) ||
     !Object.entries(design.positions).every(([id, rectangle]) =>
       fields.includes(id as SalesOrderField) && isPrintRectangle(rectangle)))) return false;
+  if (keys.includes("pagePositions") && (!isRecord(design.pagePositions) ||
+    !Object.entries(design.pagePositions).every(([id, rectangle]) =>
+      salesOrderFieldIds.includes(id as SalesOrderField) && !fields.includes(id as SalesOrderField) && isPrintRectangle(rectangle)))) return false;
   return fields.length <= salesOrderFieldIds.length && new Set(fields).size === fields.length
     && fields.every(field => salesOrderFieldIds.includes(field))
     && new Set(design.lineColumns).size === design.lineColumns.length &&

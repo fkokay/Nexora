@@ -12,6 +12,23 @@ const sample = { id: "fixture", code: "NXR-17", invoiceDate: "2026-12-17", reque
   notes: '<script>alert("bad")</script>', lines: [{ stockCode: "MM-10", stockName: '<img src="bad">', quantity: 2, unitCode: "ADET", estimatedUnitPrice: 50, unitPrice: 50, lineTotal: 120 }] };
 
 describe("commercial print", () => {
+  it("lets users add a field anywhere on the sheet, use arrow keys and preview the same coordinates", async () => {
+    api.mockResolvedValue({ kind: "sales-order", defaultTemplateId: null, templates: [] });
+    render(<CommercePrintButton token="fixture" kind="sales-order" data={{ ...sample, orderDate: "2026-12-17" }} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    fireEvent.click(await screen.findByText("Firma tasarımı oluştur"));
+    fireEvent.click(screen.getByText("Tam sayfa serbest"));
+    fireEvent.click(screen.getByText("Genel toplam", {selector:".nx-print-design-palette button"}));
+    fireEvent.click(screen.getByText("Sayfaya ekle"));
+    const plane = screen.getByLabelText("Tam sayfa serbest yerleşim");
+    fireEvent.keyDown(within(plane).getByText("120 TRY").closest("button")!, { key: "ArrowDown", shiftKey: true });
+    fireEvent.click(screen.getByText("Önizleme"));
+    const html = screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")!;
+    expect(html).toContain('data-field="grandTotal" style="left:55%;top:60%;width:40%;height:10%"');
+    expect(html).not.toContain('data-field="grandTotal" style="left:55%;top:55%');
+    expect(api.mock.calls.every(call => !call[2]?.method)).toBe(true);
+  });
+
   it.each(printKinds)("renders the correct read-only standard and information-only marking for %s", (kind) => {
     const doc = preparePrintableDocument(kind, sample)!;
     const html = buildCommercePrintHtml(doc, standardPrintTemplate(kind));
