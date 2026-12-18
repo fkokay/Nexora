@@ -22,5 +22,7 @@ it("marks existing, duplicate, unresolved and cyclic rows without creating a par
 it("bounds combined children and detects invalid lengths after code normalization", () => {
   expect(generateLocationRange({ prefix: "R-", start: "001", end: "100", namePrefix: "Raf", children: "1" }).rows).toHaveLength(200);
   expect(generateLocationRange({ prefix: "R-", start: "001", end: "101", namePrefix: "Raf", children: "1" }).issue).toMatch(/200/);
-  expect(validateBulkLocations(parseLocationPaste(`${"ß".repeat(21)}\tA`), []).rows[0].errors.join(" ")).toMatch(/40 karakter/);
+  const unicodeCode = "ß".repeat(21);
+  expect(validateBulkLocations(parseLocationPaste(`${unicodeCode}\tA`), []).items[0]?.code).toBe(unicodeCode);
+  expect(validateBulkLocations(parseLocationPaste(`${"a".repeat(41)}\tA`), []).rows[0].errors.join(" ")).toMatch(/40 karakter/);
 });
