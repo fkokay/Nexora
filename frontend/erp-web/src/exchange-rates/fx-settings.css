@@ -8,6 +8,47 @@
 #root .fx-settings-page .fh-meta b { color: var(--nx-text); font-weight: 600; }
 #root .fx-settings-page .fh-base-form input { width: 64px; height: var(--nx-control-h); border-radius: var(--nx-radius-control); }
 
+/* Shared list heading: only the outer form/label draws a border and focus ring. */
+#root .app-shell .fx-settings-page .nx-page-heading .list-v2-export-slot:empty { display: none; }
+#root .app-shell .fx-settings-page .nx-page-heading .list-workspace-search {
+  box-sizing: border-box;
+  height: 38px;
+}
+#root .app-shell .fx-settings-page .nx-page-heading .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+#root .app-shell .fx-settings-page .list-workspace-search > svg { flex: none; }
+
+@container nx-list-workspace (max-width: 500px) {
+  #root .app-shell .fx-settings-page .nx-page-heading :is(.nx-page-heading__actions, .heading-actions),
+  #root .app-shell .fx-settings-page .nx-page-heading .list-workspace-search { width: 100%; }
+}
+
+/* Keep the standard command bindings, menu and guard; render refresh only in the footer.
+   A hidden command spec would also remove its F5 binding. */
+#root .app-shell .fx-settings-page .list-workspace-commands .nx-action-bar__button[data-command="refresh"] { display: none !important; }
+#root .app-shell .fx-settings-page .list-workspace-commands .nx-action-bar__button {
+  min-height: 33px !important;
+  height: 33px !important;
+  padding-block: 0;
+}
+#root .app-shell .fx-settings-page .list-workspace-commands .nx-action-bar__button:not([data-primary="true"], .nx-action-bar__more) {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none;
+}
+#root .app-shell .fx-settings-page .list-workspace-commands .nx-action-bar__button:not([data-primary="true"], .nx-action-bar__more, [aria-disabled="true"]):hover {
+  background: var(--nx-primary-soft) !important;
+}
+
 /* Tabs: an underline strip on the canvas (no box). */
 #root .fx-settings-page .fh-tabs { display: flex; gap: 4px; margin: 0; padding: 0; border-bottom: 1px solid var(--nx-line); }
 #root .app-shell .fx-settings-page .fh-tabs > button {
