@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommercePrintButton, CommercePrintByIdButton } from "./CommercePrintButton";
-import { buildCommercePrintHtml, preparePrintableDocument, printKinds, printLabels, printStatus, standardPrintTemplate } from "./commercePrint";
+import { buildCommercePrintHtml, preparePrintableDocument, printKinds, printLabels, printStatus, standardPrintTemplate, type PrintTemplate } from "./commercePrint";
 import { movePrintBlock, nudgePrintBlock, printBlockBoundary, standardPrintBlockOrder, validPrintOrder, type PrintOrderItem } from "./printBlockOrder";
 
 const api = vi.hoisted(() => vi.fn());
@@ -17,7 +17,8 @@ describe("commercial print", () => {
     render(<CommercePrintButton token="fixture" kind="sales-order" data={{ ...sample, orderDate: "2026-12-17" }} canManage />);
     fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
     fireEvent.click(await screen.findByText("Firma tasarımı oluştur"));
-    fireEvent.click(screen.getByText("Tam sayfa serbest"));
+    expect(screen.queryByRole("button", { name: "Bölümler" })).toBeNull();
+    expect(screen.queryByLabelText("Yerleşim biçimi")).toBeNull();
     fireEvent.click(screen.getByText("Genel toplam", {selector:".nx-print-design-palette button"}));
     fireEvent.click(screen.getByText("Sayfaya ekle"));
     const plane = screen.getByLabelText("Tam sayfa serbest yerleşim");
@@ -179,36 +180,25 @@ describe("commercial print", () => {
     expect(buildCommercePrintHtml(invoice, { ...legacy, blockOrder: moved })).toBe(buildCommercePrintHtml(invoice, legacy));
   });
 
-  it("updates the order with keyboard controls, previews it and only writes a template when saved", async () => {
-    let saved = { ...standardPrintTemplate("sales-order"), id: "tenant-copy", name: "Satış kopyası" };
-    api.mockImplementation(async (url: string, _token: string, options?: RequestInit) => {
-      if (url === "/api/tenant-company-profile/") return { legalName: "Rota Makine" };
-      if (options?.method === "PUT") return (saved = { ...saved, ...JSON.parse(String(options.body)) });
-      return { kind: "sales-order", defaultTemplateId: saved.id, templates: [saved] };
-    });
+  it("opens an older company template directly in free design, preserving its saved layout without a write", async () => {
+    const saved: PrintTemplate = { ...standardPrintTemplate("sales-order"), id: "tenant-copy", name: "Satış kopyası",
+      blockOrder: ["company", "subtitle", "notes", "after-lines", "footer"] as PrintOrderItem[],
+      salesOrderDesign: { version: 1, headerFields: ["companyName"], footerFields: [],
+        lineColumns: ["item", "quantity", "price", "total"] } };
+    api.mockImplementation(async (url: string) => url === "/api/tenant-company-profile/"
+      ? { legalName: "Rota Makine" } : { kind: "sales-order", defaultTemplateId: saved.id, templates: [saved] });
     render(<CommercePrintButton token="fixture" kind="sales-order" data={sample} canManage />);
     fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
-    const dialog = screen.getByRole("dialog", { hidden: true });
-    await waitFor(() => expect(within(dialog).getByText("Tasarımı düzenle")).toBeTruthy());
-    fireEvent.click(within(dialog).getByText("Tasarımı düzenle"));
-    const north = within(dialog).getByRole("region", { name: "Üst alan", hidden: true });
-    const south = within(dialog).getByRole("region", { name: "Alt alan", hidden: true });
-    fireEvent.keyDown(within(south).getByText("Açıklama").closest("button")!, { key: "ArrowUp" });
-    expect(within(north).getByText("Açıklama")).toBeTruthy();
-    const html = within(dialog).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")!;
-    expect(html.indexOf("Açıklama")).toBeLessThan(html.indexOf("Kuzey Ege"));
-    expect(api.mock.calls.filter((call) => call[2]?.method)).toHaveLength(0);
-    fireEvent.click(within(dialog).getByText("Tasarımı kaydet"));
-    await within(dialog).findByText("Firma tasarımı kaydedildi.");
-    const write = api.mock.calls.find((call) => call[2]?.method === "PUT")!;
-    expect(write[0]).toBe("/api/settings/document-print-templates/sales-order/tenant-copy");
-    expect(JSON.parse(write[2].body)).toMatchObject({ blockOrder: ["company", "subtitle", "notes", "after-lines", "footer"] });
-    expect(JSON.parse(write[2].body)).not.toHaveProperty("salesOrderDesign");
-    fireEvent.click(within(dialog).getByText("Tasarımı düzenle"));
-    expect(within(within(dialog).getByRole("region", { name: "Üst alan", hidden: true })).getByText("Açıklama")).toBeTruthy();
-    fireEvent.click(within(dialog).getByLabelText("Rapor yapısını aç"));
-    fireEvent.click(within(dialog).getByText("Standart sıra"));
-    expect(within(within(dialog).getByRole("region", { name: "Alt alan", hidden: true })).getByText("Açıklama")).toBeTruthy();
+    const dialog = within(screen.getByRole("dialog", { hidden: true }));
+    const originalHtml = buildCommercePrintHtml(preparePrintableDocument("sales-order", { ...sample, companyName: "Rota Makine" })!, saved);
+    fireEvent.click(await dialog.findByText("Tasarımı düzenle"));
+    expect(dialog.getByLabelText("Tam sayfa serbest yerleşim")).toBeTruthy();
+    expect(dialog.queryByLabelText("Yerleşim biçimi")).toBeNull();
+    expect(dialog.queryByLabelText("Rapor yapısını aç")).toBeNull();
+    expect(dialog.queryByLabelText("Yerleşim")).toBeNull();
+    fireEvent.click(dialog.getByText("Vazgeç"));
+    await waitFor(() => expect(dialog.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toBe(originalHtml));
+    expect(api.mock.calls.filter(call => call[2]?.method)).toHaveLength(0);
   });
 
   it("preserves existing printing when the new designer is untouched and renders only authorized ordered fields and columns", () => {
@@ -246,12 +236,12 @@ describe("commercial print", () => {
     fireEvent.click(await dialog.findByText("Tasarımı düzenle"));
     fireEvent.click(dialog.getByLabelText("Belge alanlarını aç"));
     fireEvent.click(dialog.getByText("Belge no"));
-    fireEvent.click(dialog.getByText("Üst alana ekle"));
+    fireEvent.click(dialog.getByText("Sayfaya ekle"));
     expect(api.mock.calls.some(call => call[2]?.method)).toBe(false);
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
     await dialog.findByText("Firma tasarımı kaydedildi.");
     const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT").map(call => JSON.parse(call[2].body));
-    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: ["documentNo"], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], positions: { documentNo: { x: 0, y: 0, width: 48, height: 28 } } });
+    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], pagePositions: { documentNo: { x: 55, y: 55, width: 40, height: 6 } } });
     fireEvent.click(dialog.getByText("Tasarımı düzenle"));
     fireEvent.click(dialog.getByText("Alan ve sütunları sıfırla"));
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));

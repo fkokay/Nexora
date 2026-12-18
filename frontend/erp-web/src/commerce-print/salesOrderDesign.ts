@@ -14,6 +14,15 @@ export const extraSalesOrderColumnIds = Object.keys(extraSalesOrderColumns) as E
 export const isExtraSalesOrderColumn = (value: SalesOrderColumn): value is ExtraSalesOrderColumn =>
   Object.hasOwn(extraSalesOrderColumns, value);
 export type SalesOrderField = keyof typeof salesOrderFields;
+export const salesOrderPageFields = {
+  ...salesOrderFields, documentTitle: "Baskı başlığı", copyStatus: "Nüsha bilgisi",
+  subtitle: "Alt başlık", notes: "Açıklama", footer: "Alt bilgi", linkedOrder: "Bağlı sipariş",
+} as const;
+export type SalesOrderPageField = keyof typeof salesOrderPageFields;
+export const salesOrderPageFieldIds = Object.keys(salesOrderPageFields) as SalesOrderPageField[];
+export function isSalesOrderBandField(id: SalesOrderPageField): id is SalesOrderField {
+  return Object.hasOwn(salesOrderFields, id);
+}
 export type SalesOrderColumn = keyof typeof salesOrderColumns;
 export type SalesOrderFieldBand = "headerFields" | "footerFields";
 export type PrintRectangle = { x: number; y: number; width: number; height: number };
@@ -21,7 +30,7 @@ export type PrintPaper = { widthMm: number; heightMm: number };
 export type SalesOrderDesign = {
   version: 1; headerFields: SalesOrderField[]; footerFields: SalesOrderField[]; lineColumns: SalesOrderColumn[];
   positions?: Partial<Record<SalesOrderField, PrintRectangle>>;
-  pagePositions?: Partial<Record<SalesOrderField, PrintRectangle>>;
+  pagePositions?: Partial<Record<SalesOrderPageField, PrintRectangle>>;
   paper?: PrintPaper;
   companyTitle?: string;
 };
@@ -91,7 +100,7 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
       fields.includes(id as SalesOrderField) && isPrintRectangle(rectangle)))) return false;
   if (keys.includes("pagePositions") && (!isRecord(design.pagePositions) ||
     !Object.entries(design.pagePositions).every(([id, rectangle]) =>
-      salesOrderFieldIds.includes(id as SalesOrderField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle, design.paper ?? defaultPrintPaper)))) return false;
+      salesOrderPageFieldIds.includes(id as SalesOrderPageField) && !fields.includes(id as SalesOrderField) && isPageRectangle(rectangle, design.paper ?? defaultPrintPaper)))) return false;
   return fields.length <= salesOrderFieldIds.length && new Set(fields).size === fields.length
     && fields.every(field => salesOrderFieldIds.includes(field))
     && new Set(design.lineColumns).size === design.lineColumns.length &&

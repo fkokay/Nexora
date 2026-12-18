@@ -109,6 +109,8 @@ public sealed class DocumentPrintTemplateEndpointsTests
             pagePositions = new Dictionary<string, object>
             {
                 ["documentNo"] = new { x = 64, y = 97, width = 36, height = 3 },
+                ["copyStatus"] = new { x = 15, y = 25, width = 30, height = 6 },
+                ["documentTitle"] = new { x = 30, y = 6, width = 45, height = 6 },
             },
         };
         var body = new { name = "Full page", title = "Order", salesOrderDesign = design };
@@ -117,6 +119,8 @@ public sealed class DocumentPrintTemplateEndpointsTests
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var view = Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates);
         Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(64, 97, 36, 3), view.SalesOrderDesign!.PagePositions!["documentNo"]);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(15, 25, 30, 6), view.SalesOrderDesign.PagePositions["copyStatus"]);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(30, 6, 45, 6), view.SalesOrderDesign.PagePositions["documentTitle"]);
         Assert.Empty((await CollectionAsync(other, SalesOrder)).Templates);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(SalesOrder + "/" + view.Id,

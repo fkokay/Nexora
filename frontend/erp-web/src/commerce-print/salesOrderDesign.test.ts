@@ -58,6 +58,33 @@ describe("free sales order print design", () => {
     expect(rendered.querySelector("tbody")?.textContent).toContain("M-01");
   });
 
+  it("marks the original canvas fields and keeps draft warnings at their mandatory default location", () => {
+    const order = preparePrintableDocument("sales-order", { ...data, status: "Open" })!;
+    const template = standardPrintTemplate("sales-order");
+    const read = (html: string) => new DOMParser().parseFromString(html, "text/html");
+    const backdrop = read(buildCommercePrintHtml(order, template, false, true));
+    expect(backdrop.querySelector('[data-editor-field="documentTitle"]')?.textContent).toBe("Satış siparişi");
+    expect(backdrop.querySelector('[data-editor-field="copyStatus"]')?.textContent).toBe("Bilgi amaçlı nüsha");
+    expect(backdrop.querySelector('[data-editor-field="grandTotal"]')?.textContent).toContain("324 TRY");
+    expect(backdrop.querySelector("thead[data-editor-columns]")).not.toBeNull();
+    expect(read(buildCommercePrintHtml(order, template)).querySelector("[data-editor-field]")).toBeNull();
+    const design = { ...newSalesOrderDesign(), pagePositions: {
+      documentTitle: { x: 10, y: 12, width: 40, height: 6 },
+      copyStatus: { x: 30, y: 45, width: 48, height: 6 },
+    }};
+    expect(isSalesOrderDesign(design)).toBe(true);
+    expect(isSalesOrderDesign({ ...design, headerFields: ["documentTitle"] })).toBe(false);
+    const configured = { ...template, salesOrderDesign: design };
+    const printed = read(buildCommercePrintHtml(order, configured));
+    expect(printed.querySelector("main h1")).toBeNull();
+    expect(printed.querySelector("main .flag")).toBeNull();
+    expect(printed.querySelector('main [data-field="documentTitle"]')?.textContent).toBe("Satış siparişi");
+    expect(printed.querySelector('main [data-field="copyStatus"]')?.textContent).toBe("Bilgi amaçlı nüsha");
+    const draft = read(buildCommercePrintHtml({ ...order, status: "Draft" }, configured, false, true));
+    expect(draft.querySelector("main .flag")?.textContent).toContain("TASLAK");
+    expect(draft.querySelector('main [data-field="copyStatus"], main [data-editor-field="copyStatus"]')).toBeNull();
+  });
+
   it("constrains rectangular placements, papers and selected columns", () => {
     const design = newSalesOrderDesign();
     expect(clampPrintRectangle({x: 110, y: -1, width: 40, height: 3})).toEqual({x: 60, y: 0, width: 40, height: 10});
