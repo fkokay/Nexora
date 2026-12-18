@@ -8,6 +8,7 @@ vi.mock('../erpApi', () => ({ api: vi.fn() }));
 const KEY = 'hr-workplace-calendar';
 const h = createHarness(KEY, catalog);
 const waitForCalendars = () => waitFor(() => expect(h.gets('/api/hr/payroll/workplace-calendars').length).toBeGreaterThan(0), T);
+const calendarNew = () => within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Yeni takvim' });
 const calendar = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', workplaceCode: 'IST', effectiveFrom: '2026-01-01', version: 2,
   weeklyMinutesJson: '{"Monday":540,"Tuesday":540,"Wednesday":540,"Thursday":540,"Friday":540,"Saturday":0,"Sunday":0}',
   dateOverridesJson: '[{"date":"2026-12-24","expectedMinutes":240,"note":"Yarım gün"}]', policyReference: 'IK-2026', status: 'PendingApproval', statusLabel: 'Onay bekliyor', weeklyTotalMinutes: 2700,
@@ -33,7 +34,11 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
   it('uses the tab as the only displayed heading and keeps one named grid in each panel', async () => {
     h.setup(respond);
     await waitForCalendars();
-    for (const name of ['Çalışma takvimleri', 'Personel atamaları', 'Kişisel istisnalar']) {
+    for (const [name, create, endpoint] of [
+      ['Çalışma takvimleri', 'Yeni takvim', 'workplace-calendars'],
+      ['Personel atamaları', 'Yeni atama', 'workplace-assignments'],
+      ['Kişisel istisnalar', 'Yeni kişisel istisna', 'employee-calendar-overrides'],
+    ]) {
       const tab = screen.getByRole('tab', { name });
       fireEvent.click(tab);
       const panel = screen.getByRole('tabpanel', { name });
@@ -44,6 +49,14 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
       expect(gridCell.classList.contains('free-cell--shared-table-heading')).toBe(true);
       expect(panel.querySelectorAll('.advanced-grid')).toHaveLength(1);
       expect(panel.querySelectorAll('.free-cell--flush-table')).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: create })).toHaveLength(1);
+      expect(within(panel).getByRole('button', { name: create }).closest('.advanced-grid-toolbar')).toBeTruthy();
+      expect(within(panel).getByRole('button', { name: 'Excel' }).closest('.advanced-grid-toolbar')).toBeTruthy();
+      expect(panel.querySelectorAll('.list-workspace-settings-menu')).toHaveLength(1);
+      const route = `/api/hr/payroll/${endpoint}`;
+      const previous = h.gets(route).length;
+      fireEvent.click(within(panel).getByRole('button', { name: 'Yenile' }));
+      await waitFor(() => expect(h.gets(route).length).toBe(previous + 1), T);
       const summary = within(panel).queryByRole('region', { name: 'Özet kartları' });
       if (name === 'Çalışma takvimleri') {
         expect(summary?.querySelectorAll('.tenant-page-metric')).toHaveLength(3);
@@ -62,6 +75,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     expect(panel.querySelector('.free-cell--flush-table')).toBeNull();
     expect(within(panel).getAllByRole('heading', { name: 'Çalışma takvimleri' }).length).toBeGreaterThan(0);
     expect(within(panel).queryByRole('region', { name: 'Özet kartları' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Yeni takvim' }).closest('.advanced-grid-toolbar')).toBeNull();
   });
 
   it('shows the three tabs, calendar rows, approval state and weekly visual', async () => {
@@ -100,7 +114,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     h.setup(respond);
     await waitForCalendars();
     await h.select('IST');
-    fireEvent.click(h.command('new'));
+    fireEvent.click(calendarNew());
     const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
     fireEvent.change(document.getElementById('page-input-workplaceCode')!, { target: { value: 'ank' } });
     fireEvent.change(document.getElementById('page-input-effectiveFrom')!, { target: { value: isoToDisplay('2026-12-01') } });
@@ -117,7 +131,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     h.setup(respond);
     await waitForCalendars();
     await h.select('IST');
-    fireEvent.click(h.command('new'));
+    fireEvent.click(calendarNew());
     const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
     fireEvent.change(document.getElementById('page-input-workplaceCode')!, { target: { value: 'IST' } });
     fireEvent.change(document.getElementById('page-input-effectiveFrom')!, { target: { value: isoToDisplay('2026-12-01') } });
