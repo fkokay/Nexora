@@ -233,6 +233,31 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary').some((call) => query(call.url).get('q') === 'MSKU')).toBe(true), T);
   });
 
+  it('renews the current server-filtered list from its only footer refresh and keeps the selected file', async () => {
+    setup('TenantAdmin', { viewOnly: true });
+    await cell('EXP-001');
+    const filters = screen.getByRole('region', { name: 'Süzgeçler' });
+    fireEvent.click(within(filters).getByRole('combobox', { name: 'Yön' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'İhracat' }, T));
+    const search = screen.getByPlaceholderText('Referans, gümrük veya taşıyıcı referansı ara');
+    fireEvent.change(search, { target: { value: 'EXP' } });
+    const listGets = () => gets('/api/foreign-trade/cases');
+    await waitFor(() => expect(query(listGets().at(-1)!.url).get('q')).toBe('EXP'), T);
+    await select('EXP-001', 1);
+    const pager = screen.getByRole('navigation', { name: 'Sayfalama' });
+    const refresh = within(pager).getByRole('button', { name: 'Yenile' });
+    expect(screen.getAllByRole('button', { name: 'Yenile', exact: true })).toEqual([refresh]);
+    expect(query(listGets().at(-1)!.url).get('direction')).toBe('Export');
+    const before = listGets().length;
+    const filteredUrl = listGets().at(-1)!.url;
+    fireEvent.click(refresh);
+    await waitFor(() => expect(listGets()).toHaveLength(before + 1), T);
+    expect(listGets().at(-1)?.url).toBe(filteredUrl);
+    await waitFor(() => expect(rowOf('EXP-001').getAttribute('aria-current')).toBe('true'), T);
+    expect((search as HTMLInputElement).value).toBe('EXP');
+    expect(writes()).toHaveLength(0);
+  });
+
   it('uses the exact Cari ID in server list requests and clears it with reset', async () => {
     setup();
     await cell("EXP-001");

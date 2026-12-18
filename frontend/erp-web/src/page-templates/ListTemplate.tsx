@@ -118,7 +118,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
   const showDetail = !workspace && !!detail && detailOpen;
   const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
-  const footerRefresh = workspace && !tradeCases ? actions.find((action) => action.command === "refresh") : undefined;
+  const footerRefresh = workspace ? actions.find((action) => action.command === "refresh") : undefined;
   useFillHeight(listRef, !workspace && mode !== "cards" && !stacked);
   useListWorkspaceHeight(workspaceRef, workspace && !treeView);
   const drawMain = () => <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
