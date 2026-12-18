@@ -151,6 +151,7 @@ describe("manufacturing workbench pages",()=>{
     fireEvent.click(await within(reportGrid).findByRole("button", { name: "UE-11" }));
     const excel = () => screen.getByRole<HTMLButtonElement>("button", { name: "Excel" });
     expect(excel().closest(".list-workspace-commands")).toBeTruthy();
+    expect(screen.getByLabelText("Görünüm ayarları").closest(".list-workspace-pager")).toBeTruthy();
     vi.mocked(XLSX.writeFileXLSX).mockClear();
     fireEvent.click(excel());
     await waitFor(() => expect(XLSX.writeFileXLSX).toHaveBeenCalledOnce());
@@ -169,6 +170,7 @@ describe("manufacturing workbench pages",()=>{
     expect(document.activeElement).toBe(reasonsTab);
     expect(screen.getByRole("tabpanel", { name: "Fire nedenleri" })).toBeTruthy();
     const reasonGrid = await screen.findByRole("table", { name: "Fire nedenleri tablosu" });
+    expect(screen.getByLabelText("Görünüm ayarları").closest(".nx-list-footer")).toBeTruthy();
     expect(container.querySelectorAll(".advanced-grid")).toHaveLength(1);
     expect(within(reasonGrid).getByText("Hatalı kesim")).toBeTruthy();
     const priorCalls = calls.length;

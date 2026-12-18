@@ -52,16 +52,9 @@
   gap: 6px;
   min-inline-size: 0;
 }
-.production-completions-grid-tools { min-inline-size: 0; margin-inline-start: auto; }
 .production-completions-tools > button { display: inline-flex; align-items: center; gap: 6px; min-block-size: 33px; white-space: nowrap; }
-
-#root .app-shell .production-completions-grid-tools .advanced-grid-toolbar {
-  min-block-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
+.production-completions-appearance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.production-completions-appearance > button { display: inline-flex; align-items: center; gap: 5px; }
 
 .production-completions-order {
   border: 0;

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ClipboardCheck, FileSpreadsheet, PackageCheck, Percent, RefreshCw, TriangleAlert } from "lucide-react";
-import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
+import { ClipboardCheck, FileSpreadsheet, Maximize2, PackageCheck, Percent, Printer, RefreshCw, TriangleAlert } from "lucide-react";
+import AdvancedDataGrid, { type GridExportActions, type GridPageTools } from "./AdvancedDataGrid";
 import { authenticatedFetch } from "./authApi";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { DateInput } from "./custom-page/DateInput";
@@ -45,8 +45,9 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ token: string; scope: string; key: string; data: Payload | null; error?: string } | null>(null);
-  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const [settings, setSettings] = useState<HTMLDivElement | null>(null);
   const gridExport = useRef<GridExportActions | null>(null);
+  const gridTools = useRef<GridPageTools | null>(null);
   const id = useId();
   const params = new URLSearchParams(dates);
   if (q.trim()) params.set("q", q.trim());
@@ -113,9 +114,17 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
 
   const gridCommon = {
     className: "customer-table tenant-page-grid-table",
-    fillColumns: true, toolbarContainer: toolbar, wrapToolbarTools: true,
+    fillColumns: true, workspaceSettings: true, settingsContainer: settings, pageToolsRef: gridTools,
     hideSearch: true, hideFilters: true, hidePivot: true, hideExport: true, hideExportCommand: true, enableRowSelection: false, hideFooter: true,
     exportActionsRef: gridExport,
+    workspaceAppearanceActions: <div className="production-completions-appearance">
+      <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); window.print(); }}>
+        <Printer size={14} aria-hidden="true" />Yazdır
+      </button>
+      <button type="button" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); gridTools.current?.toggleFullscreen(); }}>
+        <Maximize2 size={14} aria-hidden="true" />Tam ekran
+      </button>
+    </div>,
   };
   return <div className="page-shell production-completions-page">
     <PageCommandsSlot commands={{ refresh: { hidden: true, run: refresh, disabledReason: loading || invalidDates ? invalidDates || "Yükleniyor" : undefined },
@@ -147,7 +156,6 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
                 <FileSpreadsheet size={15} aria-hidden="true" /><span>Excel</span>
               </button>
             </div>
-            <div ref={setToolbar} className="production-completions-grid-tools" />
           </>}
           filters={{
             id: id + "-filters", label: "Filtre", open: filtersOpen, count: filterCount,
@@ -161,8 +169,9 @@ export default function ManufacturingCompletionsPage({ token, onNavigate }: Prop
             </div>,
           }}
           footer={reports ? <PagedTableFooter workspace page={page} total={totals?.totalCount ?? 0} pageSize={PAGE_SIZE}
-            meta={[]} loading={loading} unavailable={Boolean(error)} onPage={setPage} />
-            : <ListFooter><span>{amount(reasons.length)} neden</span></ListFooter>}
+            meta={[]} loading={loading} unavailable={Boolean(error)} onPage={setPage}
+            settings={<div className="list-workspace-settings" ref={setSettings} />} />
+            : <ListFooter><span>{amount(reasons.length)} neden</span><div className="list-workspace-settings" ref={setSettings} /></ListFooter>}
         >
           <section className="tenant-page-data-grid" aria-label={reports ? "Bildirim listesi" : "Fire nedenleri"}>
             <div className="list-workspace-data-surface" aria-busy={loading}>
