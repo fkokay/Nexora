@@ -246,7 +246,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await select('EXP-001', 1);
     const pager = screen.getByRole('navigation', { name: 'Sayfalama' });
     const refresh = within(pager).getByRole('button', { name: 'Yenile' });
-    expect(screen.getAllByRole('button', { name: 'Yenile', exact: true })).toEqual([refresh]);
+    expect(screen.getAllByRole('button', { name: /^Yenile$/ })).toEqual([refresh]);
     expect(query(listGets().at(-1)!.url).get('direction')).toBe('Export');
     const before = listGets().length;
     const filteredUrl = listGets().at(-1)!.url;
