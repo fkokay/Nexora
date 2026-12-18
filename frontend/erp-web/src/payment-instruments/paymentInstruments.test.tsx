@@ -232,7 +232,7 @@ describe('Çek ve Senet (characterization)', () => {
     await directionTab(/Verilen/);
     const query = new URLSearchParams(mainListUrls().at(-1));
     expect([query.get('term'), query.get('direction')]).toEqual(['Akdeniz', 'Payable']);
-    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre' })).getByRole('button', { name: 'Sıfırla', exact: true }));
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre' })).getByRole('button', { name: /^Sıfırla$/ }));
     await settle();
     expect(box.value).toBe('');
     expect(new URLSearchParams(mainListUrls().at(-1)).has('term')).toBe(false);
