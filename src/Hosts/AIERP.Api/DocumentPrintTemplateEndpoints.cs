@@ -40,7 +40,10 @@ internal static class DocumentPrintTemplateEndpoints
         "discountPercent", "vatPercent", "discountAmount", "taxAmount"
     };
     private static readonly HashSet<string> PositionKeys = new(StringComparer.Ordinal) { "x", "y", "width", "height" };
-    private static readonly HashSet<string> PaperKeys = new(StringComparer.Ordinal) { "widthMm", "heightMm" };
+    private static readonly HashSet<string> PaperMarginKeys = new(StringComparer.Ordinal) { "topMm", "rightMm", "bottomMm", "leftMm" };
+    private const int DefaultPrintMarginMm = 12;
+    private const int MinimumPrintableMm = 50;
+    private const int MaximumPrintMarginMm = 100;
     private const int MaxCompanyTitleLength = 200;
 
     internal static void MapDocumentPrintTemplateEndpoints(this WebApplication app)
@@ -285,8 +288,28 @@ internal static class DocumentPrintTemplateEndpoints
     private static bool TryReadPaper(JsonElement input, out SalesOrderPaper? paper)
     {
         paper = null;
-        if (!TryReadExactIntegers(input, PaperKeys, out var dimensions)) return false;
-        paper = new(dimensions["widthMm"], dimensions["heightMm"]);
+        if (input.ValueKind != JsonValueKind.Object) return false;
+        int? width = null, height = null;
+        SalesOrderPaperMargins? margins = null;
+        foreach (var property in input.EnumerateObject())
+        {
+            switch (property.Name)
+            {
+                case "widthMm" when width is null && property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var w):
+                    width = w;
+                    break;
+                case "heightMm" when height is null && property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var h):
+                    height = h;
+                    break;
+                case "margins" when margins is null && TryReadExactIntegers(property.Value, PaperMarginKeys, out var sides):
+                    margins = new(sides["topMm"], sides["rightMm"], sides["bottomMm"], sides["leftMm"]);
+                    break;
+                default:
+                    return false;
+            }
+        }
+        if (width is not { } widthMm || height is not { } heightMm) return false;
+        paper = new(widthMm, heightMm, margins);
         return true;
     }
 
@@ -329,9 +352,17 @@ internal static class DocumentPrintTemplateEndpoints
             return false;
         if (design.Positions is { } positions && positions.Any(entry => !fields.Contains(entry.Key) || !ValidPosition(entry.Value)))
             return false;
-        if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
-            return false;
-        var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / ((design.Paper?.HeightMm ?? 297) - 24)));
+        var printableHeight = 297 - 2 * DefaultPrintMarginMm;
+        if (design.Paper is { } paper)
+        {
+            if (paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 }) return false;
+            var margins = paper.Margins ?? new(DefaultPrintMarginMm, DefaultPrintMarginMm, DefaultPrintMarginMm, DefaultPrintMarginMm);
+            if (margins is not { TopMm: >= 0 and <= MaximumPrintMarginMm, RightMm: >= 0 and <= MaximumPrintMarginMm,
+                BottomMm: >= 0 and <= MaximumPrintMarginMm, LeftMm: >= 0 and <= MaximumPrintMarginMm }) return false;
+            printableHeight = paper.HeightMm - margins.TopMm - margins.BottomMm;
+            if (paper.WidthMm - margins.LeftMm - margins.RightMm < MinimumPrintableMm || printableHeight < MinimumPrintableMm) return false;
+        }
+        var minPageHeight = Math.Max(3, (int)Math.Ceiling(720d / printableHeight));
         if (design.PagePositions is { } pagePositions && pagePositions.Any(entry => !SalesOrderPageDesignFields.Contains(entry.Key)
             || fields.Contains(entry.Key) || !ValidPosition(entry.Value, minWidth: 6, minHeight: minPageHeight))) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
@@ -344,7 +375,9 @@ internal static class DocumentPrintTemplateEndpoints
         && position.Width <= 100 - position.X && position.Height <= 100 - position.Y;
 
     internal sealed record SalesOrderFieldPosition(int X, int Y, int Width, int Height);
-    internal sealed record SalesOrderPaper(int WidthMm, int HeightMm);
+    internal sealed record SalesOrderPaperMargins(int TopMm, int RightMm, int BottomMm, int LeftMm);
+    internal sealed record SalesOrderPaper(int WidthMm, int HeightMm,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaperMargins? Margins = null);
     internal sealed record SalesOrderDesign(int Version, string[] HeaderFields, string[] FooterFields, string[] LineColumns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? Positions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaper? Paper = null,

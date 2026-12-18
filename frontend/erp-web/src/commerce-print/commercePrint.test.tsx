@@ -58,6 +58,14 @@ describe("commercial print", () => {
     fireEvent.click(await screen.findByText("Tasarımı düzenle"));
     const designer = await screen.findByRole("region", { name: "Baskı Tasarımcısı" });
     expect(designer.closest("dialog")).toBeNull();
+    fireEvent.click(within(designer).getByText("Kenar boşlukları"));
+    const margins = within(designer).getByRole("group", { name: "Kenar boşlukları (mm)" });
+    for (const [label, value] of [["Üst", 18], ["Sağ", 15], ["Alt", 24], ["Sol", 7]] as const) {
+      const input = within(margins).getByLabelText(label + " kenar (mm)");
+      fireEvent.change(input, { target: { value: String(value) } });
+      fireEvent.blur(input);
+    }
+    expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("@page{size:210mm 297mm;margin:18mm 15mm 24mm 7mm}");
     expect(document.querySelector(".workspace-view[data-nx-view='sales-order-document']")?.hasAttribute("hidden")).toBe(true);
     fireEvent.click(within(designer).getByLabelText("Belge başlığını seç"));
     const titlePanel = within(designer).getByRole("region", { name: "Baskı başlığı" });
@@ -88,7 +96,7 @@ describe("commercial print", () => {
     expect(screen.queryByRole("region", { name: "Baskı Tasarımcısı" })).toBeNull();
     const writes = api.mock.calls.filter(call => call[2]?.method === "PUT");
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
+    expect(JSON.parse(writes[0][2].body)).toMatchObject({ title: "Atölye Siparişi", salesOrderDesign: { paper: { widthMm: 210, heightMm: 297, margins: { topMm: 18, rightMm: 15, bottomMm: 24, leftMm: 7 } }, lineColumns: ["item", "quantity", "price", "vatPercent", "total"] } });
   });
 
   it.each(printKinds)("renders the correct read-only standard and information-only marking for %s", (kind) => {

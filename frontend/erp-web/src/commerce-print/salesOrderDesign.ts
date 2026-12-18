@@ -26,7 +26,8 @@ export function isSalesOrderBandField(id: SalesOrderPageField): id is SalesOrder
 export type SalesOrderColumn = keyof typeof salesOrderColumns;
 export type SalesOrderFieldBand = "headerFields" | "footerFields";
 export type PrintRectangle = { x: number; y: number; width: number; height: number };
-export type PrintPaper = { widthMm: number; heightMm: number };
+export type PrintMargins = { topMm: number; rightMm: number; bottomMm: number; leftMm: number };
+export type PrintPaper = { widthMm: number; heightMm: number; margins?: PrintMargins };
 export type SalesOrderDesign = {
   version: 1; headerFields: SalesOrderField[]; footerFields: SalesOrderField[]; lineColumns: SalesOrderColumn[];
   positions?: Partial<Record<SalesOrderField, PrintRectangle>>;
@@ -35,6 +36,15 @@ export type SalesOrderDesign = {
   companyTitle?: string;
 };
 export const defaultPrintPaper: PrintPaper = { widthMm: 210, heightMm: 297 };
+export const defaultPrintMargins: Readonly<PrintMargins> = { topMm: 12, rightMm: 12, bottomMm: 12, leftMm: 12 };
+export const printMarginKeys = ["topMm", "rightMm", "bottomMm", "leftMm"] as const;
+export const minimumPrintableMm = 50;
+export const maximumPrintMarginMm = 100;
+export const printPaperMargins = (paper?: PrintPaper) => paper?.margins ?? defaultPrintMargins;
+export function printAreaMm(paper = defaultPrintPaper) {
+  const { topMm, rightMm, bottomMm, leftMm } = printPaperMargins(paper);
+  return { leftMm, topMm, widthMm: paper.widthMm - leftMm - rightMm, heightMm: paper.heightMm - topMm - bottomMm };
+}
 export const canvasHeightMm = 34;
 export const printPaperSizes = {
   A5: { short: 148, long: 210 },
@@ -49,8 +59,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> => value !==
 const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 export function isPrintPaper(value: unknown): value is PrintPaper {
-  return isRecord(value) && exactKeys(value, ["widthMm", "heightMm"]) &&
-    integerBetween(value.widthMm, 100, 594) && integerBetween(value.heightMm, 100, 594);
+  if (!isRecord(value) || !integerBetween(value.widthMm, 100, 594) || !integerBetween(value.heightMm, 100, 594)) return false;
+  if (!Object.hasOwn(value, "margins")) return exactKeys(value, ["widthMm", "heightMm"]);
+  const margins = value.margins;
+  if (!exactKeys(value, ["widthMm", "heightMm", "margins"]) || !isRecord(margins)
+    || !exactKeys(margins, printMarginKeys) || !printMarginKeys.every(key => integerBetween(margins[key], 0, maximumPrintMarginMm))) return false;
+  const area = printAreaMm(value as PrintPaper);
+  return area.widthMm >= minimumPrintableMm && area.heightMm >= minimumPrintableMm;
 }
 export function isPrintRectangle(value: unknown): value is PrintRectangle {
   return isRecord(value) && exactKeys(value, ["x", "y", "width", "height"]) &&
@@ -64,7 +79,7 @@ export function clampPrintRectangle(value: PrintRectangle): PrintRectangle {
   const height = bound(value.height, 10, 100);
   return { x: bound(value.x, 0, 100 - width), y: bound(value.y, 0, 100 - height), width, height };
 }
-const minPageHeight = (paper: PrintPaper) => Math.max(3, Math.ceil(720 / (paper.heightMm - 24)));
+const minPageHeight = (paper: PrintPaper) => Math.max(3, Math.ceil(720 / printAreaMm(paper).heightMm));
 function isPageRectangle(value: unknown, paper: PrintPaper): value is PrintRectangle {
   return isRecord(value) && exactKeys(value, ["x", "y", "width", "height"]) &&
     integerBetween(value.x, 0, 94) && integerBetween(value.y, 0, 100 - minPageHeight(paper)) &&

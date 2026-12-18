@@ -5,7 +5,7 @@ import { buildCommercePrintHtml, preparePrintableDocument, printableCompanyTitle
 import { ViewActiveContext, ViewKeyContext } from "../commands/CommandProvider";
 import { usePrintDesignWorkspace } from "./PrintDesignWorkspace";
 import { PrintStudio } from "./PrintStudio";
-import { isSalesOrderDesign, newSalesOrderDesign, type SalesOrderDesign } from "./salesOrderDesign";
+import { defaultPrintPaper, isSalesOrderDesign, newSalesOrderDesign, printMarginKeys, printPaperMargins, type SalesOrderDesign } from "./salesOrderDesign";
 import "./commerce-print.css";
 
 function companyAdmin(token: string) {
@@ -180,6 +180,12 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
       const result = await api<PrintTemplate>(id ? path + "/" + encodeURIComponent(id) : path, token, { method: id ? "PUT" : "POST", body: JSON.stringify(values) });
       if (record.kind === "sales-order" && isSalesOrderDesign(values.salesOrderDesign)) {
         const current = result?.salesOrderDesign, requested = values.salesOrderDesign;
+        if (isSalesOrderDesign(current)) {
+          const a = current.paper ?? defaultPrintPaper, b = requested.paper ?? defaultPrintPaper;
+          if (a.widthMm !== b.widthMm || a.heightMm !== b.heightMm
+            || printMarginKeys.some(key => printPaperMargins(a)[key] !== printPaperMargins(b)[key]))
+            throw new Error("Sayfa boyutu ve kenar boşlukları kayıtta doğrulanamadı.");
+        }
         if (!isSalesOrderDesign(current) || current.companyTitle !== requested.companyTitle || Object.keys({ ...current.pagePositions, ...requested.pagePositions }).some(key => {
           const a = current.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];
           const b = requested.pagePositions?.[key as keyof NonNullable<SalesOrderDesign["pagePositions"]>];

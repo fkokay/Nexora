@@ -1,3 +1,4 @@
+import { isPrintPaper as validPaper, printAreaMm } from "./salesOrderDesign";
 import { describe, expect, it } from "vitest";
 import { buildCommercePrintHtml, preparePrintableDocument, standardPrintTemplate } from "./commercePrint";
 import { clampPrintRectangle, isSalesOrderDesign, newSalesOrderDesign, type SalesOrderDesign } from "./salesOrderDesign";
@@ -94,4 +95,16 @@ describe("free sales order print design", () => {
     expect(isSalesOrderDesign({ ...design, lineColumns: ["item", "unit", "price", "total"] })).toBe(false);
     expect(isSalesOrderDesign({ ...design, lineColumns: [...design.lineColumns, "taxAmount", "taxAmount"] })).toBe(false);
   });
+});
+
+
+it("validates four asymmetric margins and keeps a printable area", () => {
+  const paper = { widthMm: 210, heightMm: 297, margins: { topMm: 17, rightMm: 8, bottomMm: 21, leftMm: 0 } };
+  expect(validPaper(paper)).toBe(true);
+  expect(printAreaMm(paper)).toEqual({ topMm: 17, leftMm: 0, widthMm: 202, heightMm: 259 });
+  expect(validPaper({ ...paper, widthMm: 100, margins: { ...paper.margins, leftMm: 43 } })).toBe(false);
+  expect(validPaper({ ...paper, margins: { ...paper.margins, topMm: 4.5 } })).toBe(false);
+  expect(validPaper({ ...paper, margins: { ...paper.margins, leftMm: -1 } })).toBe(false);
+  expect(validPaper({ ...paper, margins: { topMm: 17 } })).toBe(false);
+  expect(printAreaMm()).toEqual({ topMm: 12, leftMm: 12, widthMm: 186, heightMm: 273 });
 });

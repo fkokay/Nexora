@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
-import { clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderBandField, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
+import { clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isSalesOrderBandField, isSalesOrderDesign, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
   type PrintRectangle, type SalesOrderColumn, type SalesOrderDesign, type SalesOrderPageField } from "./salesOrderDesign";
 
 const transferType = "application/x-nexora-sales-order-layout";
@@ -15,6 +15,8 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
 }) {
   const design = isSalesOrderDesign(template.salesOrderDesign) ? template.salesOrderDesign : newSalesOrderDesign();
   const paper = design.paper ?? defaultPrintPaper;
+  const area = printAreaMm(paper);
+  const margins = printPaperMargins(paper);
   const clampOnPaper = (rect: PrintRectangle) => clampPageRectangle(rect, paper);
   const rulerTicks = (dimension: number) => Array.from({ length: 5 }, (_, index) => Math.round(dimension * index / 4) / 10);
   const [rowSelected, setRowSelected] = useState(false);
@@ -210,14 +212,15 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     const doc = iframe.contentDocument;
     if (!doc) return;
     const pxPerMm = 96 / 25.4;
-    const margin = 12 * pxPerMm, width = (paper.widthMm - 24) * pxPerMm, height = (paper.heightMm - 24) * pxPerMm;
+    const left = area.leftMm * pxPerMm, top = area.topMm * pxPerMm;
+    const width = area.widthMm * pxPerMm, height = area.heightMm * pxPerMm;
     const toRect = (box: DOMRect) => {
-      if (!box.width || !box.height || box.top >= margin + height || box.bottom <= margin) return null;
+      if (!box.width || !box.height || box.top >= top + height || box.bottom <= top) return null;
       // Snap the bounding rectangle outward, so selection chrome never cuts across the last glyph.
-      const x = Math.floor((box.left - margin) * 100 / width);
-      const y = Math.floor((box.top - margin) * 100 / height);
-      return clampOnPaper({ x, y, width: Math.ceil((box.right - margin) * 100 / width) - x,
-        height: Math.ceil((box.bottom - margin) * 100 / height) - y });
+      const x = Math.floor((box.left - left) * 100 / width);
+      const y = Math.floor((box.top - top) * 100 / height);
+      return clampOnPaper({ x, y, width: Math.ceil((box.right - left) * 100 / width) - x,
+        height: Math.ceil((box.bottom - top) * 100 / height) - y });
     };
     const positions: Partial<Record<SalesOrderPageField, PrintRectangle>> = {};
     for (const node of doc.querySelectorAll<HTMLElement>("[data-editor-field]")) {
@@ -243,7 +246,8 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       srcDoc={sheetBackdrop} onLoad={event => readBackdrop(event.currentTarget)} />
     <div className="nx-print-free-plane nx-print-full-plane" aria-label="Tam sayfa serbest yerleşim"
       onClick={event => { if (event.target === event.currentTarget && (field || rowSelected)) selectField(null); }}
-      style={{ inset: (1200 / paper.heightMm) + "% " + (1200 / paper.widthMm) + "%" }}
+      style={{ inset: [margins.topMm / paper.heightMm, margins.rightMm / paper.widthMm,
+        margins.bottomMm / paper.heightMm, margins.leftMm / paper.widthMm].map(side => (side * 100) + "%").join(" ") }}
       {...dropProps("field", "full-page", (item, event) => {
         if (item.kind !== "field") return;
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -282,7 +286,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         if (paper) next.paper = paper; else delete next.paper;
         if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
           .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
-        patch(next, "Sayfa ölçüsü güncellendi.");
+        patch(next, "Sayfa ayarları güncellendi.");
       }} />
       <div className="nx-print-zoom-group">
         <button type="button" aria-label="Uzaklaştır" disabled={zoom === 50 || preview} onClick={() => setZoom(Math.max(50, (zoom ?? 100) - 25))}><Minus size={14} aria-hidden="true" /></button>
