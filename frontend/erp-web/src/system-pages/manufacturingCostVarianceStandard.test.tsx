@@ -125,7 +125,7 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     // Tam döküm (fiilî toplam dahil) seçili emrin kart grubundadır; tablo yedi sütunla sınırlıdır.
     expect(rowOf('URE-001').textContent).not.toContain('1.785,00');
     fireEvent.click(listRowAction(rowOf('URE-001'), 'Kayıt bilgileri'));
-    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    const details = await screen.findByRole('dialog', { name: 'Kayıt Bilgileri' }, T);
     expect(await within(details).findByText('1.785,00', {}, T)).toBeTruthy();
   });
 
@@ -134,7 +134,7 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     await cell('URE-002');
     const before = reports().length;
     fireEvent.click(listRowAction(rowOf('URE-002'), 'Kayıt bilgileri'));
-    const details = within(await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T));
+    const details = within(await screen.findByRole('dialog', { name: 'Kayıt Bilgileri' }, T));
     const identity = within(details.getByLabelText('Üretim emri'));
     for (const value of ['URE-002', '18.11.2026', '1.200', '0', 'Planlandı']) expect(identity.getByText(value)).toBeTruthy();
     expect(details.queryByText('URE-001')).toBeNull();
@@ -151,8 +151,8 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     expect(details.queryByRole('textbox')).toBeNull();
     expect(details.queryByRole('button', { name: 'Kaydet' })).toBeNull();
     expect(details.getAllByRole('button', { name: 'Kapat' })).toHaveLength(2);
-    fireEvent.keyDown(details.getByRole('heading', { name: 'Kayıt bilgileri' }), { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    fireEvent.keyDown(details.getByRole('heading', { name: 'Kayıt Bilgileri' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Kayıt Bilgileri' })).toBeNull();
     expect(reports()).toHaveLength(before);
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
   });
@@ -160,7 +160,7 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
   it('leaves published customized copies on their existing renderer', async () => {
     setup('override');
     await cell('URE-001');
-    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Kayıt Bilgileri' })).toBeNull();
     fireEvent.click(within(rowOf('URE-001')).getByText('URE-001'));
     expect(document.querySelector('.manufacturing-cost-record-dialog')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Maliyet Karşılaştırması' })).toBeNull();
