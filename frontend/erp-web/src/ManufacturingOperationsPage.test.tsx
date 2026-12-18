@@ -86,4 +86,3 @@ describe("Operation queue standard workspace", () => {
     expect(calls.every(call => call.method === "GET")).toBe(true);
   });
 });
-
