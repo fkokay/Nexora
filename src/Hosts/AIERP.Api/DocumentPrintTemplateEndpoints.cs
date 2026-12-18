@@ -303,7 +303,7 @@ internal static class DocumentPrintTemplateEndpoints
     {
         title = null;
         if (input.ValueKind != JsonValueKind.String || input.GetString()?.Trim() is not { } text
-            || text.Length is 0 or > MaxCompanyTitleLength)
+            || text.Length is 0 or > MaxCompanyTitleLength || text.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029'))
             return false;
         // A literal title, not markup. The print renderer still escapes it.
         title = text;

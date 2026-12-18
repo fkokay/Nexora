@@ -234,7 +234,7 @@ describe("commercial print", () => {
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
     await dialog.findByText("Firma tasarımı kaydedildi.");
     const writes = () => api.mock.calls.filter(call => call[2]?.method === "PUT").map(call => JSON.parse(call[2].body));
-    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: ["documentNo"], footerFields: [], lineColumns: ["item", "quantity", "price", "total"] });
+    expect(writes()[0].salesOrderDesign).toEqual({ version: 1, headerFields: ["documentNo"], footerFields: [], lineColumns: ["item", "quantity", "price", "total"], positions: { documentNo: { x: 0, y: 0, width: 48, height: 28 } } });
     fireEvent.click(dialog.getByText("Tasarımı düzenle"));
     fireEvent.click(dialog.getByText("Alan ve sütunları sıfırla"));
     fireEvent.click(dialog.getByText("Tasarımı kaydet"));
@@ -296,7 +296,8 @@ describe("commercial print", () => {
     const invoice = preparePrintableDocument("sales-invoice", sample, "Kayıtlı Firma A.Ş.")!;
     const layout = { version: 1 as const, headerFields: [], footerFields: [], lineColumns: ["item", "quantity", "price", "total"] as ["item", "quantity", "price", "total"] };
     expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "Şablon Unvanı" } })).toContain("Şablon Unvanı");
-    expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "<b>Geçersiz</b>" } })).toContain("Kayıtlı Firma A.Ş.");
+    expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "Geçersiz\u0001" } })).toContain("Kayıtlı Firma A.Ş.");
+    expect(buildCommercePrintHtml(order, { ...standardPrintTemplate("sales-order"), salesOrderDesign: { ...layout, companyTitle: "<b>Düz metin</b>" } })).toContain("&lt;b&gt;Düz metin&lt;/b&gt;");
     expect(buildCommercePrintHtml(invoice, { ...standardPrintTemplate("sales-invoice"), salesOrderDesign: { ...layout, companyTitle: "Şablon Unvanı" } })).not.toContain("Şablon Unvanı");
   });
 });
