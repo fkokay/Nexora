@@ -937,6 +937,8 @@ export default function HumanResourcesPage({
   const [ruleSearchHost, setRuleSearchHost] = useState<HTMLDivElement | null>(null);
   const [openedRuleSetId, setOpenedRuleSetId] = useState<string | null>(null);
   const [visibleRuleCount, setVisibleRuleCount] = useState(0);
+  const [ruleListReadToken, setRuleListReadToken] = useState<string | null>(null);
+  const ruleListRead = useRef<symbol | null>(null);
   const payrollRuleList = rulesOnly && admin;
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null),
     [editingAttendance, setEditingAttendance] = useState<Attendance | null>(
@@ -1044,11 +1046,18 @@ export default function HumanResourcesPage({
     [overridePolicyReference, setOverridePolicyReference] = useState("");
 
   async function reload() {
+    const ruleRead = rulesOnly ? Symbol() : null;
+    if (ruleRead) ruleListRead.current = ruleRead;
+    const stillCurrent = () => !ruleRead || ruleRead === ruleListRead.current;
     setLoading(true);
     setError("");
     try {
       if (rulesOnly) {
-        setRules(admin ? await request<RuleSet[]>(token, "/api/hr/payroll/rule-sets/") : []);
+        const nextRules = admin ? await request<RuleSet[]>(token, "/api/hr/payroll/rule-sets/") : [];
+        if (stillCurrent()) {
+          setRules(nextRules);
+          setRuleListReadToken(token);
+        }
         return;
       }
       const [e, l, a, r, compAccess] = await Promise.all([
@@ -1122,13 +1131,19 @@ export default function HumanResourcesPage({
       if (!priorBaseEmployeeId && compEmployees.length)
         setPriorBaseEmployeeId(compEmployees[0].id);
     } catch (e) {
+      if (!stillCurrent()) return;
+      if (rulesOnly) {
+        setRules([]);
+        setRuleListReadToken(token);
+      }
       reportError(e);
     } finally {
-      setLoading(false);
+      if (stillCurrent()) setLoading(false);
     }
   }
   useEffect(() => {
     void reload();
+    return () => { ruleListRead.current = null; };
   }, [token, admin, rulesOnly]);
   useEffect(() => {
     if (rulesOnly) return;
@@ -3001,7 +3016,8 @@ export default function HumanResourcesPage({
   // Definition screens (mockup 04 "Tanım ekranı"): the current row is shown read-only on the right (no PUT; a change is
   // a new version sent for approval), Yeni (F2) opens the create form there, Onayla / Reddet are in İşlemler.
   const definitionSection = admin && (section === "rules" || section === "calendar");
-  const currentRuleSet = section === "rules" && admin ? rules.find((x) => x.id === hrCurrent) : undefined;
+  const loadedRuleSets = !rulesOnly || ruleListReadToken === token ? rules : [];
+  const currentRuleSet = section === "rules" && admin ? loadedRuleSets.find((x) => x.id === hrCurrent) : undefined;
   const currentAssignment =
     section === "calendar" && admin && calendarKind === "assignments" ? workplaceAssignments.find((x) => x.id === hrCurrent) : undefined;
   const currentWorkplaceCalendar =
@@ -3403,7 +3419,7 @@ export default function HumanResourcesPage({
         tabIndex={rulesOnly ? undefined : 0}
         className="hr-content"
       >
-        {loading ? (
+        {loading && (!payrollRuleList || ruleListReadToken !== token) ? (
           <div className="hr-state" role="status">
             <span className="hr-spinner" aria-hidden="true" />
             <span>
@@ -5989,7 +6005,7 @@ export default function HumanResourcesPage({
                           </tr>
                         </thead>
                         <tbody>
-                          {rules.map((x) => (
+                          {loadedRuleSets.map((x) => (
                             <tr key={x.id} {...hrRowProps(x.id, openDefinitionRecord)}>
                               {ruleSetGridFields.map((field) => (
                               <td
@@ -6043,7 +6059,7 @@ export default function HumanResourcesPage({
                               ))}
                             </tr>
                           ))}
-                          {!loading && !rules.length && (
+                          {!loading && !loadedRuleSets.length && (
                             <tr>
                               <td
                                 className="table-empty"

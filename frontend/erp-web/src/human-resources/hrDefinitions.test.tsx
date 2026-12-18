@@ -366,6 +366,11 @@ describe('dedicated payroll rule sets page', () => {
     expect(enabled('open')).toBe(false);
     expect(screen.queryByRole('tablist', { name: 'İnsan kaynakları bölümleri' })).toBeNull();
     expect(gets().sort()).toEqual(['/api/hr/payroll/rule-sets/', '/api/screen-views/hr-payroll-rule-sets/active']);
+    fireEvent.click(command('refresh'));
+    await waitFor(() => expect(gets().filter((url) => url === '/api/hr/payroll/rule-sets/')).toHaveLength(2));
+    await waitFor(() => expect(enabled('refresh')).toBe(true));
+    expect((screen.getByRole('searchbox', {name: 'Tüm sütunlarda ara'}) as HTMLInputElement).value).toBe('2026');
+    expect(await screen.findByRole('heading', { name: 'Vergi yılı 2026' })).toBeTruthy();
     await formOf('Kaynaklı taslak oluştur');
     expect(posts()).toEqual([]);
   });
