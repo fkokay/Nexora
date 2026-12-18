@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../erpApi";
 
 export const payrollPage = "human-resources";
@@ -13,18 +13,19 @@ export function hasPayrollWorkspaceAccess(capabilities: unknown): boolean {
 
 /** Use effective payroll grants, not the tenant role, and never reuse another session's result. */
 export function usePayrollMenuAccess(token?: string, tenantId?: string): PayrollMenuAccess {
-  const [result, setResult] = useState<{ token: string; tenantId: string; access: PayrollMenuAccess } | null>(null);
+  const scope = useMemo(() => token && tenantId ? { token, tenantId } : null, [token, tenantId]);
+  const [result, setResult] = useState<{ scope: NonNullable<typeof scope>; access: PayrollMenuAccess } | null>(null);
   useEffect(() => {
-    if (!token || !tenantId) return;
+    if (!scope) return;
     const controller = new AbortController();
     const commit = (access: PayrollMenuAccess) => {
-      if (!controller.signal.aborted) setResult({ token, tenantId, access });
+      if (!controller.signal.aborted) setResult({ scope, access });
     };
-    void api<unknown>(payrollCapabilitiesPath, token, { signal: controller.signal })
+    void api<unknown>(payrollCapabilitiesPath, scope.token, { signal: controller.signal })
       .then((capabilities) => commit(hasPayrollWorkspaceAccess(capabilities) ? "allowed" : "denied"))
       .catch(() => commit("denied"));
     return () => controller.abort();
-  }, [token, tenantId]);
-  if (!token || !tenantId) return "denied";
-  return result?.token === token && result.tenantId === tenantId ? result.access : "checking";
+  }, [scope]);
+  if (!scope) return "denied";
+  return result?.scope === scope ? result.access : "checking";
 }

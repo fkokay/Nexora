@@ -46,4 +46,16 @@ describe("effective payroll menu access", () => {
     expect(request).toHaveBeenCalledTimes(2);
     expect(result.current).toBe("denied");
   });
+  it("rechecks a returning tenant rather than reusing stale access", async () => {
+    request.mockResolvedValueOnce({ view: true }).mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce({ view: false });
+    const { result, rerender } = renderHook(({ tenant }) => usePayrollMenuAccess("token", tenant), {
+      initialProps: { tenant: "company-one" },
+    });
+    await waitFor(() => expect(result.current).toBe("allowed"));
+    rerender({ tenant: "company-two" });
+    rerender({ tenant: "company-one" });
+    expect(result.current).toBe("checking");
+    await waitFor(() => expect(result.current).toBe("denied"));
+  });
 });
