@@ -265,6 +265,163 @@ public sealed class DocumentPrintTemplateEndpointsTests
         Assert.Null(item.SalesOrderDesign);
     }
 
+    [Fact]
+    public async Task Sales_order_placement_paper_and_literal_title_round_trip_without_changing_legacy_v1()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        const string name = "Serbest yerleşim";
+        const string title = "Satış siparişi";
+        var legacy = new { version = 1, headerFields = new[] { "documentNo", "customerName" }, footerFields = new[] { "deliveryDate" },
+            lineColumns = new[] { "item", "quantity", "price", "total" } };
+        var legacyResult = await admin.PostAsJsonAsync(SalesOrder, new { name, title, salesOrderDesign = legacy });
+        Assert.Equal(HttpStatusCode.Created, legacyResult.StatusCode);
+        var legacyJson = await legacyResult.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(new[] { "version", "headerFields", "footerFields", "lineColumns" },
+            legacyJson.GetProperty("salesOrderDesign").EnumerateObject().Select(property => property.Name));
+        var route = SalesOrder + "/" + legacyJson.GetProperty("id").GetGuid();
+
+        var positions = new
+        {
+            documentNo = new { x = 88, y = 90, width = 12, height = 10 },
+            customerName = new { x = 0, y = 0, width = 100, height = 100 },
+            deliveryDate = new { x = 17, y = 27, width = 45, height = 25 },
+            companyName = new { x = 10, y = 20, width = 35, height = 15 },
+            grandTotal = new { x = 60, y = 75, width = 40, height = 15 }
+        };
+        var headerFields = new[] { "documentNo", "customerName", "documentDate", "companyName", "project", "currency" };
+        var footerFields = new[] { "deliveryDate", "subtotal", "discountTotal", "taxTotal", "grandTotal" };
+        var selectedColumns = new[] { "stockCode", "item", "stockName", "quantity", "unit", "price", "discountPercent",
+            "vatPercent", "discountAmount", "total", "taxAmount" };
+        var design = new { legacy.version, headerFields, footerFields, lineColumns = selectedColumns, positions,
+            paper = new { widthMm = 594, heightMm = 420 }, companyTitle = "  Örnek <A> & B  " };
+        var body = new { name, title, salesOrderDesign = design };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Purchase, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync(route, body)).StatusCode);
+        var edited = await admin.PutAsJsonAsync(route, body);
+        edited.EnsureSuccessStatusCode();
+        var fromRead = Assert.IsType<DocumentPrintTemplateEndpoints.SalesOrderDesign>(Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(88, 90, 12, 10), fromRead.Positions!["documentNo"]);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(0, 0, 100, 100), fromRead.Positions["customerName"]);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(17, 27, 45, 25), fromRead.Positions["deliveryDate"]);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(10, 20, 35, 15), fromRead.Positions["companyName"]);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderFieldPosition(60, 75, 40, 15), fromRead.Positions["grandTotal"]);
+        Assert.Equal(headerFields, fromRead.HeaderFields);
+        Assert.Equal(footerFields, fromRead.FooterFields);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderPaper(594, 420), fromRead.Paper);
+        Assert.Equal(selectedColumns, fromRead.LineColumns);
+        Assert.Equal("Örnek <A> & B", fromRead.CompanyTitle);
+
+        (await admin.PutAsJsonAsync(route, new DocumentPrintTemplateEndpoints.TemplateInput(name, "Eski istemci"))).EnsureSuccessStatusCode();
+        var oldClient = Assert.IsType<DocumentPrintTemplateEndpoints.SalesOrderDesign>(Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign);
+        Assert.Equal(fromRead.Paper, oldClient.Paper);
+        Assert.Equal(fromRead.Positions!["documentNo"], oldClient.Positions!["documentNo"]);
+        Assert.Equal(fromRead.CompanyTitle, oldClient.CompanyTitle);
+        Assert.Equal(selectedColumns, oldClient.LineColumns);
+        var portrait = new { legacy.version, headerFields, footerFields, lineColumns = selectedColumns, positions,
+            paper = new { widthMm = 420, heightMm = 594 }, companyTitle = new string('A', 200) };
+        (await admin.PutAsJsonAsync(route, new { name, title, salesOrderDesign = portrait })).EnsureSuccessStatusCode();
+        var afterFlip = Assert.IsType<DocumentPrintTemplateEndpoints.SalesOrderDesign>(Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates).SalesOrderDesign);
+        Assert.Equal(new DocumentPrintTemplateEndpoints.SalesOrderPaper(420, 594), afterFlip.Paper);
+        Assert.Equal(200, afterFlip.CompanyTitle!.Length);
+
+        var emptyPositions = new { legacy.version, legacy.headerFields, legacy.footerFields, legacy.lineColumns, positions = new { } };
+        var cleared = await admin.PutAsJsonAsync(route, new { name, title, salesOrderDesign = emptyPositions });
+        cleared.EnsureSuccessStatusCode();
+        var clearedDesign = (await cleared.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("salesOrderDesign");
+        Assert.Empty(clearedDesign.GetProperty("positions").EnumerateObject().ToArray());
+        Assert.False(clearedDesign.TryGetProperty("paper", out _));
+        Assert.False(clearedDesign.TryGetProperty("companyTitle", out _));
+    }
+
+    [Fact]
+    public async Task Sales_order_placement_paper_and_title_reject_unregistered_duplicate_or_invalid_values()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        const string baseDesign = """
+            {"version":1,"headerFields":["documentNo"],"footerFields":["deliveryDate"],"lineColumns":["item","quantity","price","total"],
+            """;
+        var invalid = new[]
+        {
+            """ "positions":null """,
+            """ "positions":[] """,
+            """ "positions":{"currency":{"x":0,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"grandTotal":{"x":0,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"item":{"x":0,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":0,"y":0,"width":12,"height":10},"documentNo":{"x":1,"y":2,"width":12,"height":10}} """,
+            """ "positions":{},"positions":{} """,
+            """ "positions":{"documentNo":null} """,
+            """ "positions":{"documentNo":{"x":0,"y":0,"width":12}} """,
+            """ "positions":{"documentNo":{"x":0,"x":1,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":0,"y":0,"width":12,"height":10,"z":1}} """,
+            """ "positions":{"documentNo":{"x":0.5,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":1e1,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":-1,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":0,"y":-1,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":0,"y":0,"width":11,"height":10}} """,
+            """ "positions":{"documentNo":{"x":0,"y":0,"width":12,"height":9}} """,
+            """ "positions":{"documentNo":{"x":89,"y":0,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":0,"y":91,"width":12,"height":10}} """,
+            """ "positions":{"documentNo":{"x":10,"y":0,"width":2147483647,"height":10}} """,
+            """ "paper":null """,
+            """ "paper":[] """,
+            """ "paper":{"widthMm":210} """,
+            """ "paper":{"widthMm":210,"heightMm":297,"orientation":"portrait"} """,
+            """ "paper":{"widthMm":210,"widthMm":220,"heightMm":297} """,
+            """ "paper":{"widthMm":210,"heightMm":297},"paper":{"widthMm":297,"heightMm":210} """,
+            """ "paper":{"widthMm":"210","heightMm":297} """,
+            """ "paper":{"widthMm":99,"heightMm":297} """,
+            """ "paper":{"widthMm":210,"heightMm":99} """,
+            """ "paper":{"widthMm":595,"heightMm":420} """,
+            """ "paper":{"widthMm":420,"heightMm":595} """,
+            """ "paper":{"widthMm":420.0,"heightMm":594} """,
+            """ "companyTitle":null """,
+            """ "companyTitle":135 """,
+            """ "companyTitle":{"text":"Örnek"} """,
+            """ "companyTitle":"      " """,
+            """ "companyTitle":"Önceki","companyTitle":"Sonraki" """,
+            """ "companyTitle":" """ + new string('A', 201) + '"'
+        };
+        foreach (var extra in invalid)
+        {
+            var value = JsonSerializer.Deserialize<JsonElement>(baseDesign + extra + "}");
+            var response = await admin.PostAsJsonAsync(SalesOrder, new { name = "Yerleşim QA", title = "Tasarım", salesOrderDesign = value });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var details = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(details.GetProperty("errors").TryGetProperty("salesOrderDesign", out _), extra);
+        }
+        Assert.Empty((await CollectionAsync(admin, SalesOrder)).Templates);
+    }
+
+    [Fact]
+    public async Task Optional_sales_order_line_columns_do_not_allow_unknown_duplicates_or_missing_required_columns()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        var invalid = new[]
+        {
+            new[] { "stockCode", "quantity", "price", "total" },
+            new[] { "item", "stockName", "price", "total" },
+            new[] { "item", "quantity", "unit", "total" },
+            new[] { "item", "quantity", "price", "taxAmount" },
+            new[] { "item", "quantity", "price", "total", "stockCode", "stockCode" },
+            new[] { "item", "quantity", "price", "total", "item" },
+            new[] { "item", "quantity", "price", "total", "#" },
+            new[] { "item", "quantity", "price", "total", "discountPercent", "unsupported" }
+        };
+        foreach (var lineColumns in invalid)
+        {
+            var salesOrderDesign = new { version = 1, headerFields = Array.Empty<string>(), footerFields = Array.Empty<string>(), lineColumns };
+            var response = await admin.PostAsJsonAsync(SalesOrder, new { name = "Satır QA", title = "Tasarım", salesOrderDesign });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors")
+                .TryGetProperty("salesOrderDesign", out _));
+        }
+        Assert.Empty((await CollectionAsync(admin, SalesOrder)).Templates);
+    }
+
     private static async Task<DocumentPrintTemplateEndpoints.TemplateCollection> CollectionAsync(HttpClient client, string route) =>
         (await client.GetFromJsonAsync<DocumentPrintTemplateEndpoints.TemplateCollection>(route))!;
 

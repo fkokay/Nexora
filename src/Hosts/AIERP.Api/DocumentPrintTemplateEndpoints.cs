@@ -26,9 +26,20 @@ internal static class DocumentPrintTemplateEndpoints
     private static readonly HashSet<string> SalesOrderBlocks = new(StringComparer.Ordinal)
         { "company", "subtitle", "after-lines", "notes", "footer" };
     private static readonly HashSet<string> SalesOrderDesignFields = new(StringComparer.Ordinal)
-        { "documentNo", "documentDate", "customerName", "deliveryDate", "project", "currency" };
-    private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)
+    {
+        "documentNo", "documentDate", "customerName", "deliveryDate", "project", "currency",
+        "subtotal", "discountTotal", "taxTotal", "grandTotal", "companyName"
+    };
+    private static readonly HashSet<string> RequiredSalesOrderDesignColumns = new(StringComparer.Ordinal)
         { "item", "quantity", "price", "total" };
+    private static readonly HashSet<string> SalesOrderDesignColumns = new(StringComparer.Ordinal)
+    {
+        "item", "quantity", "price", "total", "stockCode", "stockName", "unit",
+        "discountPercent", "vatPercent", "discountAmount", "taxAmount"
+    };
+    private static readonly HashSet<string> PositionKeys = new(StringComparer.Ordinal) { "x", "y", "width", "height" };
+    private static readonly HashSet<string> PaperKeys = new(StringComparer.Ordinal) { "widthMm", "heightMm" };
+    private const int MaxCompanyTitleLength = 200;
 
     internal static void MapDocumentPrintTemplateEndpoints(this WebApplication app)
     {
@@ -193,7 +204,7 @@ internal static class DocumentPrintTemplateEndpoints
             if (kind != SalesOrderKind)
                 errors["salesOrderDesign"] = ["Yerleşim tasarımı yalnız Satış Siparişi için kullanılabilir."];
             else if (input.SalesOrderDesign.ValueKind != JsonValueKind.Null && !TryReadSalesOrderDesign(input.SalesOrderDesign, out salesOrderDesign))
-                errors["salesOrderDesign"] = ["Yalnız tanımlı alanları bir kez kullanın ve dört satır sütununun tümünü sıralayın."];
+                errors["salesOrderDesign"] = ["Alanlar, satır sütunları, yerleşim, kâğıt ölçüsü veya firma başlığı geçersiz."];
         }
         template = new(id, name, title, subtitle, footer, input.ShowLogo ?? true, input.ShowNotes ?? true,
             accentColor.ToUpperInvariant(), layout, blockOrder, salesOrderDesign);
@@ -206,6 +217,9 @@ internal static class DocumentPrintTemplateEndpoints
         if (input.ValueKind != JsonValueKind.Object) return false;
         var version = 0;
         string[]? header = null, footer = null, columns = null;
+        Dictionary<string, SalesOrderFieldPosition>? positions = null;
+        SalesOrderPaper? paper = null;
+        string? companyTitle = null;
         foreach (var property in input.EnumerateObject())
         {
             var field = property.Value;
@@ -218,13 +232,16 @@ internal static class DocumentPrintTemplateEndpoints
                 case "headerFields" when header is null && TryReadKeys(field, SalesOrderDesignFields, out header):
                 case "footerFields" when footer is null && TryReadKeys(field, SalesOrderDesignFields, out footer):
                 case "lineColumns" when columns is null && TryReadKeys(field, SalesOrderDesignColumns, out columns):
+                case "positions" when positions is null && TryReadPositions(field, out positions):
+                case "paper" when paper is null && TryReadPaper(field, out paper):
+                case "companyTitle" when companyTitle is null && TryReadCompanyTitle(field, out companyTitle):
                     break;
                 default:
                     return false;
             }
         }
         if (header is null || footer is null || columns is null) return false;
-        var candidate = new SalesOrderDesign(version, header, footer, columns);
+        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle);
         if (!ValidSalesOrderDesign(candidate)) return false;
         design = candidate;
         return true;
@@ -245,19 +262,85 @@ internal static class DocumentPrintTemplateEndpoints
         return true;
     }
 
+    private static bool TryReadPositions(JsonElement input, out Dictionary<string, SalesOrderFieldPosition>? positions)
+    {
+        positions = null;
+        if (input.ValueKind != JsonValueKind.Object) return false;
+        var parsed = new Dictionary<string, SalesOrderFieldPosition>(StringComparer.Ordinal);
+        foreach (var property in input.EnumerateObject())
+        {
+            if (!SalesOrderDesignFields.Contains(property.Name) || parsed.ContainsKey(property.Name)
+                || !TryReadExactIntegers(property.Value, PositionKeys, out var dimensions))
+                return false;
+            parsed.Add(property.Name, new(dimensions["x"], dimensions["y"], dimensions["width"], dimensions["height"]));
+        }
+        positions = parsed;
+        return true;
+    }
+
+    private static bool TryReadPaper(JsonElement input, out SalesOrderPaper? paper)
+    {
+        paper = null;
+        if (!TryReadExactIntegers(input, PaperKeys, out var dimensions)) return false;
+        paper = new(dimensions["widthMm"], dimensions["heightMm"]);
+        return true;
+    }
+
+    private static bool TryReadExactIntegers(JsonElement input, HashSet<string> allowed, out Dictionary<string, int> values)
+    {
+        values = new(StringComparer.Ordinal);
+        if (input.ValueKind != JsonValueKind.Object) return false;
+        foreach (var property in input.EnumerateObject())
+        {
+            if (!allowed.Contains(property.Name) || property.Value.ValueKind != JsonValueKind.Number
+                || !property.Value.TryGetInt32(out var number) || !values.TryAdd(property.Name, number))
+                return false;
+        }
+        return values.Count == allowed.Count;
+    }
+
+    private static bool TryReadCompanyTitle(JsonElement input, out string? title)
+    {
+        title = null;
+        if (input.ValueKind != JsonValueKind.String || input.GetString()?.Trim() is not { } text
+            || text.Length is 0 or > MaxCompanyTitleLength)
+            return false;
+        // A literal title, not markup. The print renderer still escapes it.
+        title = text;
+        return true;
+    }
+
     private static bool ValidSalesOrderDesign(SalesOrderDesign design)
     {
         if (design.Version != 1 || design.HeaderFields is not { } header || design.FooterFields is not { } footer
             || design.LineColumns is not { } columns || header.Length > SalesOrderDesignFields.Count
             || footer.Length > SalesOrderDesignFields.Count || header.Length + footer.Length > SalesOrderDesignFields.Count
-            || columns.Length != SalesOrderDesignColumns.Count)
+            || columns.Length < RequiredSalesOrderDesignColumns.Count || columns.Length > SalesOrderDesignColumns.Count)
             return false;
         var fields = new HashSet<string>(StringComparer.Ordinal);
-        return header.Concat(footer).All(field => SalesOrderDesignFields.Contains(field) && fields.Add(field))
-            && SalesOrderDesignColumns.SetEquals(columns);
+        var uniqueColumns = new HashSet<string>(columns, StringComparer.Ordinal);
+        if (!header.Concat(footer).All(field => SalesOrderDesignFields.Contains(field) && fields.Add(field))
+            || uniqueColumns.Count != columns.Length || !RequiredSalesOrderDesignColumns.IsSubsetOf(uniqueColumns)
+            || !uniqueColumns.IsSubsetOf(SalesOrderDesignColumns))
+            return false;
+        if (design.Positions is { } positions && positions.Any(entry => !fields.Contains(entry.Key) || !ValidPosition(entry.Value)))
+            return false;
+        if (design.Paper is { } paper && paper is not { WidthMm: >= 100 and <= 594, HeightMm: >= 100 and <= 594 })
+            return false;
+        return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
+            && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }
 
-    internal sealed record SalesOrderDesign(int Version, string[] HeaderFields, string[] FooterFields, string[] LineColumns);
+    private static bool ValidPosition(SalesOrderFieldPosition? position) =>
+        position is { X: >= 0 and <= 100, Y: >= 0 and <= 100, Width: >= 12, Height: >= 10 }
+        && position.Width <= 100 - position.X && position.Height <= 100 - position.Y;
+
+    internal sealed record SalesOrderFieldPosition(int X, int Y, int Width, int Height);
+    internal sealed record SalesOrderPaper(int WidthMm, int HeightMm);
+    internal sealed record SalesOrderDesign(int Version, string[] HeaderFields, string[] FooterFields, string[] LineColumns,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? Positions = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPaper? Paper = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CompanyTitle = null);
 
     // Tolerate an incompatible optional layout in stored company JSON without
     // hiding its existing template or exposing invalid identifiers to print.
