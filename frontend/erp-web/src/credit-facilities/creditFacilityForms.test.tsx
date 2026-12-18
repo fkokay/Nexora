@@ -157,7 +157,7 @@ describe('Finansman kurumları', () => {
   it('adds Other, then deactivates only the same saved row with its row version', async () => {
     renderScreen(<FinancingInstitutionsPage token="t" role="TenantAdmin" />);
     expect(await screen.findByText('Pasif Kurum')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Yeni$/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Yeni finansman kurumu' });
     fireEvent.change(within(dialog).getByLabelText(/Kurum kodu/), { target: { value: 'yeni.f' } });
     fireEvent.change(within(dialog).getByLabelText(/Kurum adı/), { target: { value: 'Yeni Sermaye' } });
@@ -167,7 +167,7 @@ describe('Finansman kurumları', () => {
     const created = await screen.findByText('Yeni Sermaye');
     expect(writes()).toEqual([{ url: FINANCING_INSTITUTIONS_URL, method: 'POST', body: { code: 'YENI.F', name: 'Yeni Sermaye', kind: 'Other' } }]);
     fireEvent.click(created);
-    fireEvent.click(screen.getByRole('button', { name: 'Düzenle', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Düzenle$/ }));
     const edit = await screen.findByRole('dialog', { name: 'Finansman kurumunu düzenle' });
     fireEvent.change(within(edit).getByLabelText('Durum'), { target: { value: 'inactive' } });
     fireEvent.click(within(edit).getByRole('button', { name: /Kaydet/ }));
@@ -196,7 +196,7 @@ describe('Finansman kurumları', () => {
     const visible = await screen.findByText('HLK', { exact: true });
     fireEvent.doubleClick(visible);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Yeni', exact: true })?.getAttribute('aria-disabled') ?? 'true').toBe('true');
+    expect(screen.queryByRole('button', { name: /^Yeni$/ })?.getAttribute('aria-disabled') ?? 'true').toBe('true');
     expect(writes()).toEqual([]);
   });
 });
