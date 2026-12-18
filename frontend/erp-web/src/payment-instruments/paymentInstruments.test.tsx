@@ -164,7 +164,7 @@ async function chooseFilter(label: 'Durum' | 'Tür', option: RegExp) {
   await settle();
 }
 async function search(text: string) {
-  const box = screen.getByPlaceholderText('Çek/senet no, portföy kodu veya cari ara');
+  const box = screen.getByRole('searchbox', { name: 'Çek/senet no, portföy kodu veya cari ara' });
   fireEvent.change(box, { target: { value: text } });
   fireEvent.keyDown(box, { key: 'Enter' });
   fireEvent.submit(box.closest('form') ?? box);
@@ -214,6 +214,31 @@ const actionLabels = () => {
 // ---
 
 describe('Çek ve Senet (characterization)', () => {
+  it('keeps the compact heading search and full accessible name while preserving the submitted terms', async () => {
+    renderScreen(<PaymentInstrumentsPage token="t" role="TenantUser" tenantId="t1" />);
+    await settle();
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Çek/senet no, portföy kodu veya cari ara' });
+    expect(box.placeholder).toBe('No, portföy kodu veya cari');
+    expect(box.getAttribute('aria-keyshortcuts')).toBe('Alt+S');
+    expect(box.closest('form[role="search"]')?.closest('.nx-page-heading')).toBeTruthy();
+    const beforeSingle = mainListUrls().length;
+    await search('C');
+    expect(mainListUrls()).toHaveLength(beforeSingle);
+    for (const term of ['  CK-1001  ', 'CS-0002', 'Akdeniz']) {
+      await search(term);
+      const query = new URLSearchParams(mainListUrls().at(-1));
+      expect([query.get('term'), query.get('page'), query.get('direction')]).toEqual([term.trim(), '1', 'Receivable']);
+    }
+    await directionTab(/Verilen/);
+    const query = new URLSearchParams(mainListUrls().at(-1));
+    expect([query.get('term'), query.get('direction')]).toEqual(['Akdeniz', 'Payable']);
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    await settle();
+    expect(box.value).toBe('');
+    expect(new URLSearchParams(mainListUrls().at(-1)).has('term')).toBe(false);
+    expect(fetchCalls.every(({ method }) => method === 'GET')).toBe(true);
+  });
+
   it('renders the common list and selecting a row does not open details or read history', async () => {
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
