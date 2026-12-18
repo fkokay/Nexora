@@ -298,3 +298,12 @@
     scroll-margin-block-end:calc(150px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+.nx-print-selection-box {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border: 1px solid #2563eb;
+  background: rgba(37, 99, 235, .13);
+}
+.nx-print-whole-sheet:has(.nx-print-selection-box) { user-select: none; cursor: crosshair; }

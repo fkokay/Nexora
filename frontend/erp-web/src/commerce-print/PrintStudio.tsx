@@ -1,5 +1,5 @@
 import { ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, X } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
@@ -56,6 +56,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const titlePanelId = useId();
   const backdropRef = useRef<HTMLIFrameElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const planeRef = useRef<HTMLDivElement>(null);
+  const selectionDrag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const [selectionBox, setSelectionBox] = useState<PrintRectangle | null>(null);
+  const suppressCanvasClick = useRef(false);
   const [sheetWidth, setSheetWidth] = useState(0);
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
@@ -137,6 +141,56 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     patch(next, selectedRects.length + " alan hizalandı.");
   };
   const pageFields = salesOrderPageFieldIds.filter(id => id !== "copyStatus" || canPlaceCopyNotice(record));
+  const getSelectionBox = (event: PointerEvent<HTMLDivElement>, start: { x: number; y: number }) => {
+    const bounds = planeRef.current?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return null;
+    const percent = (px: number, edge: number, span: number) => Math.max(0, Math.min(100, (px - edge) * 100 / span));
+    const x1 = percent(start.x, bounds.left, bounds.width), x2 = percent(event.clientX, bounds.left, bounds.width);
+    const y1 = percent(start.y, bounds.top, bounds.height), y2 = percent(event.clientY, bounds.top, bounds.height);
+    return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
+  };
+  const overlaps = (box: PrintRectangle, item: PrintRectangle) => box.width > 0 && box.height > 0
+    && box.x < item.x + item.width && box.x + box.width > item.x
+    && box.y < item.y + item.height && box.y + box.height > item.y;
+  const beginSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    suppressCanvasClick.current = false;
+    if (disabled || preview || event.pointerType !== "mouse" || event.button !== 0 || !event.isPrimary
+      || (event.target !== event.currentTarget && event.target !== planeRef.current)) return;
+    selectionDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const updateSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const start = selectionDrag.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
+    start.moved = true;
+    setSelectionBox(getSelectionBox(event, start));
+  };
+  const cancelSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (selectionDrag.current?.id !== event.pointerId) return;
+    selectionDrag.current = null;
+    setSelectionBox(null);
+  };
+  const finishSelectionDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const start = selectionDrag.current;
+    if (!start || start.id !== event.pointerId) return;
+    cancelSelectionDrag(event);
+    if (!start.moved || disabled || preview) return;
+    suppressCanvasClick.current = true;
+    const box = getSelectionBox(event, start);
+    if (!box) return;
+    const ids: string[] = pageFields.filter(id => {
+      if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return false;
+      const rect = design.pagePositions?.[id] ?? backdropFields[id];
+      return !!rect && overlaps(box, rect);
+    });
+    for (const item of textBoxes) if (overlaps(box, item.position)) ids.push(item.id);
+    selectField(null);
+    if (ids.length === 1) {
+      if (ids[0].startsWith("text-")) selectTextBox(ids[0]);
+      else selectField(ids[0] as SalesOrderPageField);
+    } else setSelectedGroup(ids);
+  };
   const sizeForContent = (id: SalesOrderPageField, position: PrintRectangle) => {
     const doc = backdropRef.current?.contentDocument;
     const main = doc?.querySelector("main");
@@ -310,7 +364,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     </button>
     <h3>Alanları hizala</h3>
     <p role="status">{selectedRects.length} alan seçili</p>
-    <p>Tuvalde birden fazla alan seçin. Shift veya Ctrl ile de seçebilirsiniz.</p>
+    <p>Boş alandan fareyle bir kutu çizin. Shift veya Ctrl ile tek tek de seçebilirsiniz.</p>
     <details className="nx-print-inspector-group">
       <summary>Alan listesinden seç</summary>
       <div className="nx-print-group-picker">
@@ -332,7 +386,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       </div>
     </div>
   </section>;
-  const fields = multiMode ? groupFields : currentTextBox ? textFields : field === "documentTitle" ? titleFields : <>
+  const fields = multiMode || selectedGroup.length > 0 ? groupFields : currentTextBox ? textFields : field === "documentTitle" ? titleFields : <>
         <h3 ref={fieldListHeading} tabIndex={-1}>Belge alanları</h3>
         <p>Sayfadaki bir alanı tıklayın veya doğrudan sürükleyin. Satır başlıklarına tıklayarak sütunları düzenleyin.</p>
         {field && <h3>Seçili: {salesOrderPageFields[field]}</h3>}
@@ -395,12 +449,19 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     setBackdropColumns(table ? toRect(table.getBoundingClientRect()) : null);
   };
   const pageCanvas = <div className="nx-print-paper nx-print-whole-sheet" ref={sheetRef}
+    onPointerDown={beginSelectionDrag} onPointerMove={updateSelectionDrag} onPointerUp={finishSelectionDrag}
+    onPointerCancel={cancelSelectionDrag} onLostPointerCapture={cancelSelectionDrag}
+    onClickCapture={event => {
+      if (!suppressCanvasClick.current) return;
+      suppressCanvasClick.current = false;
+      event.stopPropagation();
+    }}
     style={{ aspectRatio: paper.widthMm / paper.heightMm }}>
     <iframe ref={backdropRef} title="Serbest yerleşim belge zemini" tabIndex={-1} inert sandbox="allow-same-origin"
       style={{ width: paper.widthMm + "mm", height: paper.heightMm + "mm",
         transform: "scale(" + (sheetWidth / (paper.widthMm * 96 / 25.4)) + ")" }}
       srcDoc={sheetBackdrop} onLoad={event => readBackdrop(event.currentTarget)} />
-    <div className="nx-print-free-plane nx-print-full-plane" aria-label="Tam sayfa serbest yerleşim"
+    <div className="nx-print-free-plane nx-print-full-plane" ref={planeRef} aria-label="Tam sayfa serbest yerleşim"
       style={{ inset: [margins.topMm / paper.heightMm, margins.rightMm / paper.widthMm,
         margins.bottomMm / paper.heightMm, margins.leftMm / paper.widthMm].map(side => (side * 100) + "%").join(" ") }}
       {...dropProps("field", "full-page", (item, event) => {
@@ -410,6 +471,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         placeOnPage(item.id, { ...(design.pagePositions?.[item.id] ?? { width: 38, height: 6 }),
           x: (event.clientX - bounds.left) * 100 / bounds.width, y: (event.clientY - bounds.top) * 100 / bounds.height });
       })}>
+      {selectionBox && <div className="nx-print-selection-box" aria-hidden="true" style={printRectangleStyle(selectionBox)} />}
       {backdropLock && <button type="button" className="nx-print-backdrop-columns nx-print-backdrop-lock"
         title="Taslak, iptal veya geçersizlik uyarısı korunur" aria-label="Bu belge uyarısı sabit" style={printRectangleStyle(backdropLock)}
         onClick={() => setStatus("Taslak, iptal veya geçersizlik uyarısı korunur ve taşınamaz.")}>
@@ -461,7 +523,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         onClick={() => {
           if (multiMode) { selectField(null); return; }
           const selected = field ?? selectedTextBox;
-          setSelectedGroup(selected ? [selected] : []);
+          setSelectedGroup(current => current.length ? current : selected ? [selected] : []);
           setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
         }}><MousePointer2 size={14} aria-hidden="true" /> Çoklu seçim</button>
       <div className="nx-print-mode-group" aria-label="Görünüm"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Tasarım</button>
@@ -473,7 +535,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <button type="button" title="Belge alanları" aria-label="Belge alanlarını aç" onClick={() => { setPreview(false); selectField(null); }}><Database size={19} aria-hidden="true" /></button>
     </aside>
     <section className="nx-print-design-canvas" aria-label="Tasarım tuvali" onClick={event => {
-      if (preview || (!field && !rowSelected && !currentTextBox && !multiMode) || !(event.target instanceof Element)) return;
+      if (preview || (!field && !rowSelected && !currentTextBox && !multiMode && !selectedGroup.length) || !(event.target instanceof Element)) return;
       const target = event.target;
       if (target === event.currentTarget
         || target.matches(".nx-print-paper-scroll,.nx-print-artboard,.nx-print-whole-sheet,.nx-print-full-plane")
