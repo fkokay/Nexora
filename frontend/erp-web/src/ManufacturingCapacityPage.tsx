@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -135,7 +136,7 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
     <PageCommandsSlot commands={{ refresh: loading ? { disabledReason: "Yükleniyor" } : { run: () => void load() } }} />
     <ListPageHeader listTitle={false} title="Kapasite yükleme" count={displayed?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || rangeDays} gün`} />
     <div className="mcap-toolbar nx-filter-panel" role="group" aria-label="Kapasite süzgeçleri">
-      <label className="mcap-filter"><span>Aralık</span><select aria-label="Tarih aralığı" value={mode} onChange={(e) => {
+      <label className="mcap-filter mcap-range-filter"><span>Aralık</span><select aria-label="Tarih aralığı" value={mode} onChange={(e) => {
         const value = e.target.value;
         if (value === "month") {
           setMonth(from.slice(0, 7) || today().slice(0, 7));
@@ -143,7 +144,7 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
         } else if (value === "7" || value === "14" || value === "28") {
           setMode(Number(value) as Exclude<RangeMode, "month">);
         }
-      }}>{[7,14,28].map((n)=><option key={n} value={n}>{n} gün</option>)}<option value="month">Takvim ayı</option></select></label>
+      }}>{[7,14,28].map((n)=><option key={n} value={n}>{n} gün</option>)}<option value="month">Takvim ayı</option></select><ChevronDown className="mcap-range-chevron" size={14} aria-hidden="true" /></label>
       {mode === "month"
         ? <label className="mcap-filter"><span>Ay</span><input aria-label="Takvim ayı" type="month" min="0001-01" max="9999-12" value={month} onChange={(e) => setMonth(e.target.value)}/></label>
         : <label className="mcap-filter"><span>Başlangıç</span><input aria-label="Başlangıç tarihi" type="date" value={from} onChange={(e) => setFrom(e.target.value)}/></label>}
