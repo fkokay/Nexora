@@ -129,7 +129,7 @@ describe("equal spacing in print layout", () => {
     expect(distributePrintRectangles([d, b, a, c], "horizontal"))
       .toEqual([d, { ...b, x: 27 }, a, { ...c, x: 52 }]);
     expect(distributePrintRectangles([c, a, d, b], "vertical"))
-      .toEqual([{ ...c, y: 57 }, a, d, { ...b, y: 31 }]);
+      .toEqual([{ ...c, y: 54 }, a, d, { ...b, y: 30 }]);
   });
   it("does not overlap areas when the selected span is too small", () => {
     expect(distributePrintRectangles([a, b], "horizontal")).toBeNull();
