@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ClipboardList, LockKeyhole, Plus, RotateCcw, ScanBarcode } from "lucide-react";
+import { ChevronDown, ClipboardList, LockKeyhole, Plus, RotateCcw, ScanBarcode } from "lucide-react";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { authenticatedFetch } from "./authApi";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -263,9 +263,12 @@ export default function InventoryStockCountPage({token}:{token:string}) {
         <div className="nx-count-scan-main"><label className="nx-count-input-icon"><ScanBarcode size={19} aria-hidden="true"/>
           <input aria-label="Barkod veya stok kodu" placeholder="Barkod veya stok kodu" value={code} maxLength={100}
             onChange={e=>setCode(e.target.value)} autoComplete="off" disabled={busy}/></label>
-          <button type="submit" className="secondary" disabled={!code.trim()||busy||invalid}>Kalem ekle</button></div>
-        <small>El terminali klavye gibi çalışır.</small>
-        <button type="button" className="nx-count-toggle" onClick={()=>setExtra(!extra)} aria-expanded={extra}>Lot / seri ayrıntısı</button>
+          <button type="submit" className="secondary" disabled={!code.trim()||busy||invalid}>Kalem ekle</button>
+          <button type="button" className="secondary nx-count-toggle" onClick={()=>setExtra(!extra)} aria-expanded={extra}>
+            <ChevronDown size={15} aria-hidden="true"/> Lot / seri ayrıntısı
+          </button>
+          <small>El terminali klavye gibi çalışır.</small>
+        </div>
         {extra&&<div className="nx-count-tracking"><label>Lot / seri kodu<input value={tracking} maxLength={80} onChange={e=>setTracking(e.target.value)}/></label>
           <label>Son kullanma (yeni lot)<input type="date" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label></div>}
       </form>}

@@ -18,11 +18,24 @@ html[data-theme="dark"] .nx-count-page :is(input, select):focus-visible { outlin
 .nx-count-page select:disabled { opacity:1; }
 .nx-count-cutoff { display:flex; gap:8px; align-items:center; font-weight:500; }
 .nx-count-scan { display:grid; gap:6px; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
-.nx-count-scan-main { display:flex; gap:10px; grid-column:1/-1; align-items:end; }
-.nx-count-scan label.nx-count-input-icon { position:relative; display:block; width:min(520px,100%); }
-.nx-count-input-icon svg { position:absolute; left:10px; top:9px; color:var(--nx-muted); pointer-events:none; }
-.nx-count-scan .nx-count-input-icon input { padding-left:38px; }
-.nx-count-toggle { border:0; background:none; color:inherit; text-decoration:underline; font-size:.82rem; justify-self:end; padding:7px; }
+.nx-count-scan-main {
+  --stock-count-scan-height:40px;
+  display:grid; gap:8px 10px; grid-column:1/-1; align-items:center;
+  grid-template-columns:minmax(0,520px) max-content max-content;
+}
+.nx-count-scan label.nx-count-input-icon { position:relative; display:block; min-inline-size:0; }
+.nx-count-input-icon svg {
+  position:absolute; inset-inline-start:10px; inset-block-start:50%; transform:translateY(-50%);
+  z-index:1; color:var(--nx-muted); pointer-events:none;
+}
+/* Win over the shell's generic field padding so placeholder/text clear the icon. */
+#root .app-shell .nx-count-page .nx-count-scan-main .nx-count-input-icon > input { padding-inline-start:38px !important; }
+.nx-count-page .nx-count-scan-main :is(.nx-count-input-icon > input, button) {
+  box-sizing:border-box; block-size:var(--stock-count-scan-height); min-block-size:var(--stock-count-scan-height);
+}
+.nx-count-scan-main small { grid-column:1/-1; }
+.nx-count-scan-main .nx-count-toggle { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.nx-count-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
 .nx-count-tracking { grid-column:1/-1; display:grid; max-width:620px; grid-template-columns:1fr 1fr; gap:12px; }
 .nx-count-desktop { min-width:0; max-width:100%; }
 .nx-count-desktop td input { padding:4px 8px; min-height:34px; }
@@ -58,9 +71,10 @@ html[data-theme="dark"] .nx-count-page :is(input, select):focus-visible { outlin
   .nx-count-scope.has-count { grid-template-columns:1fr; }
   .nx-count-scope.has-count label:first-child, .nx-count-scope.has-count label:nth-child(2) { display:none; }
   .nx-count-scope.has-count p { font-size:.78rem; }
-  .nx-count-scan-main { align-items:stretch; }
-  .nx-count-scan .nx-count-input-icon input { min-height:44px; font-size:1rem; }
-  .nx-count-scan .nx-count-input-icon svg { top:12px; }
+  .nx-count-scan-main { --stock-count-scan-height:44px; grid-template-columns:minmax(0,1fr) max-content; }
+  .nx-count-scan .nx-count-input-icon input { font-size:1rem; }
+  .nx-count-scan-main .nx-count-toggle { grid-column:2; grid-row:2; }
+  .nx-count-scan-main small { grid-column:1; grid-row:2; }
   .nx-count-handheld { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
   .nx-count-handheld li { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:10px; padding:12px;
     border:1px solid var(--nx-line); border-radius:9px; background:var(--nx-surface); }
@@ -73,7 +87,11 @@ html[data-theme="dark"] .nx-count-page :is(input, select):focus-visible { outlin
   .nx-count-mobile-save { display:inline-flex; justify-content:center; }
   .nx-count-guidance span { margin-inline-start:.6em; }
 }
-@media (max-width:360px) { .nx-count-scan-main { flex-wrap:wrap; } .nx-count-scan-main button { margin-left:auto; } }
+@media (max-width:360px) {
+  .nx-count-scan-main { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .nx-count-scan-main .nx-count-input-icon, .nx-count-scan-main small { grid-column:1/-1; }
+  .nx-count-scan-main small { grid-row:3; }
+}
 
 .nx-count-desktop .advanced-grid-toolbar { display:none; }
 .nx-count-page .nx-count-actions .primary, .nx-count-page .nx-count-start .primary, .nx-count-page .nx-count-decision .primary {
