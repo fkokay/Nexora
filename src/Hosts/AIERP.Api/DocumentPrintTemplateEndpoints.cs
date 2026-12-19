@@ -227,6 +227,7 @@ internal static class DocumentPrintTemplateEndpoints
         var version = 0;
         string[]? header = null, footer = null, columns = null, hiddenFields = null, valueOnlyFields = null;
         SalesOrderPrintTextBox[]? textBoxes = null;
+        JsonElement? rowsLayout = null;
         Dictionary<string, SalesOrderFieldPosition>? positions = null, pagePositions = null;
         SalesOrderPaper? paper = null;
         string? companyTitle = null;
@@ -249,6 +250,9 @@ internal static class DocumentPrintTemplateEndpoints
                 case "paper" when paper is null && TryReadPaper(field, out paper):
                 case "pagePositions" when pagePositions is null && TryReadPositions(field, SalesOrderPageDesignFields, out pagePositions):
                     break;
+                case "rowsLayout" when rowsLayout is null && field.ValueKind == JsonValueKind.Object:
+                    rowsLayout = field.Clone();
+                    break;
                 case "companyTitle" when companyTitle is null && TryReadCompanyTitle(field, out companyTitle):
                     break;
                 default:
@@ -256,9 +260,90 @@ internal static class DocumentPrintTemplateEndpoints
             }
         }
         if (header is null || footer is null || columns is null) return false;
-        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions, hiddenFields, valueOnlyFields, textBoxes);
+        var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions, hiddenFields, valueOnlyFields, textBoxes, rowsLayout);
         if (!ValidSalesOrderDesign(candidate)) return false;
         design = candidate;
+        return true;
+    }
+
+
+    private static bool ValidRowsLayout(JsonElement layout, string[] columns)
+    {
+        if (layout.ValueKind != JsonValueKind.Object) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var x = 0;
+        var width = 0;
+        foreach (var property in layout.EnumerateObject())
+        {
+            var value = property.Value;
+            if (!seen.Add(property.Name)) return false;
+            switch (property.Name)
+            {
+                case "x" when Bounded(value, 0, 70): x = value.GetInt32(); break;
+                case "width" when Bounded(value, 30, 100): width = value.GetInt32(); break;
+                case "offsetMm" when Bounded(value, 0, 40): break;
+                case "headerMm" or "bodyMm" when Bounded(value, 4, 25): break;
+                case "repeatHeader" when value.ValueKind is JsonValueKind.True or JsonValueKind.False: break;
+                case "table" or "header" or "body" when ValidRowStyle(value): break;
+                case "weights" or "headers" or "cells":
+                    if (value.ValueKind != JsonValueKind.Object) return false;
+                    var keys = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var entry in value.EnumerateObject())
+                    {
+                        if (!keys.Add(entry.Name) || !columns.Contains(entry.Name, StringComparer.Ordinal)) return false;
+                        if (property.Name == "weights" ? !Bounded(entry.Value, 1, 100)
+                            : !ValidRowStyle(entry.Value, property.Name, entry.Name)) return false;
+                    }
+                    break;
+                default: return false;
+            }
+        }
+        return x + width <= 100 && new[] { "x", "width", "offsetMm", "headerMm", "bodyMm", "repeatHeader" }.All(seen.Contains);
+    }
+
+    private static bool Bounded(JsonElement value, int min, int max) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number >= min && number <= max;
+
+    private static bool Choice(JsonElement value, params string[] choices) =>
+        value.ValueKind == JsonValueKind.String && choices.Contains(value.GetString(), StringComparer.Ordinal);
+
+    private static bool PrintColor(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is { Length: 7 } color
+        && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit);
+
+    private static bool ValidRowStyle(JsonElement style, string? part = null, string? key = null)
+    {
+        if (style.ValueKind != JsonValueKind.Object) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in style.EnumerateObject())
+        {
+            var value = entry.Value;
+            if (!seen.Add(entry.Name)) return false;
+            var valid = entry.Name switch
+            {
+                "font" => Choice(value, "Arial", "Segoe UI", "Calibri", "Georgia", "Times New Roman", "Courier New"),
+                "fontPt" => Bounded(value, 6, 32),
+                "color" or "background" or "borderColor" => PrintColor(value),
+                "align" => Choice(value, "left", "center", "right"),
+                "vertical" => Choice(value, "top", "middle", "bottom"),
+                "paddingMm" => Bounded(value, 0, 12),
+                "edges" => value.ValueKind == JsonValueKind.Array && value.GetArrayLength() <= 4
+                    && value.EnumerateArray().All(edge => Choice(edge, "top", "right", "bottom", "left"))
+                    && value.EnumerateArray().Select(edge => edge.GetString()).Distinct(StringComparer.Ordinal).Count() == value.GetArrayLength(),
+                "borderPt" => Bounded(value, 1, 6),
+                "borderStyle" => Choice(value, "solid", "dashed", "dotted"),
+                "wrap" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+                "caption" => part == "headers" && value.ValueKind == JsonValueKind.String
+                    && value.GetString() is { Length: <= 64 } caption && caption == caption.Trim(),
+                "format" => part == "cells" && (Choice(value, "auto")
+                    || (key is not ("item" or "stockCode" or "stockName" or "unit") && Choice(value, "number", "currency"))),
+                "source" => part == "cells" && key is not null && !RequiredSalesOrderDesignColumns.Contains(key)
+                    && value.ValueKind == JsonValueKind.String && value.GetString() is { } source
+                    && SalesOrderDesignColumns.Contains(source) && !RequiredSalesOrderDesignColumns.Contains(source),
+                _ => false
+            };
+            if (!valid) return false;
+        }
         return true;
     }
 
@@ -418,6 +503,7 @@ internal static class DocumentPrintTemplateEndpoints
         if (design.ValueOnlyFields is { } only && (new HashSet<string>(only, StringComparer.Ordinal).Count != only.Length
             || only.Any(id => design.PagePositions?.ContainsKey(id) != true))) return false;
         if (design.TextBoxes is { } boxes && boxes.Any(box => !ValidPosition(box.Position, minWidth: 6, minHeight: minPageHeight))) return false;
+        if (design.RowsLayout is { } rows && !ValidRowsLayout(rows, columns)) return false;
         return design.CompanyTitle is null || (design.CompanyTitle.Length <= MaxCompanyTitleLength
             && !string.IsNullOrWhiteSpace(design.CompanyTitle) && design.CompanyTitle == design.CompanyTitle.Trim());
     }
@@ -439,7 +525,8 @@ internal static class DocumentPrintTemplateEndpoints
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, SalesOrderFieldPosition>? PagePositions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? HiddenFields = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ValueOnlyFields = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPrintTextBox[]? TextBoxes = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SalesOrderPrintTextBox[]? TextBoxes = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? RowsLayout = null);
 
     // Tolerate an incompatible optional layout in stored company JSON without
     // hiding its existing template or exposing invalid identifiers to print.

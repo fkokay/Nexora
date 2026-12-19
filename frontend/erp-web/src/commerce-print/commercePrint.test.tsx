@@ -1,3 +1,5 @@
+import { defaultRowsLayout } from "./printRowsLayout";
+import { isSalesOrderDesign, newSalesOrderDesign } from "./salesOrderDesign";
 import { CommandProvider } from "../commands/CommandProvider";
 import { KeepAliveViews } from "../WorkspaceComponents";
 import { useWorkspaceTabs } from "../useWorkspaceTabs";
@@ -17,6 +19,81 @@ const sample = { id: "fixture", code: "NXR-17", invoiceDate: "2026-12-17", reque
   notes: '<script>alert("bad")</script>', lines: [{ stockCode: "MM-10", stockName: '<img src="bad">', quantity: 2, unitCode: "ADET", estimatedUnitPrice: 50, unitPrice: 50, lineTotal: 120 }] };
 
 describe("commercial print", () => {
+  it("styles header and data independently, preserves required rows and ignores invalid or unrelated layouts", () => {
+    const design = { ...newSalesOrderDesign(), rowsLayout: { ...defaultRowsLayout, x: 8, width: 86, offsetMm: 9, repeatHeader: false,
+      headers: { price: { caption: "Özel <Fiyat>", align: "center" as const } },
+      cells: { price: { align: "right" as const, edges: ["bottom" as const], borderPt: 2, borderColor: "#102030", format: "currency" as const } } } };
+    const doc = preparePrintableDocument("sales-order", { ...sample, lines: [sample.lines[0], { ...sample.lines[0], stockCode: "MM-11" }] })!;
+    const template = { ...standardPrintTemplate("sales-order"), salesOrderDesign: design };
+    expect(isSalesOrderDesign(design)).toBe(true);
+    const html = buildCommercePrintHtml(doc, template);
+    expect(html).toContain("width:86%;margin-left:8%;margin-top:9mm");
+    expect(html).toContain('<thead style="display:table-row-group">');
+    expect(html).toContain('style="text-align:center">Özel &lt;Fiyat&gt;');
+    expect(html.match(/border-bottom:2pt solid #102030;[^"]*">50 TRY/g)).toHaveLength(2);
+    expect(html).toContain("MM-10");
+    expect(html).toContain("MM-11");
+    expect(buildCommercePrintHtml(doc, template, false, true)).toContain('data-print-cell="price" data-print-part="body"');
+    expect(buildCommercePrintHtml({ ...doc, kind: "sales-invoice" }, template)).not.toContain("nx-designed-rows");
+    const invalid = { ...design, rowsLayout: { ...design.rowsLayout, width: 100 } };
+    expect(isSalesOrderDesign(invalid)).toBe(false);
+    expect(buildCommercePrintHtml(doc, { ...template, salesOrderDesign: invalid })).not.toContain("nx-designed-rows");
+    expect(isSalesOrderDesign({ ...design, lineColumns: ["item", "quantity", "total"] })).toBe(false);
+    expect(isSalesOrderDesign({ ...design, rowsLayout: { ...design.rowsLayout, cells: { price: { color: "#123456;display:none" } } } })).toBe(false);
+  });
+
+  it("edits a selected template cell, previews its border, then saves and reopens the row section", async () => {
+    let saved: PrintTemplate = { ...standardPrintTemplate("sales-order"), id: "with-rows", name: "Firma kopyası" };
+    api.mockImplementation(async (_path: string, _token: string, init?: RequestInit) => {
+      if (init?.method === "PUT") { saved = { ...saved, ...JSON.parse(String(init.body)) }; return saved; }
+      return { kind: "sales-order", defaultTemplateId: saved.id, templates: [saved] };
+    });
+    function Workspace() {
+      const tabs = useWorkspaceTabs({ locale: "tr", standaloneStudio: false, embeddedStudioTool: false, platformSession: false, pageResults: [], onSelectModule: () => {} });
+      const keys = tabs.moduleTabs.map(tab => tab.id);
+      return <PrintDesignWorkspaceProvider openPages={keys} atLimit={false} token="fixture" onCloseTab={tabs.closeModuleTab}>
+        <button type="button" onClick={() => tabs.setPage("sales-order-document")}>Siparişi aç</button>
+        <KeepAliveViews activeKey={tabs.page} openKeys={keys}>
+          {tabs.page === PRINT_DESIGN_PAGE ? <PrintDesignWorkspacePage /> : tabs.page === "sales-order-document"
+            ? <CommercePrintButton token="fixture" kind="sales-order" data={sample} canManage /> : null}
+        </KeepAliveViews>
+      </PrintDesignWorkspaceProvider>;
+    }
+    render(<CommandProvider><Workspace /></CommandProvider>);
+    fireEvent.click(screen.getByText("Siparişi aç"));
+    fireEvent.click(screen.getByRole("button", { name: /^Yazdır$/ }));
+    fireEvent.click(await screen.findByText("Tasarımı düzenle"));
+    fireEvent.click(screen.getByLabelText("Belge Satırları bölümü ekle"));
+    const tree = screen.getByRole("navigation", { name: "Belge Yapısı" });
+    const body = within(tree).getByText("Veri satırı").closest("details")!;
+    fireEvent.click(within(body).getByRole("button", { name: "Birim fiyat" }));
+    const props = screen.getByRole("group", { name: "Veri satırı › Birim fiyat" });
+    fireEvent.change(within(props).getByLabelText("Yatay hizalama"), { target: { value: "right" } });
+    fireEvent.click(within(props).getByRole("button", { name: "Alt" }));
+    const width = within(props).getByLabelText("Kalınlık (pt)");
+    fireEvent.change(width, { target: { value: "2" } });
+    fireEvent.blur(width);
+    fireEvent.change(within(props).getByLabelText("Sayı biçimi"), { target: { value: "currency" } });
+    const html = within(screen.getByRole("region", { name: "Baskı Tasarımcısı" })).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")!;
+    expect(html).toContain("border-bottom:2pt solid #0a192f;border-left:0");
+    expect(html).toContain("50 TRY");
+    fireEvent.click(screen.getByText("Tasarımı kaydet"));
+    await waitFor(() => expect(api.mock.calls.filter(call => call[2]?.method === "PUT")).toHaveLength(1));
+    expect(saved.salesOrderDesign?.rowsLayout?.cells?.price).toMatchObject({ edges: ["bottom"], align: "right", borderPt: 2, format: "currency" });
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Baskı Tasarımcısı" })).toBeNull());
+    fireEvent.click(await screen.findByText("Tasarımı düzenle"));
+    const reopened = screen.getByRole("navigation", { name: "Belge Yapısı" });
+    const reopenedBody = within(reopened).getByText("Veri satırı").closest("details")!;
+    fireEvent.click(within(reopenedBody).getByRole("button", { name: "Birim fiyat" }));
+    expect(within(screen.getByRole("group", { name: "Veri satırı › Birim fiyat" })).getByLabelText("Kalınlık (pt)")).toHaveProperty("value", "2");
+    fireEvent.click(within(reopened).getByRole("button", { name: "Belge Satırları" }));
+    fireEvent.click(screen.getByRole("button", { name: "Özel satır bölümünü kaldır" }));
+    const legacy = within(screen.getByRole("region", { name: "Baskı Tasarımcısı" })).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")!;
+    expect(legacy).not.toContain("nx-designed-rows");
+    expect(legacy).toContain("MM-10");
+    expect(api.mock.calls.filter(call => call[2]?.method === "PUT")).toHaveLength(1);
+  });
+
   it("lets users add a field anywhere on the sheet, use arrow keys and preview the same coordinates", async () => {
     api.mockResolvedValue({ kind: "sales-order", defaultTemplateId: null, templates: [] });
     render(<CommercePrintButton token="fixture" kind="sales-order" data={{ ...sample, orderDate: "2026-12-17" }} canManage />);
@@ -24,6 +101,7 @@ describe("commercial print", () => {
     fireEvent.click(await screen.findByText("Firma tasarımı oluştur"));
     expect(screen.queryByRole("button", { name: "Bölümler" })).toBeNull();
     expect(screen.queryByLabelText("Yerleşim biçimi")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Belge alanlarını aç"));
     fireEvent.click(screen.getByText("Genel toplam", {selector:".nx-print-design-palette button"}));
     fireEvent.click(screen.getByText("Sayfaya ekle"));
     const plane = screen.getByLabelText("Tam sayfa serbest yerleşim");
@@ -58,8 +136,14 @@ describe("commercial print", () => {
     fireEvent.click(await screen.findByText("Tasarımı düzenle"));
     const designer = await screen.findByRole("region", { name: "Baskı Tasarımcısı" });
     expect(designer.closest("dialog")).toBeNull();
-    fireEvent.click(within(designer).getByText("Kenar boşlukları"));
-    const margins = within(designer).getByRole("group", { name: "Kenar boşlukları (mm)" });
+    const toolbar = within(designer).getByLabelText("Tuval araçları");
+    expect(within(toolbar).getByLabelText("Sayfa boyutu")).toBeTruthy();
+    expect(within(toolbar).getByLabelText("Yön")).toBeTruthy();
+    expect(within(toolbar).queryByRole("group", { name: "Kenar boşlukları (mm)" })).toBeNull();
+    expect(within(toolbar).queryByRole("button", { name: "Çoklu seçim" })).toBeNull();
+    const inspector = within(designer).getByLabelText("Tasarım denetçisi");
+    expect(within(inspector).getByText("Sayfa Ayarları")).toBeTruthy();
+    const margins = within(inspector).getByRole("group", { name: "Kenar boşlukları (mm)" });
     for (const [label, value] of [["Üst", 18], ["Sağ", 15], ["Alt", 24], ["Sol", 7]] as const) {
       const input = within(margins).getByLabelText(label + " kenar (mm)");
       fireEvent.change(input, { target: { value: String(value) } });
@@ -68,6 +152,7 @@ describe("commercial print", () => {
     expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("@page{size:210mm 297mm;margin:18mm 15mm 24mm 7mm}");
     expect(document.querySelector(".workspace-view[data-nx-view='sales-order-document']")?.hasAttribute("hidden")).toBe(true);
     fireEvent.click(within(designer).getByLabelText("Belge başlığını seç"));
+    expect(within(inspector).queryByRole("group", { name: "Kenar boşlukları (mm)" })).toBeNull();
     const titlePanel = within(designer).getByRole("region", { name: "Baskı başlığı" });
     expect(within(designer).queryByText("Alan ekle")).toBeNull();
     expect(within(designer).queryByText("Satır alanları")).toBeNull();
@@ -76,6 +161,8 @@ describe("commercial print", () => {
     fireEvent.click(within(designer).getByLabelText("Tam sayfa serbest yerleşim"));
     expect(within(designer).queryByRole("region", { name: "Baskı başlığı" })).toBeNull();
     expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Atölye Siparişi");
+    expect(within(inspector).getByRole("group", { name: "Kenar boşlukları (mm)" })).toBeTruthy();
+    fireEvent.click(within(designer).getByLabelText("Belge alanlarını aç"));
     expect(within(designer).getByText("Alan ekle")).toBeTruthy();
     fireEvent.click(within(designer).getByRole("button", { name: /^Açıklama$/ }));
     fireEvent.click(within(designer).getByRole("button", { name: /^Baskıdan kaldır$/ }));
@@ -106,6 +193,17 @@ describe("commercial print", () => {
     fireEvent.click(within(alignmentTools).getByRole("button", { name: /^Sola hizala$/ }));
     const boxes = [paper.querySelector<HTMLElement>('[data-text-box="text-1"]'), paper.querySelector<HTMLElement>('[data-placed-field="documentNo"]')];
     expect(boxes.map(element => element?.style.left)).toEqual(["38%", "38%"]);
+    fireEvent.click(paper);
+    const sheet = paper.closest<HTMLElement>(".nx-print-whole-sheet")!;
+    Object.defineProperty(sheet, "setPointerCapture", { value: vi.fn(), configurable: true });
+    paper.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    fireEvent.pointerDown(paper, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 1, clientY: 1 });
+    fireEvent.pointerMove(paper, { pointerId: 1, pointerType: "mouse", clientX: 99, clientY: 99 });
+    fireEvent.pointerUp(paper, { pointerId: 1, pointerType: "mouse", clientX: 99, clientY: 99 });
+    expect(within(designer).getByRole("region", { name: "Çoklu alan hizalama" })).toBeTruthy();
+    expect(within(alignmentTools).getByRole("button", { name: "Sola hizala" })).toHaveProperty("disabled", false);
+    fireEvent.click(sheet); // Pointer capture targets the click after drag to the sheet.
+    expect(within(designer).getByRole("region", { name: "Çoklu alan hizalama" })).toBeTruthy();
     fireEvent.click(paper);
     expect(within(designer).queryByRole("region", { name: "Çoklu alan hizalama" })).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Özellikler"));

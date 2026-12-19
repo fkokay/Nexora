@@ -1,3 +1,5 @@
+import { validRowsLayout, type PrintRowsLayout } from "./printRowsLayout";
+
 export const salesOrderFields = {
   documentNo: "Belge no", documentDate: "Belge tarihi", customerName: "Müşteri",
   deliveryDate: "Teslim tarihi", project: "Proje", currency: "Para birimi",
@@ -44,6 +46,7 @@ export type SalesOrderDesign = {
   valueOnlyFields?: SalesOrderPageField[];
   textBoxes?: PrintTextBox[];
   companyTitle?: string;
+  rowsLayout?: PrintRowsLayout;
 };
 export const defaultPrintPaper: PrintPaper = { widthMm: 210, heightMm: 297 };
 export const defaultPrintMargins: Readonly<PrintMargins> = { topMm: 12, rightMm: 12, bottomMm: 12, leftMm: 12 };
@@ -143,7 +146,7 @@ export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
 export const salesOrderFieldIds = Object.keys(salesOrderFields) as SalesOrderField[];
 export const salesOrderColumnIds = Object.keys(baseSalesOrderColumns) as SalesOrderColumn[];
 const designKeys = ["version", "headerFields", "footerFields", "lineColumns"];
-const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle", "hiddenFields", "valueOnlyFields", "textBoxes"];
+const optionalKeys = ["positions", "pagePositions", "paper", "companyTitle", "hiddenFields", "valueOnlyFields", "textBoxes", "rowsLayout"];
 export const newSalesOrderDesign = (): SalesOrderDesign => ({ version: 1, headerFields: [], footerFields: [], lineColumns: [...salesOrderColumnIds] });
 
 export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
@@ -181,6 +184,7 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
   }
   return fields.length <= salesOrderFieldIds.length && new Set(fields).size === fields.length
     && fields.every(field => salesOrderFieldIds.includes(field))
+    && (!keys.includes("rowsLayout") || validRowsLayout(design.rowsLayout, design.lineColumns))
     && new Set(design.lineColumns).size === design.lineColumns.length &&
     design.lineColumns.every(column => Object.hasOwn(salesOrderColumns, column)) &&
     salesOrderColumnIds.every(column => design.lineColumns!.includes(column));

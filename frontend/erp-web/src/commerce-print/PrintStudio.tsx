@@ -1,6 +1,8 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, Undo2, X, type LucideIcon } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, Undo2, X, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
+import { RowsInspector, RowsTree, rowSelectionTitle, type RowsSelection } from "./PrintRowsInspector";
+import { defaultRowsLayout, type PrintRowsLayout, type RowPart } from "./printRowsLayout";
 import { PrintPaperControls } from "./PrintPaperControls";
 import { PrintPositionedField } from "./PrintPositionedField";
 import { alignPrintRectangles, distributePrintRectangles, clampPageRectangle, defaultPrintPaper, extraSalesOrderColumnIds, isExtraSalesOrderColumn, isRemovablePrintField, isSalesOrderBandField, isSalesOrderDesign, maxPrintTextBoxes, maxPrintTextLength, moveSalesOrderItem, newSalesOrderDesign, printAreaMm, printPaperMargins, salesOrderColumns, salesOrderPageFieldIds, salesOrderPageFields, printRectangleStyle,
@@ -20,6 +22,12 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const clampOnPaper = (rect: PrintRectangle) => clampPageRectangle(rect, paper);
   const rulerTicks = (dimension: number) => Array.from({ length: 5 }, (_, index) => Math.round(dimension * index / 4) / 10);
   const [rowSelected, setRowSelected] = useState(false);
+  const [rowsTarget, setRowsTarget] = useState<RowsSelection>({ kind: "section" });
+  const [rowsTreeOpen, setRowsTreeOpen] = useState(true);
+  const [rowsGeometry, setRowsGeometry] = useState<PrintRectangle | null>(null);
+  const [rowCellBoxes, setRowCellBoxes] = useState<{ rect: PrintRectangle; part: RowPart; column: SalesOrderColumn; occurrence: number }[]>([]);
+  const columnDrag = useRef<{ pointerId: number; at: number; unitsPerPixel: number } | null>(null);
+  const rowDrag = useRef<{ id: number; x: number; y: number; scale: number; width: number; resize: boolean } | null>(null);
   const [multiMode, setMultiMode] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<string[]>([]);
   const clearGroup = () => { setMultiMode(false); setSelectedGroup([]); };
@@ -30,7 +38,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const [column, setColumn] = useState<SalesOrderColumn>("item");
   const [preview, setPreview] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
-  const [inspector, setInspector] = useState<"properties" | "fields">("fields");
+  const [inspector, setInspector] = useState<"properties" | "fields">("properties");
   const selectField = (next: SalesOrderPageField | null) => {
     clearGroup(); setField(next); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
   };
@@ -46,6 +54,9 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView?.({ block: "nearest" });
     });
+  };
+  const selectRowsTarget = (target: RowsSelection) => {
+    setPreview(false); setRowsTarget(target); selectRows();
   };
   const [backdropFields, setBackdropFields] = useState<Partial<Record<SalesOrderPageField, PrintRectangle>>>({});
   const [backdropLock, setBackdropLock] = useState<PrintRectangle | null>(null);
@@ -280,6 +291,76 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     patch({ ...design, lineColumns: moveSalesOrderItem(design.lineColumns, id, before) }, `${salesOrderColumns[id]} sütunu taşındı.`);
     setColumn(id); selectRows();
   };
+  const setRowsLayout = (rowsLayout: PrintRowsLayout) => patch({ ...design, rowsLayout }, "Belge satırları güncellendi.");
+  const removeRowsLayout = () => {
+    const next = { ...design };
+    delete next.rowsLayout;
+    patch(next, "Standart belge tablosuna dönüldü.");
+    setRowSelected(false); setInspector("properties");
+  };
+  const removeColumn = (id: SalesOrderColumn) => {
+    const next = { ...design, lineColumns: design.lineColumns.filter(item => item !== id) };
+    if (next.rowsLayout) {
+      const layout = { ...next.rowsLayout, headers: { ...next.rowsLayout.headers }, cells: { ...next.rowsLayout.cells }, weights: { ...next.rowsLayout.weights } };
+      delete layout.headers[id]; delete layout.cells[id]; delete layout.weights[id];
+      next.rowsLayout = layout;
+    }
+    patch(next, salesOrderColumns[id] + " sütunu kaldırıldı.");
+    if (column === id) setColumn("item");
+    if (rowsTarget.kind === "cell" && rowsTarget.column === id) setRowsTarget({ kind: "table" });
+  };
+  const shownWidth = (column: SalesOrderColumn) => design.rowsLayout?.weights?.[column] ?? (column === "item" ? 40 : 15);
+  const headerColumns = rowCellBoxes.filter(cell => cell.part === "header").map(cell => cell.column);
+  const resizeColumns = (left: SalesOrderColumn, right: SalesOrderColumn, delta: number) => {
+    const layout = design.rowsLayout;
+    if (!layout || disabled) return;
+    const first = shownWidth(left), second = shownWidth(right);
+    const step = Math.max(1 - first, second - 100, Math.min(100 - first, second - 1, delta));
+    if (step) setRowsLayout({ ...layout, weights: { ...layout.weights, [left]: first + step, [right]: second - step } });
+  };
+  const columnGesture = (left: SalesOrderColumn, right: SalesOrderColumn) => ({
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      const width = (planeRef.current?.getBoundingClientRect().width ?? 0) * (rowsGeometry?.width ?? 0) * 0.0093;
+      if (disabled || event.button !== 0 || !width) return;
+      event.stopPropagation();
+      columnDrag.current = { pointerId: event.pointerId, at: event.clientX,
+        unitsPerPixel: headerColumns.reduce((total, col) => total + shownWidth(col), 0) / width };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
+      const start = columnDrag.current;
+      if (!start || start.pointerId !== event.pointerId) return;
+      columnDrag.current = null;
+      resizeColumns(left, right, Math.round((event.clientX - start.at) * start.unitsPerPixel));
+    },
+    onPointerCancel: () => { columnDrag.current = null; },
+  });
+  const handleRowsGesture = (resize: boolean) => ({
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      const bounds = planeRef.current?.getBoundingClientRect();
+      if (event.button !== 0 || disabled || !bounds?.width) return;
+      event.stopPropagation();
+      rowDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, width: bounds.width, scale: area.widthMm / bounds.width, resize };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
+      const start = rowDrag.current, layout = design.rowsLayout;
+      if (!start || start.id !== event.pointerId || disabled || !layout) return;
+      rowDrag.current = null;
+      const dx = Math.round(100 * (event.clientX - start.x) / start.width);
+      const dy = Math.round((event.clientY - start.y) * start.scale);
+      selectRowsTarget({ kind: start.resize ? "table" : "section" });
+      if (start.resize) {
+        const width = Math.max(30, Math.min(100 - layout.x, layout.width + dx));
+        if (width !== layout.width) setRowsLayout({ ...layout, width });
+      } else {
+        const x = Math.max(0, Math.min(70, 100 - layout.width, layout.x + dx));
+        const offsetMm = Math.max(0, Math.min(40, layout.offsetMm + dy));
+        if (x !== layout.x || offsetMm !== layout.offsetMm) setRowsLayout({ ...layout, x, offsetMm });
+      }
+    },
+    onPointerCancel: () => { rowDrag.current = null; },
+  });
   const dragProps = (item: DragItem) => ({
     draggable: !disabled,
     onDragStart: (event: DragEvent) => {
@@ -467,6 +548,28 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     const table = doc.querySelector("[data-editor-columns]");
     setBackdropFields(positions);
     setBackdropColumns(table ? toRect(table.getBoundingClientRect()) : null);
+    const designedTable = doc.querySelector("[data-editor-table]");
+    const overlayRect = (box: DOMRect): PrintRectangle | null => {
+      const x = Math.max(0, (box.left - left) * 100 / width), y = Math.max(0, (box.top - top) * 100 / height);
+      const w = Math.min(100 - x, box.width * 100 / width), h = Math.min(100 - y, box.height * 100 / height);
+      return w > 0 && h > 0 ? { x, y, width: w, height: h } : null;
+    };
+    setRowsGeometry(designedTable ? overlayRect(designedTable.getBoundingClientRect()) : null);
+    setRowCellBoxes(designedTable ? Array.from(designedTable.querySelectorAll<HTMLElement>("[data-print-cell]")).flatMap((cell, occurrence) => {
+      const column = cell.dataset.printCell as SalesOrderColumn;
+      const part = cell.dataset.printPart as RowPart;
+      const rect = overlayRect(cell.getBoundingClientRect());
+      return rect && Object.hasOwn(salesOrderColumns, column) && (part === "header" || part === "body") ? [{ rect, part, column, occurrence }] : [];
+    }) : []);
+
+  };
+  const changePaper = (paper: SalesOrderDesign["paper"]) => {
+    const next = { ...design };
+    if (paper) next.paper = paper; else delete next.paper;
+    if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
+      .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
+    if (design.textBoxes) next.textBoxes = design.textBoxes.map(box => ({ ...box, position: clampPageRectangle(box.position, paper) }));
+    patch(next, "Sayfa ayarları güncellendi.");
   };
   const pageCanvas = <div className="nx-print-paper nx-print-whole-sheet" ref={sheetRef}
     onPointerDown={beginSelectionDrag} onPointerMove={updateSelectionDrag} onPointerUp={finishSelectionDrag}
@@ -497,11 +600,36 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         onClick={() => setStatus("Taslak, iptal veya geçersizlik uyarısı korunur ve taşınamaz.")}>
         <LockKeyhole size={11} aria-hidden="true" />
       </button>}
-      {backdropColumns && <button type="button" className="nx-print-backdrop-columns" aria-label="Satır düzenini aç" aria-pressed={rowSelected}
+      {!design.rowsLayout && backdropColumns && <button type="button" className="nx-print-backdrop-columns" aria-label="Satır düzenini aç" aria-pressed={rowSelected}
         style={printRectangleStyle(backdropColumns)} disabled={disabled}
         {...dropProps("column", "columns", item => { if (item.kind === "column") moveColumn(item.id, null); })} onClick={() => {
           selectRows(true);
         }} />}
+      {design.rowsLayout && rowsGeometry && <>
+        {rowSelected && <span className="nx-print-rows-outline" style={printRectangleStyle(rowsGeometry)} aria-hidden="true" />}
+        <button type="button" className="nx-print-rows-handle" aria-label="Belge Satırları bölümünü taşı" disabled={disabled}
+          style={{ left: rowsGeometry.x + "%", top: rowsGeometry.y + "%" }} {...handleRowsGesture(false)}
+          onClick={() => selectRowsTarget({ kind: "section" })}><GripVertical size={12} aria-hidden="true" /></button>
+        {rowSelected && <button type="button" className="nx-print-rows-handle is-resize" aria-label="Belge Satırları tablosunu boyutlandır" disabled={disabled}
+          style={{ left: (rowsGeometry.x + rowsGeometry.width) + "%", top: rowsGeometry.y + "%" }} {...handleRowsGesture(true)}
+          onClick={() => selectRowsTarget({ kind: "table" })} />}
+        {rowSelected && rowCellBoxes.filter(cell => cell.part === "header").slice(0, -1).map((cell, index) => {
+          const neighbor = headerColumns[index + 1];
+          return <button type="button" key={"divider-" + cell.column} className="nx-print-column-handle"
+            aria-label={salesOrderColumns[cell.column] + " sütun genişliğini değiştir"} disabled={disabled}
+            style={{ left: (cell.rect.x + cell.rect.width) + "%", top: cell.rect.y + "%", height: cell.rect.height + "%" }}
+            {...columnGesture(cell.column, neighbor)} onKeyDown={event => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+              event.preventDefault();
+              resizeColumns(cell.column, neighbor, event.key === "ArrowRight" ? 1 : -1);
+            }} />;
+        })}
+        {rowCellBoxes.map(cell => <button key={cell.occurrence} type="button" className="nx-print-row-cell-target"
+          aria-label={rowSelectionTitle({ kind: "cell", part: cell.part, column: cell.column })}
+          aria-pressed={rowSelected && rowsTarget.kind === "cell" && rowsTarget.part === cell.part && rowsTarget.column === cell.column}
+          disabled={disabled} style={printRectangleStyle(cell.rect)}
+          onClick={() => selectRowsTarget({ kind: "cell", part: cell.part, column: cell.column })} />)}
+      </>}
       {pageFields.map(id => {
         if (isRemovablePrintField(id) && design.hiddenFields?.includes(id)) return null;
         const saved = design.pagePositions?.[id];
@@ -525,14 +653,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   </div>;
   return <>
     <div className="nx-print-studio-toolbar" aria-label="Tuval araçları">
-      <PrintPaperControls paper={design.paper} disabled={disabled} onChange={paper => {
-        const next = { ...design };
-        if (paper) next.paper = paper; else delete next.paper;
-        if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
-          .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
-        if (design.textBoxes) next.textBoxes = design.textBoxes.map(box => ({ ...box, position: clampPageRectangle(box.position, paper) }));
-        patch(next, "Sayfa ayarları güncellendi.");
-      }} />
+      <PrintPaperControls paper={design.paper} disabled={disabled} onChange={changePaper} />
       <div className="nx-print-zoom-group">
         <button type="button" aria-label="Uzaklaştır" disabled={zoom === 50 || preview} onClick={() => setZoom(Math.max(50, (zoom ?? 100) - 25))}><Minus size={14} aria-hidden="true" /></button>
         <select aria-label="Yakınlaştırma" value={zoom ?? "fit"} disabled={preview} onChange={event => setZoom(event.target.value === "fit" ? null : Number(event.target.value))}>
@@ -540,13 +661,6 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         </select>
         <button type="button" aria-label="Yakınlaştır" disabled={zoom === 150 || preview} onClick={() => setZoom(Math.min(150, (zoom ?? 100) + 25))}><Plus size={14} aria-hidden="true" /></button>
       </div>
-      <button type="button" aria-pressed={multiMode} disabled={disabled || preview}
-        onClick={() => {
-          if (multiMode) { selectField(null); return; }
-          const selected = field ?? selectedTextBox;
-          setSelectedGroup(current => current.length ? current : selected ? [selected] : []);
-          setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
-        }}><MousePointer2 size={14} aria-hidden="true" /> Çoklu seçim</button>
       <button type="button" className="secondary" disabled={disabled || !canUndo} title="Son tasarım değişikliğini geri al"
         onClick={() => { onUndo(); setStatus("Son tasarım değişikliği geri alındı."); }}>
         <Undo2 size={15} aria-hidden="true" /> Geri Al
@@ -568,17 +682,34 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <div className="nx-print-mode-group" aria-label="Görünüm"><button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>Tasarım</button>
         <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}><Eye size={14} aria-hidden="true" /> Önizleme</button></div>
     </div>
-    <aside className="nx-print-toolbox" aria-label="Tasarım araçları">
+    <aside className={"nx-print-toolbox" + (design.rowsLayout && rowsTreeOpen && !preview ? " has-tree" : "")} aria-label="Tasarım araçları">
+      <div className="nx-print-toolbox-icons">
       <button type="button" title="Belge başlığını düzenle" aria-label="Belge başlığını seç" aria-pressed={field === "documentTitle"} onClick={() => { setPreview(false); editPrintTitle(); }}><FileText size={19} aria-hidden="true" /></button>
-      <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" aria-pressed={rowSelected} onClick={() => { setPreview(false); selectRows(true); }}><TableProperties size={19} aria-hidden="true" /></button>
+      <button type="button" title="Satır sütunları" aria-label="Satır sütunlarını seç" aria-pressed={rowSelected} onClick={() => { setPreview(false); setRowsTarget({ kind: "table" }); selectRows(true); }}><TableProperties size={19} aria-hidden="true" /></button>
       <button type="button" title="Belge alanları" aria-label="Belge alanlarını aç" onClick={() => { setPreview(false); selectField(null); }}><Database size={19} aria-hidden="true" /></button>
+      <button type="button" title={design.rowsLayout ? "Belge Yapısı" : "Belge Satırları bölümü ekle"} disabled={disabled}
+        aria-label={design.rowsLayout ? "Belge Yapısını aç veya kapat" : "Belge Satırları bölümü ekle"}
+        aria-pressed={design.rowsLayout ? rowsTreeOpen : undefined}
+        onClick={() => {
+          if (design.rowsLayout) { setPreview(false); setRowsTreeOpen(open => !open); }
+          else { setRowsLayout({ ...defaultRowsLayout }); setRowsTreeOpen(true); selectRowsTarget({ kind: "section" }); }
+        }}>{design.rowsLayout ? <TableProperties size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}</button>
+      </div>
+      {design.rowsLayout && rowsTreeOpen && !preview && <RowsTree columns={design.lineColumns} selected={rowSelected ? rowsTarget : null} onSelect={selectRowsTarget} />}
     </aside>
-    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali" onClick={event => {
+    <section className="nx-print-design-canvas" aria-label="Tasarım tuvali" onKeyDown={event => {
+      if (event.key !== "Escape" || !rowSelected || !design.rowsLayout) return;
+      if (rowsTarget.kind === "cell") selectRowsTarget({ kind: "row", part: rowsTarget.part });
+      else if (rowsTarget.kind === "row") selectRowsTarget({ kind: "table" });
+      else if (rowsTarget.kind === "table") selectRowsTarget({ kind: "section" });
+      else { selectField(null); setInspector("properties"); }
+      event.preventDefault(); event.stopPropagation();
+    }} onClick={event => {
       if (preview || (!field && !rowSelected && !currentTextBox && !multiMode && !selectedGroup.length) || !(event.target instanceof Element)) return;
       const target = event.target;
       if (target === event.currentTarget
         || target.matches(".nx-print-paper-scroll,.nx-print-artboard,.nx-print-whole-sheet,.nx-print-full-plane")
-        || target.closest(".nx-print-ruler")) selectField(null);
+        || target.closest(".nx-print-ruler")) { selectField(null); setInspector("properties"); }
     }}>
       <div className="nx-print-paper-scroll" hidden={preview}>
         <div className="nx-print-artboard" style={{ width: zoom === null
@@ -595,7 +726,13 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <div className="nx-print-design-palette" ref={fieldInspectorRef} hidden={inspector !== "fields"}>{fields}</div>
       <div className="nx-print-studio-properties" hidden={inspector !== "properties"}>
       <h3>Özellikler</h3>
-      {rowSelected && <details ref={rowDetailsRef} className="nx-print-inspector-group" open>
+      {!rowSelected && !field && !currentTextBox && !selectedGroup.length && <details className="nx-print-inspector-group" open>
+        <summary>Sayfa Ayarları</summary>
+        <PrintPaperControls paper={design.paper} disabled={disabled} onChange={changePaper} section="margins" />
+      </details>}
+      {rowSelected && design.rowsLayout && <RowsInspector key={rowSelectionTitle(rowsTarget)} layout={design.rowsLayout} selected={rowsTarget}
+        disabled={disabled} change={setRowsLayout} remove={removeRowsLayout} />}
+      {rowSelected && (!design.rowsLayout || rowsTarget.kind === "table") && <details ref={rowDetailsRef} className="nx-print-inspector-group" open>
         <summary>Satır düzeni</summary>
         <div className="nx-print-column-manager">
           <h4>Yazdırılan sütunlar <span>{design.lineColumns.length}</span></h4>
@@ -614,10 +751,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
                 <div className="nx-print-column-actions">
                   <button type="button" disabled={disabled || index === 0} aria-label={label + " sütununu sola taşı"} title="Sola taşı" onClick={() => moveColumn(id, design.lineColumns[index - 1])}><ChevronUp size={14} aria-hidden="true" /></button>
                   <button type="button" disabled={disabled || index === design.lineColumns.length - 1} aria-label={label + " sütununu sağa taşı"} title="Sağa taşı" onClick={() => moveColumn(id, design.lineColumns[index + 2] ?? null)}><ChevronDown size={14} aria-hidden="true" /></button>
-                  {isExtraSalesOrderColumn(id) && <button type="button" disabled={disabled} aria-label={label + " sütununu kaldır"} title="Kaldır" onClick={() => {
-                    patch({ ...design, lineColumns: design.lineColumns.filter(item => item !== id) }, label + " sütunu kaldırıldı.");
-                    if (column === id) setColumn("item");
-                  }}><X size={14} aria-hidden="true" /></button>}
+                  {isExtraSalesOrderColumn(id) && <button type="button" disabled={disabled} aria-label={label + " sütununu kaldır"} title="Kaldır" onClick={() => removeColumn(id)}><X size={14} aria-hidden="true" /></button>}
                 </div>
               </li>;
             })}
@@ -639,10 +773,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
           setColumn("item"); setStatus("Alanlar ve sütunlar standart düzene döndü.");
         }}>Alan ve sütunları sıfırla</button>
       </details>}
-      <details className="nx-print-inspector-group" open><summary>Firma tasarımı</summary>{properties}</details>
+      <details className="nx-print-inspector-group" hidden={rowSelected && !!design.rowsLayout} open><summary>Firma tasarımı</summary>{properties}</details>
       </div>
       <div className="nx-print-inspector-switch" aria-label="Denetçi bölümleri">
-        <button type="button" title="Özellikler" aria-label="Özellikler" aria-pressed={inspector === "properties"} onClick={() => setInspector("properties")}><Settings2 size={18} aria-hidden="true" /></button>
+        <button type="button" title="Özellikler" aria-label="Özellikler" aria-pressed={inspector === "properties"} onClick={() => setInspector(field || currentTextBox || selectedGroup.length ? "fields" : "properties")}><Settings2 size={18} aria-hidden="true" /></button>
         <button type="button" title="Belge alanları" aria-label="Belge alanları" aria-pressed={inspector === "fields"} onClick={() => selectField(null)}><Database size={18} aria-hidden="true" /></button>
       </div>
     </aside>
@@ -650,9 +784,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[type="submit"]');
       const form = button?.form;
       const group = form?.closest("details");
-      if (!form || (inspector === "properties" && group?.open)) return;
+      if (!form || (inspector === "properties" && group?.open && !group.hidden)) return;
       event.preventDefault();
       setInspector("properties");
+      if (rowSelected && design.rowsLayout) setRowSelected(false);
       if (group) group.open = true;
       requestAnimationFrame(() => form.requestSubmit());
     }}><p role="status">{status || "Yalnızca firmanın satış siparişi baskı tasarımı değiştirilir."}</p><div>{actions}</div></footer>

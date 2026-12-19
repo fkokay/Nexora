@@ -18,13 +18,11 @@ function Measure({ label, value, onChange, disabled, min = 100, max = 594 }: { l
     }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} /></label>;
 }
 
-export function PrintPaperControls({ paper, onChange, disabled }: { paper: PrintPaper | undefined; onChange: (value: PrintPaper | undefined) => void; disabled: boolean }) {
+export function PrintPaperControls({ paper, onChange, disabled, section = "size" }: { paper: PrintPaper | undefined; onChange: (value: PrintPaper | undefined) => void; disabled: boolean; section?: "size" | "margins" }) {
   const id = useId();
   const actual = paper ?? defaultPrintPaper;
   const margins = printPaperMargins(actual);
-  const [marginsOpen, setMarginsOpen] = useState(false);
   const [sizeError, setSizeError] = useState("");
-  const marginsId = useId();
   const direction = actual.widthMm > actual.heightMm ? "landscape" : "portrait";
   const preset = (Object.keys(printPaperSizes) as PaperKind[]).find(key => {
     const expected = dimensions(key, direction);
@@ -41,6 +39,13 @@ export function PrintPaperControls({ paper, onChange, disabled }: { paper: Print
   };
   const setMargin = (side: keyof PrintMargins, value: number) => update({ ...actual, margins: { ...margins, [side]: value } });
   const max = (dimension: number, opposite: number) => Math.min(maximumPrintMarginMm, dimension - opposite - minimumPrintableMm);
+  if (section === "margins") return <fieldset className="nx-print-margins" disabled={disabled} aria-label="Kenar boşlukları (mm)">
+      <Measure label="Üst kenar (mm)" value={margins.topMm} onChange={value => setMargin("topMm", value)} min={0} max={max(actual.heightMm, margins.bottomMm)} disabled={disabled} />
+      <Measure label="Sağ kenar (mm)" value={margins.rightMm} onChange={value => setMargin("rightMm", value)} min={0} max={max(actual.widthMm, margins.leftMm)} disabled={disabled} />
+      <Measure label="Alt kenar (mm)" value={margins.bottomMm} onChange={value => setMargin("bottomMm", value)} min={0} max={max(actual.heightMm, margins.topMm)} disabled={disabled} />
+      <Measure label="Sol kenar (mm)" value={margins.leftMm} onChange={value => setMargin("leftMm", value)} min={0} max={max(actual.widthMm, margins.rightMm)} disabled={disabled} />
+      <button type="button" onClick={() => update({ widthMm: actual.widthMm, heightMm: actual.heightMm })}>12 mm’ye dön</button>
+  </fieldset>;
   return <fieldset className="nx-print-page-controls" disabled={disabled} aria-label="Sayfa ayarları">
     <label htmlFor={id}>Sayfa boyutu</label>
     <select id={id} value={current} onChange={event => {
@@ -59,15 +64,6 @@ export function PrintPaperControls({ paper, onChange, disabled }: { paper: Print
       <Measure label="Yükseklik (mm)" value={actual.heightMm} disabled={disabled} onChange={heightMm => update({ ...actual, heightMm })} />
     </>}
     <output>{actual.widthMm} × {actual.heightMm} mm</output>
-    <button type="button" className="secondary nx-print-margins-toggle" aria-expanded={marginsOpen} aria-controls={marginsId}
-      onClick={() => setMarginsOpen(open => !open)}>Kenar boşlukları</button>
-    {marginsOpen && <div className="nx-print-margins" id={marginsId} role="group" aria-label="Kenar boşlukları (mm)">
-      <Measure label="Üst kenar (mm)" value={margins.topMm} onChange={value => setMargin("topMm", value)} min={0} max={max(actual.heightMm, margins.bottomMm)} disabled={disabled} />
-      <Measure label="Sağ kenar (mm)" value={margins.rightMm} onChange={value => setMargin("rightMm", value)} min={0} max={max(actual.widthMm, margins.leftMm)} disabled={disabled} />
-      <Measure label="Alt kenar (mm)" value={margins.bottomMm} onChange={value => setMargin("bottomMm", value)} min={0} max={max(actual.heightMm, margins.topMm)} disabled={disabled} />
-      <Measure label="Sol kenar (mm)" value={margins.leftMm} onChange={value => setMargin("leftMm", value)} min={0} max={max(actual.widthMm, margins.rightMm)} disabled={disabled} />
-      <button type="button" onClick={() => update({ widthMm: actual.widthMm, heightMm: actual.heightMm })}>12 mm’ye dön</button>
-    </div>}
     {sizeError && <span role="status" className="nx-print-paper-warning">{sizeError}</span>}
   </fieldset>;
 }
