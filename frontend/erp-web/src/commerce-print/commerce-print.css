@@ -283,10 +283,10 @@
 
 #root .nx-print-title-actions .nx-print-title-reset { border-color:transparent; background:transparent; color:var(--nx-muted); }
 
-#root .nx-print-page-controls .nx-print-margins-toggle { min-height:30px; padding:4px 8px; font-size:12px; }
-.nx-print-margins { display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:end; gap:6px 10px; min-width:0; padding-block:6px; border-top:1px solid var(--nx-line); }
-.nx-print-margins label { display:grid; gap:3px; }
-#root .nx-print-margins input { width:72px; height:30px; min-height:30px; font-size:12px; padding-block:3px; }
+.nx-print-margins { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; margin:0; padding:8px 0 0; border:0; }
+.nx-print-margins label { display:grid; gap:3px; min-width:0; font-size:12px; }
+#root .nx-print-margins input { width:100%; min-width:0; height:30px; min-height:30px; font-size:12px; padding-block:3px; }
+#root .nx-print-margins button { grid-column:1 / -1; justify-self:start; }
 .nx-print-paper-warning { flex-basis:100%; }
 
 .nx-print-delete-field { display:inline-flex; align-items:center; gap:4px; }

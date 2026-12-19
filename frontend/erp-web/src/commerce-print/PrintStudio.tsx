@@ -1,4 +1,4 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, MousePointer2, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, Undo2, X, type LucideIcon } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, AlignStartHorizontal, AlignStartVertical, ArrowLeft, ChevronDown, ChevronUp, Database, Eye, FileText, GripVertical, LockKeyhole, Minus, Plus, Settings2, TableProperties, Trash2, Type, Undo2, X, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { buildCommercePrintHtml, canPlaceCopyNotice, salesOrderLineValue, salesOrderPageFieldValue, type PrintTemplate, type PrintableDocument } from "./commercePrint";
 import { PrintPaperControls } from "./PrintPaperControls";
@@ -30,7 +30,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   const [column, setColumn] = useState<SalesOrderColumn>("item");
   const [preview, setPreview] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
-  const [inspector, setInspector] = useState<"properties" | "fields">("fields");
+  const [inspector, setInspector] = useState<"properties" | "fields">("properties");
   const selectField = (next: SalesOrderPageField | null) => {
     clearGroup(); setField(next); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
   };
@@ -468,6 +468,14 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
     setBackdropFields(positions);
     setBackdropColumns(table ? toRect(table.getBoundingClientRect()) : null);
   };
+  const changePaper = (paper: SalesOrderDesign["paper"]) => {
+    const next = { ...design };
+    if (paper) next.paper = paper; else delete next.paper;
+    if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
+      .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
+    if (design.textBoxes) next.textBoxes = design.textBoxes.map(box => ({ ...box, position: clampPageRectangle(box.position, paper) }));
+    patch(next, "Sayfa ayarları güncellendi.");
+  };
   const pageCanvas = <div className="nx-print-paper nx-print-whole-sheet" ref={sheetRef}
     onPointerDown={beginSelectionDrag} onPointerMove={updateSelectionDrag} onPointerUp={finishSelectionDrag}
     onPointerCancel={cancelSelectionDrag} onLostPointerCapture={cancelSelectionDrag}
@@ -525,14 +533,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
   </div>;
   return <>
     <div className="nx-print-studio-toolbar" aria-label="Tuval araçları">
-      <PrintPaperControls paper={design.paper} disabled={disabled} onChange={paper => {
-        const next = { ...design };
-        if (paper) next.paper = paper; else delete next.paper;
-        if (design.pagePositions) next.pagePositions = Object.fromEntries(Object.entries(design.pagePositions)
-          .map(([key, rect]) => [key, clampPageRectangle(rect, paper)]));
-        if (design.textBoxes) next.textBoxes = design.textBoxes.map(box => ({ ...box, position: clampPageRectangle(box.position, paper) }));
-        patch(next, "Sayfa ayarları güncellendi.");
-      }} />
+      <PrintPaperControls paper={design.paper} disabled={disabled} onChange={changePaper} />
       <div className="nx-print-zoom-group">
         <button type="button" aria-label="Uzaklaştır" disabled={zoom === 50 || preview} onClick={() => setZoom(Math.max(50, (zoom ?? 100) - 25))}><Minus size={14} aria-hidden="true" /></button>
         <select aria-label="Yakınlaştırma" value={zoom ?? "fit"} disabled={preview} onChange={event => setZoom(event.target.value === "fit" ? null : Number(event.target.value))}>
@@ -540,13 +541,6 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
         </select>
         <button type="button" aria-label="Yakınlaştır" disabled={zoom === 150 || preview} onClick={() => setZoom(Math.min(150, (zoom ?? 100) + 25))}><Plus size={14} aria-hidden="true" /></button>
       </div>
-      <button type="button" aria-pressed={multiMode} disabled={disabled || preview}
-        onClick={() => {
-          if (multiMode) { selectField(null); return; }
-          const selected = field ?? selectedTextBox;
-          setSelectedGroup(current => current.length ? current : selected ? [selected] : []);
-          setMultiMode(true); setField(null); setSelectedTextBox(null); setRowSelected(false); setInspector("fields");
-        }}><MousePointer2 size={14} aria-hidden="true" /> Çoklu seçim</button>
       <button type="button" className="secondary" disabled={disabled || !canUndo} title="Son tasarım değişikliğini geri al"
         onClick={() => { onUndo(); setStatus("Son tasarım değişikliği geri alındı."); }}>
         <Undo2 size={15} aria-hidden="true" /> Geri Al
@@ -578,7 +572,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       const target = event.target;
       if (target === event.currentTarget
         || target.matches(".nx-print-paper-scroll,.nx-print-artboard,.nx-print-whole-sheet,.nx-print-full-plane")
-        || target.closest(".nx-print-ruler")) selectField(null);
+        || target.closest(".nx-print-ruler")) { selectField(null); setInspector("properties"); }
     }}>
       <div className="nx-print-paper-scroll" hidden={preview}>
         <div className="nx-print-artboard" style={{ width: zoom === null
@@ -595,6 +589,10 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <div className="nx-print-design-palette" ref={fieldInspectorRef} hidden={inspector !== "fields"}>{fields}</div>
       <div className="nx-print-studio-properties" hidden={inspector !== "properties"}>
       <h3>Özellikler</h3>
+      {!rowSelected && !field && !currentTextBox && !selectedGroup.length && <details className="nx-print-inspector-group" open>
+        <summary>Sayfa Ayarları</summary>
+        <PrintPaperControls paper={design.paper} disabled={disabled} onChange={changePaper} section="margins" />
+      </details>}
       {rowSelected && <details ref={rowDetailsRef} className="nx-print-inspector-group" open>
         <summary>Satır düzeni</summary>
         <div className="nx-print-column-manager">
@@ -642,7 +640,7 @@ export function PrintStudio({ template, record, disabled, onChange, onTitleChang
       <details className="nx-print-inspector-group" open><summary>Firma tasarımı</summary>{properties}</details>
       </div>
       <div className="nx-print-inspector-switch" aria-label="Denetçi bölümleri">
-        <button type="button" title="Özellikler" aria-label="Özellikler" aria-pressed={inspector === "properties"} onClick={() => setInspector("properties")}><Settings2 size={18} aria-hidden="true" /></button>
+        <button type="button" title="Özellikler" aria-label="Özellikler" aria-pressed={inspector === "properties"} onClick={() => setInspector(field || currentTextBox || selectedGroup.length ? "fields" : "properties")}><Settings2 size={18} aria-hidden="true" /></button>
         <button type="button" title="Belge alanları" aria-label="Belge alanları" aria-pressed={inspector === "fields"} onClick={() => selectField(null)}><Database size={18} aria-hidden="true" /></button>
       </div>
     </aside>

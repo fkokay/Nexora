@@ -24,6 +24,7 @@ describe("commercial print", () => {
     fireEvent.click(await screen.findByText("Firma tasarımı oluştur"));
     expect(screen.queryByRole("button", { name: "Bölümler" })).toBeNull();
     expect(screen.queryByLabelText("Yerleşim biçimi")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Belge alanlarını aç"));
     fireEvent.click(screen.getByText("Genel toplam", {selector:".nx-print-design-palette button"}));
     fireEvent.click(screen.getByText("Sayfaya ekle"));
     const plane = screen.getByLabelText("Tam sayfa serbest yerleşim");
@@ -58,8 +59,14 @@ describe("commercial print", () => {
     fireEvent.click(await screen.findByText("Tasarımı düzenle"));
     const designer = await screen.findByRole("region", { name: "Baskı Tasarımcısı" });
     expect(designer.closest("dialog")).toBeNull();
-    fireEvent.click(within(designer).getByText("Kenar boşlukları"));
-    const margins = within(designer).getByRole("group", { name: "Kenar boşlukları (mm)" });
+    const toolbar = within(designer).getByLabelText("Tuval araçları");
+    expect(within(toolbar).getByLabelText("Sayfa boyutu")).toBeTruthy();
+    expect(within(toolbar).getByLabelText("Yön")).toBeTruthy();
+    expect(within(toolbar).queryByRole("group", { name: "Kenar boşlukları (mm)" })).toBeNull();
+    expect(within(toolbar).queryByRole("button", { name: "Çoklu seçim" })).toBeNull();
+    const inspector = within(designer).getByLabelText("Tasarım denetçisi");
+    expect(within(inspector).getByText("Sayfa Ayarları")).toBeTruthy();
+    const margins = within(inspector).getByRole("group", { name: "Kenar boşlukları (mm)" });
     for (const [label, value] of [["Üst", 18], ["Sağ", 15], ["Alt", 24], ["Sol", 7]] as const) {
       const input = within(margins).getByLabelText(label + " kenar (mm)");
       fireEvent.change(input, { target: { value: String(value) } });
@@ -68,6 +75,7 @@ describe("commercial print", () => {
     expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("@page{size:210mm 297mm;margin:18mm 15mm 24mm 7mm}");
     expect(document.querySelector(".workspace-view[data-nx-view='sales-order-document']")?.hasAttribute("hidden")).toBe(true);
     fireEvent.click(within(designer).getByLabelText("Belge başlığını seç"));
+    expect(within(inspector).queryByRole("group", { name: "Kenar boşlukları (mm)" })).toBeNull();
     const titlePanel = within(designer).getByRole("region", { name: "Baskı başlığı" });
     expect(within(designer).queryByText("Alan ekle")).toBeNull();
     expect(within(designer).queryByText("Satır alanları")).toBeNull();
@@ -76,6 +84,8 @@ describe("commercial print", () => {
     fireEvent.click(within(designer).getByLabelText("Tam sayfa serbest yerleşim"));
     expect(within(designer).queryByRole("region", { name: "Baskı başlığı" })).toBeNull();
     expect(within(designer).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Atölye Siparişi");
+    expect(within(inspector).getByRole("group", { name: "Kenar boşlukları (mm)" })).toBeTruthy();
+    fireEvent.click(within(designer).getByLabelText("Belge alanlarını aç"));
     expect(within(designer).getByText("Alan ekle")).toBeTruthy();
     fireEvent.click(within(designer).getByRole("button", { name: /^Açıklama$/ }));
     fireEvent.click(within(designer).getByRole("button", { name: /^Baskıdan kaldır$/ }));
@@ -106,6 +116,17 @@ describe("commercial print", () => {
     fireEvent.click(within(alignmentTools).getByRole("button", { name: /^Sola hizala$/ }));
     const boxes = [paper.querySelector<HTMLElement>('[data-text-box="text-1"]'), paper.querySelector<HTMLElement>('[data-placed-field="documentNo"]')];
     expect(boxes.map(element => element?.style.left)).toEqual(["38%", "38%"]);
+    fireEvent.click(paper);
+    const sheet = paper.closest<HTMLElement>(".nx-print-whole-sheet")!;
+    Object.defineProperty(sheet, "setPointerCapture", { value: vi.fn(), configurable: true });
+    paper.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    fireEvent.pointerDown(paper, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 1, clientY: 1 });
+    fireEvent.pointerMove(paper, { pointerId: 1, pointerType: "mouse", clientX: 99, clientY: 99 });
+    fireEvent.pointerUp(paper, { pointerId: 1, pointerType: "mouse", clientX: 99, clientY: 99 });
+    expect(within(designer).getByRole("region", { name: "Çoklu alan hizalama" })).toBeTruthy();
+    expect(within(alignmentTools).getByRole("button", { name: "Sola hizala" })).toHaveProperty("disabled", false);
+    fireEvent.click(sheet); // Pointer capture targets the click after drag to the sheet.
+    expect(within(designer).getByRole("region", { name: "Çoklu alan hizalama" })).toBeTruthy();
     fireEvent.click(paper);
     expect(within(designer).queryByRole("region", { name: "Çoklu alan hizalama" })).toBeNull();
     fireEvent.click(within(designer).getByLabelText("Özellikler"));
