@@ -73,6 +73,41 @@ public sealed class DocumentPrintTemplateEndpointsTests
     }
 
     [Fact]
+    public async Task Sales_order_rows_layout_round_trips_but_rejects_invalid_styles_and_missing_required_lines()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        const string style = """
+            {"x":8,"width":80,"offsetMm":10,"headerMm":8,"bodyMm":7,"repeatHeader":true,
+            "headers":{"price":{"caption":"Birim Fiyat","align":"center"}},
+            "cells":{"price":{"align":"right","edges":["bottom"],"borderColor":"#0a192f","borderPt":2}}}
+            """;
+        static JsonElement Design(string rows, string columns = """["item","quantity","price","total"]""") =>
+            JsonSerializer.Deserialize<JsonElement>($$$"""{"version":1,"headerFields":[],"footerFields":[],"lineColumns":{{{columns}}},"rowsLayout":{{{rows}}}}""");
+
+        var input = new DocumentPrintTemplateEndpoints.TemplateInput("Satır tasarımı", "Sipariş", SalesOrderDesign: Design(style));
+        var created = await admin.PostAsJsonAsync(SalesOrder, input);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var template = Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates);
+        Assert.True(template.SalesOrderDesign!.RowsLayout.HasValue);
+        var rows = template.SalesOrderDesign!.RowsLayout!.Value;
+        Assert.Equal(2, rows.GetProperty("cells").GetProperty("price").GetProperty("borderPt").GetInt32());
+        Assert.Equal("center", rows.GetProperty("headers").GetProperty("price").GetProperty("align").GetString());
+        var target = SalesOrder + "/" + template.Id;
+        foreach (var invalid in new[] {
+            style.Replace("#0a192f", "#0a192f;display:none"),
+            style.Replace("\"width\":80", "\"width\":99"),
+            style.Replace("\"bottom\"", "\"bottom\",\"bottom\""),
+            style.Replace("\"borderPt\":2", "\"borderPt\":2,\"source\":\"stockCode\""),
+        })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(target, input with { SalesOrderDesign = Design(invalid) })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(target, input with { SalesOrderDesign = Design(style, """["item","quantity","price"]""") })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Sales, input)).StatusCode);
+        Assert.Equal(2, Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates).SalesOrderDesign!.RowsLayout!.Value
+            .GetProperty("cells").GetProperty("price").GetProperty("borderPt").GetInt32());
+    }
+
+    [Fact]
     public async Task Exact_document_kinds_and_plain_text_style_contract_are_enforced()
     {
         await using var app = await StartAsync();
