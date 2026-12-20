@@ -4887,15 +4887,21 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
     {
         if (request.WarehouseId == Guid.Empty)
             return PostingValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Mal satırı olan fatura için depo seçilmelidir."] });
-        var warehouseIds = request.Lines.Select(line => line.WarehouseId ?? request.WarehouseId).Distinct().ToArray();
-        if (warehouseIds.Contains(Guid.Empty))
-            return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her fatura satırı için bir depo seçilmelidir."] });
-        var warehousesById = await db.Warehouses.Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, ct);
-        if (warehousesById.Count != warehouseIds.Length) return Results.Json(new { code = "sales_invoice_not_posted", error = "Fatura depolarından biri bulunamadı." }, statusCode: 404);
-        if (warehousesById.Values.Any(x => !x.IsActive)) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Pasif depodan satış sevkiyatı yapılamaz." });
-        warehouse = warehousesById.GetValueOrDefault(request.WarehouseId);
-        if (warehouse is null) return PostingValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Belge başlığındaki depo satır depolarından biri olmalıdır."] });
+        // A direct goods invoice posts one delivery, so it cannot fulfill a line from a second warehouse.
+        // Service lines do not ship and must not participate in this decision.
+        for (var index = 0; index < request.Lines.Count; index++)
+        {
+            var line = request.Lines[index];
+            if (stockItems[line.StockItemId].ItemKind == StockItemKind.Service || line.WarehouseId is not { } selected) continue;
+            if (selected == Guid.Empty)
+                return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her mal satırı için geçerli bir depo seçilmelidir."] });
+            if (selected != request.WarehouseId)
+                return Results.Conflict(new { code = "sales_invoice_not_posted", lineNumber = index + 1,
+                    error = $"{index + 1}. mal satırının deposu fatura deposundan farklı. Mal satırları için aynı depoyu seçin veya depolar için ayrı faturalar oluşturun. Fatura kaydedilmedi." });
+        }
+        warehouse = await db.Warehouses.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.WarehouseId, ct);
+        if (warehouse is null) return Results.Json(new { code = "sales_invoice_not_posted", error = "Fatura deposu bulunamadı." }, statusCode: 404);
+        if (!warehouse.IsActive) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Pasif depodan satış sevkiyatı yapılamaz." });
     }
     var customFields = await SalesInvoiceCustomFieldSupport.PrepareAsync(db, tenantId, request.CustomFields, ct);
     if (customFields.Errors.Count > 0) return PostingValidationProblem(customFields.Errors);
