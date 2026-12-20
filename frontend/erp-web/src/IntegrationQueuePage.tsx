@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
@@ -39,6 +39,11 @@ type EDocumentSubmissionDetail = {
   issueDate: string;
   currencyCode: string;
   document: Record<string, unknown>;
+};
+type EDocumentReview = {
+  session: symbol;
+  item: EDocumentSubmission;
+  detail: EDocumentSubmissionDetail;
 };
 type EDocumentSourceDocument = {
   id: string;
@@ -182,21 +187,69 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   const [submissionsLoading, setSubmissionsLoading] = useState(true);
   const [submissionsError, setSubmissionsError] = useState("");
   const [documentType, setDocumentType] = useState("e-invoice");
-  const [sourceDocuments, setSourceDocuments] = useState<
-    EDocumentSourceDocument[]
-  >([]);
+  const session = useMemo(() => Symbol("integration-queue-session"), [token]);
+  const activeSession = useRef<symbol | null>(null);
+  const submissionIdempotencyKey = useRef("");
+  const submissionBody = useRef("");
+  const [sourceDocumentResponse, setSourceDocumentResponse] = useState<{
+    session: symbol;
+    documentType: string;
+    items: EDocumentSourceDocument[];
+  } | null>(null);
+  const sourceDocuments = sourceDocumentResponse?.session === session &&
+    sourceDocumentResponse.documentType === documentType ? sourceDocumentResponse.items : [];
   const [sourceDocumentsLoading, setSourceDocumentsLoading] = useState(true);
   const [sourceDocumentsError, setSourceDocumentsError] = useState("");
   const [documentId, setDocumentId] = useState("");
-  const [sourcePreview, setSourcePreview] =
-    useState<EDocumentSubmissionDetail | null>(null);
+  const [previewResponse, setPreviewResponse] = useState<{
+    session: symbol;
+    detail: EDocumentSubmissionDetail;
+  } | null>(null);
+  const sourcePreview = previewResponse?.session === session &&
+    previewResponse.detail.documentId === documentId &&
+    previewResponse.detail.documentType === documentType
+    ? previewResponse.detail : null;
+  const previewOwner = useRef<AbortController | null>(null);
+  const reviewOwner = useRef<AbortController | null>(null);
+  const approvalOwner = useRef<EDocumentReview | null>(null);
+  const draftInFlight = useRef(false);
   const [previewing, setPreviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [reviewItem, setReviewItem] = useState<EDocumentSubmission | null>(
-    null,
-  );
-  const [reviewDetail, setReviewDetail] =
-    useState<EDocumentSubmissionDetail | null>(null);
+  const [review, setReview] = useState<EDocumentReview | null>(null);
+  const liveReview = useRef<EDocumentReview | null>(null);
+  const [reviewingId, setReviewingId] = useState("");
+  const [approving, setApproving] = useState(false);
+  const activeReview = review?.session === session ? review : null;
+  const reviewItem = activeReview?.item;
+  const reviewDetail = activeReview?.detail;
+  const clearSourcePreview = useCallback(() => {
+    previewOwner.current?.abort();
+    previewOwner.current = null;
+    setPreviewResponse(null);
+    setPreviewing(false);
+  }, []);
+  const clearReview = useCallback(() => {
+    reviewOwner.current?.abort();
+    reviewOwner.current = null;
+    liveReview.current = null;
+    setReview(null);
+    setReviewingId("");
+  }, []);
+  useLayoutEffect(() => {
+    activeSession.current = session;
+    submissionIdempotencyKey.current = "";
+    submissionBody.current = "";
+    clearSourcePreview();
+    clearReview();
+    return () => {
+      activeSession.current = null;
+      previewOwner.current?.abort();
+      previewOwner.current = null;
+      reviewOwner.current?.abort();
+      reviewOwner.current = null;
+      liveReview.current = null;
+    };
+  }, [session, clearSourcePreview, clearReview]);
   const [operationFields, setOperationFields] = useState<ScreenField[]>(
     defaultIntegrationOperationFields,
   );
@@ -216,8 +269,6 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       ? tr(standard.label, standard.enLabel)
       : field.label;
   };
-  const submissionIdempotencyKey = useRef("");
-  const submissionBody = useRef("");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -241,7 +292,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           { signal },
         ),
       ]);
-      if (signal?.aborted) return;
+      if (signal?.aborted || activeSession.current !== session) return;
       if (queueResult.status === "fulfilled") setData(queueResult.value);
       else
         setError(
@@ -263,7 +314,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       setLoading(false);
       setSubmissionsLoading(false);
     },
-    [page, status, token, requestApi],
+    [page, status, token, requestApi, session],
   );
 
   useEffect(() => {
@@ -294,8 +345,8 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   useEffect(() => {
     const controller = new AbortController();
     setDocumentId("");
-    setSourcePreview(null);
-    setSourceDocuments([]);
+    clearSourcePreview();
+    setSourceDocumentResponse(null);
     setSourceDocumentsError("");
     setSourceDocumentsLoading(true);
     void fetchQueue<EDocumentSourceDocument[]>(
@@ -304,7 +355,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       requestApi,
       { signal: controller.signal },
     )
-      .then((items: EDocumentSourceDocument[]) => setSourceDocuments(items))
+      .then((items) => {
+        if (!controller.signal.aborted) setSourceDocumentResponse({ session, documentType, items });
+      })
       .catch((cause) => {
         if (!controller.signal.aborted)
           setSourceDocumentsError(
@@ -320,7 +373,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         if (!controller.signal.aborted) setSourceDocumentsLoading(false);
       });
     return () => controller.abort();
-  }, [documentType, token, requestApi]);
+  }, [documentType, token, requestApi, session, clearSourcePreview]);
 
   async function cancel(item: IntegrationOperation) {
     if (
@@ -366,9 +419,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
 
   async function prepareSubmission(event: FormEvent) {
     event.preventDefault();
+    if (draftInFlight.current) return;
     setError("");
     setNotice("");
-    if (!documentId) {
+    if (!newSubmissionOpen || !documentId || !sourceDocuments.some(item => item.id === documentId)) {
       setError(
         tr(
           "Önce gönderime hazırlanacak ERP belgesini seçin.",
@@ -377,6 +431,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       );
       return;
     }
+    draftInFlight.current = true;
     setSubmitting(true);
     try {
       const body = JSON.stringify({ documentType, documentId });
@@ -392,8 +447,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         },
         body,
       });
+      if (activeSession.current !== session) return;
       submissionIdempotencyKey.current = "";
       submissionBody.current = "";
+      clearSourcePreview();
       setNewSubmissionOpen(false);
       setNotice(
         tr(
@@ -403,6 +460,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       );
       await load();
     } catch (cause) {
+      if (activeSession.current !== session) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -412,24 +470,33 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
+      draftInFlight.current = false;
       setSubmitting(false);
     }
   }
 
   async function previewSourceDocument() {
-    if (!documentId) return;
+    if (!newSubmissionOpen || !documentId || !sourceDocuments.some(item => item.id === documentId)) return;
+    clearSourcePreview();
+    const owner = new AbortController();
+    previewOwner.current = owner;
     setPreviewing(true);
     setError("");
     setNotice("");
-    setSourcePreview(null);
     try {
       const preview = await fetchQueue<EDocumentSubmissionDetail>(
         `/api/e-documents/source-documents/${encodeURIComponent(documentType)}/${documentId}/preview`,
         token,
         requestApi,
+        { signal: owner.signal },
       );
-      setSourcePreview(preview);
+      if (previewOwner.current !== owner) return;
+      if (preview.documentId !== documentId || preview.documentType !== documentType) {
+        throw new Error(tr("Önizleme seçili belgeyle eşleşmedi.", "The preview did not match the selected document."));
+      }
+      setPreviewResponse({ session, detail: preview });
     } catch (cause) {
+      if (previewOwner.current !== owner) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -439,7 +506,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
-      setPreviewing(false);
+      if (previewOwner.current === owner) {
+        previewOwner.current = null;
+        setPreviewing(false);
+      }
     }
   }
 
@@ -483,10 +553,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             <button
               type="button"
               className="primary small-button"
-              disabled={busyId === item.operationId}
+              disabled={approving || busyId === item.operationId || reviewingId === item.operationId}
               onClick={() => void reviewSubmission(item)}
             >
-              {busyId === item.operationId
+              {reviewingId === item.operationId
                 ? tr("Yükleniyor…", "Loading…")
                 : tr("İncele", "Review")}
             </button>
@@ -498,19 +568,28 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   }
 
   async function reviewSubmission(item: EDocumentSubmission) {
-    setBusyId(item.operationId);
+    if (approvalOwner.current || (reviewOwner.current && reviewingId === item.operationId)) return;
+    clearReview();
+    const owner = new AbortController();
+    reviewOwner.current = owner;
+    setReviewingId(item.operationId);
     setError("");
-    setReviewItem(null);
-    setReviewDetail(null);
     try {
       const detail = await fetchQueue<EDocumentSubmissionDetail>(
         `/api/e-documents/submissions/${item.operationId}`,
         token,
         requestApi,
+        { signal: owner.signal },
       );
-      setReviewItem(item);
-      setReviewDetail(detail);
+      if (reviewOwner.current !== owner) return;
+      if (detail.documentId !== item.documentId || detail.documentType !== item.documentType) {
+        throw new Error(tr("İnceleme seçili belgeyle eşleşmedi.", "The review did not match the selected document."));
+      }
+      const loaded = { session, item, detail };
+      liveReview.current = loaded;
+      setReview(loaded);
     } catch (cause) {
+      if (reviewOwner.current !== owner) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -520,16 +599,18 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
-      setBusyId("");
+      if (reviewOwner.current === owner) {
+        reviewOwner.current = null;
+        setReviewingId("");
+      }
     }
   }
 
   async function approveSubmission() {
-    const item = reviewItem;
-    const detail = reviewDetail;
+    const candidate = liveReview.current;
+    if (!candidate || candidate.session !== session || approvalOwner.current) return;
+    const { item, detail } = candidate;
     if (
-      !item ||
-      !detail ||
       !(await confirmDialog({
         title: tr("Belge dış sağlayıcıya gönderilmek üzere onaylansın mı?", "Approve document for external submission?"),
         message: tr(
@@ -538,9 +619,13 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         ),
         tone: "warning",
         confirmLabel: tr("Onayla", "Approve"),
-      }))
+      })) ||
+      liveReview.current !== candidate ||
+      approvalOwner.current
     )
       return;
+    approvalOwner.current = candidate;
+    setApproving(true);
     setBusyId(item.operationId);
     setError("");
     setNotice("");
@@ -551,22 +636,25 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         requestApi,
         { method: "POST" },
       );
+      if (activeSession.current !== session) return;
       setNotice(
         tr(
           "Gönderim onaylandı ve güvenli entegrasyon kuyruğuna alındı.",
           "The submission was approved and added to the secure integration queue.",
         ),
       );
-      setReviewItem(null);
-      setReviewDetail(null);
+      if (liveReview.current === candidate) clearReview();
       await load();
     } catch (cause) {
+      if (activeSession.current !== session) return;
       setError(
         cause instanceof Error
           ? cause.message
           : tr("Gönderim onaylanamadı.", "Could not approve the submission."),
       );
     } finally {
+      approvalOwner.current = null;
+      setApproving(false);
       setBusyId("");
     }
   }
@@ -742,7 +830,11 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           busy={submitting}
           saveLabel={tr("Onay için taslak oluştur", "Create draft for approval")}
           onSubmit={(event) => void prepareSubmission(event)}
-          onCancel={() => setNewSubmissionOpen(false)}
+          onCancel={() => {
+            if (draftInFlight.current) return;
+            clearSourcePreview();
+            setNewSubmissionOpen(false);
+          }}
           asideMode="always"
           aside={selectedSourceDocument ? <RecordDetailPanel
             ariaLabel={tr("Gönderilecek belge özeti", "Source document summary")}
@@ -760,8 +852,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           /> : undefined}
           footerHints={[tr("Ctrl+S taslak oluştur · Esc kapat", "Ctrl+S create draft · Esc close")]}
           onReset={() => {
+            if (draftInFlight.current) return;
             setDocumentId("");
-            setSourcePreview(null);
+            clearSourcePreview();
           }}
           status={
             sourceDocumentsError ? (
@@ -797,7 +890,14 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
                 {tr("Belge türü", "Document type")}
                 <select
                   value={documentType}
-                  onChange={(event) => setDocumentType(event.target.value)}
+                  disabled={submitting}
+                  onChange={(event) => {
+                    clearSourcePreview();
+                    setDocumentId("");
+                    setSourceDocumentResponse(null);
+                    setSourceDocumentsLoading(true);
+                    setDocumentType(event.target.value);
+                  }}
                 >
                   <option value="e-invoice">e-Fatura</option>
                   <option value="e-dispatch" disabled>
@@ -818,11 +918,11 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
                   required
                   value={documentId}
                   disabled={
-                    sourceDocumentsLoading || Boolean(sourceDocumentsError)
+                    submitting || sourceDocumentsLoading || Boolean(sourceDocumentsError)
                   }
                   onChange={(event) => {
+                    clearSourcePreview();
                     setDocumentId(event.target.value);
-                    setSourcePreview(null);
                   }}
                 >
                   <option value="" hidden disabled>{sourceDocumentsLoading
@@ -844,7 +944,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
               <button
                 type="button"
                 className="secondary prf-inline-btn"
-                disabled={!documentId || previewing}
+                disabled={!documentId || previewing || submitting}
                 onClick={() => void previewSourceDocument()}
               >
                 {previewing
@@ -1032,8 +1132,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
               <button
                 className="secondary"
                 onClick={() => {
-                  setReviewItem(null);
-                  setReviewDetail(null);
+                  clearReview();
                 }}
               >
                 {tr("Kapat", "Close")}
