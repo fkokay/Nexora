@@ -31,6 +31,8 @@ public sealed class SalesTrackingAllocationTests
             Receipt(tenant, Guid.NewGuid(), lot, "X-NOT-THIS-WAREHOUSE", 5m, Day, location),
             Receipt(Guid.NewGuid(), warehouse, lot, "X-NOT-THIS-TENANT", 5m, Day, location),
             Receipt(tenant, warehouse, serial, "S1", 1m, null, location),
+            Receipt(tenant, warehouse, serial, "S1", 1m, null, location),
+            Receipt(tenant, warehouse, serial, "s1", 1m, Day.AddDays(1), anotherLocation),
             Receipt(tenant, warehouse, serial, "S2", 1m, null, anotherLocation));
         await db.SaveChangesAsync();
 
@@ -44,7 +46,7 @@ public sealed class SalesTrackingAllocationTests
             [new(1, lot, 1m, location), new(2, lot, 2m)], default);
         Assert.Equal(lot.Code, insufficient.MissingStockCode);
         Assert.Empty(insufficient.Lines);
-        Assert.Equal(7, await db.InventoryTransactions.CountAsync()); // planning has no write side effects
+        Assert.Equal(9, await db.InventoryTransactions.CountAsync()); // planning has no write side effects
 
         var serials = await InventoryTrackingAllocator.PlanSalesAsync(db, tenant, warehouse, Day,
             [new(1, serial, 1m), new(2, serial, 1m, location)], default);
@@ -52,6 +54,10 @@ public sealed class SalesTrackingAllocationTests
         Assert.Equal("S2", Assert.Single(serials.Lines[1]).TrackingCode);
         Assert.Equal("S1", Assert.Single(serials.Lines[2]).TrackingCode);
         Assert.All(serials.Lines.Values.SelectMany(x => x), x => Assert.Null(x.ExpiryDate));
+        var singleLineSerials = await InventoryTrackingAllocator.PlanSalesAsync(db, tenant, warehouse, Day,
+            [new(1, serial, 3m)], default);
+        Assert.Equal(serial.Code, singleLineSerials.MissingStockCode);
+        Assert.Empty(singleLineSerials.Lines);
 
         var legacyReturn = Assert.Single((await InventoryTrackingAllocator.AllocateAsync(db, tenant, warehouse, lot, 1m, location))!);
         Assert.Equal("A-EXPIRED", legacyReturn.TrackingCode); // non-sales returns and transfers may move expired lots

@@ -15,6 +15,7 @@ internal static class InventoryTrackingAllocator
         IEnumerable<SalesTrackingDemand> demands, CancellationToken ct)
     {
         var result = new Dictionary<int, List<InventoryTrackingAllocationRequest>>();
+        var reservedSerials = new HashSet<(Guid Stock, string Tracking)>();
         var byWarehouse = new Dictionary<(Guid Stock, string Tracking, DateOnly? Expiry), decimal>();
         var byLocation = new Dictionary<(Guid Location, Guid Stock, string Tracking, DateOnly? Expiry), decimal>();
         foreach (var demand in demands.OrderByDescending(x => x.StorageLocationId.HasValue).ThenBy(x => x.LineNumber))
@@ -22,14 +23,21 @@ internal static class InventoryTrackingAllocator
             var item = demand.Item;
             var scope = demand.StorageLocationId;
             var allocations = await AllocateAsync(db, tenantId, warehouseId, item, demand.Quantity, scope, movementDate,
-                (tracking, expiry) => scope is { } location && item.TrackingMode != InventoryTrackingMode.Serial
-                    ? byLocation.GetValueOrDefault((location, item.Id, tracking.ToUpperInvariant(), expiry))
-                    : byWarehouse.GetValueOrDefault((item.Id, tracking.ToUpperInvariant(), expiry)), ct);
+                (tracking, expiry) => item.TrackingMode == InventoryTrackingMode.Serial
+                    ? (reservedSerials.Contains((item.Id, tracking.ToUpperInvariant())) ? 1m : 0m)
+                    : scope is { } location
+                        ? byLocation.GetValueOrDefault((location, item.Id, tracking.ToUpperInvariant(), expiry))
+                        : byWarehouse.GetValueOrDefault((item.Id, tracking.ToUpperInvariant(), expiry)), ct);
             if (allocations is null) return ([], item.Code);
             result.Add(demand.LineNumber, allocations);
             foreach (var allocation in allocations)
             {
                 var tracking = allocation.TrackingCode.ToUpperInvariant();
+                if (item.TrackingMode == InventoryTrackingMode.Serial)
+                {
+                    reservedSerials.Add((item.Id, tracking));
+                    continue;
+                }
                 var key = (item.Id, tracking, allocation.ExpiryDate);
                 byWarehouse[key] = byWarehouse.GetValueOrDefault(key) + allocation.Quantity;
                 if (scope is { } location)
@@ -61,9 +69,16 @@ internal static class InventoryTrackingAllocator
             .Where(x => x.Quantity > 0m).OrderBy(x => x.ExpiryDate).ThenBy(x => x.TrackingCode).ToListAsync(ct);
         var allocations = new List<InventoryTrackingAllocationRequest>();
         var remaining = quantity;
+        var saleSerials = salesMovementDate.HasValue && item.TrackingMode == InventoryTrackingMode.Serial
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
         foreach (var row in stock)
         {
-            var available = row.Quantity - (pendingOutbound?.Invoke(row.TrackingCode, row.ExpiryDate) ?? 0m);
+            var pending = pendingOutbound?.Invoke(row.TrackingCode, row.ExpiryDate) ?? 0m;
+            // A serial identifies one physical unit, not an expiry-dated batch. Do not sell
+            // malformed historical serial rows or spend this identity twice in one document.
+            if (saleSerials is not null && (row.ExpiryDate is not null || pending > 0m || !saleSerials.Add(row.TrackingCode)))
+                continue;
+            var available = row.Quantity - pending;
             var take = item.TrackingMode == InventoryTrackingMode.Serial ? Math.Min(1m, available) : Math.Min(remaining, available);
             if (take <= 0m) continue;
             if (item.TrackingMode == InventoryTrackingMode.Serial && take != 1m) return null;
