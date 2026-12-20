@@ -1,0 +1,7 @@
+.nx-print-rich-controls { display:grid; gap:6px; min-width:0; }
+.nx-print-rich-controls textarea { box-sizing:border-box; width:100%; min-width:0; resize:vertical; }
+.nx-print-rich-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.nx-print-rich-actions > button { display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:3px 6px; }
+.nx-print-rich-actions > [aria-pressed="true"] { background:var(--nx-filter-panel);border-color:currentColor; }
+.nx-print-rich-color { display:inline-flex; align-items:center; gap:4px; }
+.nx-print-rich-color input { width:28px; height:28px; padding:2px; }

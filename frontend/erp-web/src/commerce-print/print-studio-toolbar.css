@@ -1,0 +1,79 @@
+/* One compact command strip inspired by a report designer. Native selects and normal Tab order are retained. */
+#root .nx-print-command-bar {
+  --nx-print-toolbar-control:32px; align-items:center; align-content:start; box-sizing:border-box;
+  column-gap:3px; row-gap:4px; min-inline-size:0; padding:5px 7px;
+}
+.nx-print-command-bar .nx-print-toolbar-pack {
+  display:flex; flex-wrap:wrap; align-items:center; gap:2px; min-inline-size:0; max-inline-size:100%;
+  padding-inline:3px; border-inline-end:1px solid var(--nx-line);
+}
+.nx-print-command-bar .nx-print-mode-group { border-inline-end:0; }
+#root .nx-print-command-bar .nx-print-toolbar-pack:empty { display:none; }
+#root .nx-print-command-bar .nx-print-toolbar-pack button { margin-inline-start:0; white-space:nowrap; }
+#root .nx-print-command-bar .nx-print-toolbar-pack button:not(:disabled):not(.nx-print-toolbar-save):not([aria-pressed=true]):hover {
+  background:var(--nx-filter-panel); border-color:var(--nx-line);
+}
+#root .nx-print-command-bar .nx-print-toolbar-pack button:focus-visible {
+  outline:2px solid var(--nx-brand-focus); outline-offset:1px;
+}
+#root .nx-print-command-bar :is(.nx-print-toolbar-save,.nx-print-toolbar-copy,.nx-print-toolbar-cancel,.nx-print-mode-group > button) {
+  position:relative; display:inline-grid; place-items:center;
+  min-block-size:var(--nx-print-toolbar-control); inline-size:var(--nx-print-toolbar-control); padding:0; flex:none;
+}
+#root .nx-print-command-bar .nx-print-toolbar-save:not(:disabled) {
+  background:var(--nx-brand-accent) !important; border-color:var(--nx-brand-accent) !important; color:var(--nx-brand-ink) !important;
+}
+.nx-print-command-bar :is(.nx-print-toolbar-save,.nx-print-toolbar-copy,.nx-print-toolbar-cancel,.nx-print-mode-group > button) > span,
+.nx-print-command-bar .nx-print-paper-dimensions {
+  position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; padding:0;
+}
+#root .nx-print-command-bar .nx-print-align-button {
+  align-self:center; block-size:var(--nx-print-toolbar-control); min-block-size:var(--nx-print-toolbar-control); inline-size:28px;
+}
+#root .nx-print-command-bar .nx-print-alignment-tools > div { gap:2px; }
+#root .nx-print-command-bar .nx-print-alignment-tools > div + div { padding-inline-start:3px; }
+#root .nx-print-command-bar .nx-print-edit-tools { column-gap:2px; row-gap:3px; }
+#root .nx-commerce-print-design-page .nx-print-studio-status { display:block; padding:3px 10px; }
+.nx-print-studio-status > p { margin:0; }
+@media(max-width:680px) {
+  #root .nx-print-command-bar { padding:5px; row-gap:5px; column-gap:3px; }
+  .nx-print-command-bar .nx-print-toolbar-pack { border-inline-end:0; padding-inline:0 3px; }
+  #root .nx-print-command-bar .nx-print-zoom-choice > select { inline-size:103px; }
+  #root .nx-print-command-bar .nx-print-edit-tools { row-gap:4px; column-gap:4px; }
+}
+
+/* Fit the common tools on one line of the desktop workspace; wrap complete groups on narrow screens. */
+#root .nx-print-studio-toolbar.nx-print-command-bar {
+  --nx-print-toolbar-control:32px; gap:4px 3px; padding:5px 7px;
+}
+#root .nx-print-command-bar .nx-print-edit-tools { display:contents; }
+#root .nx-print-command-bar .nx-print-mm-grid-control { position:relative; }
+#root .nx-print-command-bar .nx-print-mm-grid-control select {
+  appearance:none; background-image:none; inline-size:108px; min-inline-size:0;
+  block-size:var(--nx-print-toolbar-control); min-block-size:var(--nx-print-toolbar-control); padding:0 18px 0 6px;
+}
+.nx-print-command-bar .nx-print-mm-grid-control .nx-print-select-chevron { position:absolute; inset-inline-end:4px; pointer-events:none; }
+#root .nx-print-command-bar .nx-print-paper-choice.is-size:not([data-custom]) > select { inline-size:70px; }
+#root .nx-print-command-bar .nx-print-paper-choice.is-direction > select { inline-size:73px; }
+#root .nx-print-command-bar .nx-print-zoom-choice > select { inline-size:103px; }
+#root .nx-print-command-bar .nx-print-paper-choice > select { padding-inline-start:20px; }
+.nx-print-command-bar .nx-print-paper-choice > svg:not(.nx-print-select-chevron) { inset-inline-start:4px; }
+#root .nx-print-command-bar :is(.nx-print-zoom-group > button,.nx-print-undo,.nx-print-redo) { inline-size:28px; }
+#root .nx-print-command-bar .nx-print-zoom-group { gap:2px; }
+@media(max-width:680px) {
+  #root .nx-print-studio-toolbar.nx-print-command-bar { padding-inline:5px; }
+  #root .nx-print-command-bar .nx-print-paper-choice.is-direction > select { inline-size:64px; padding-inline-start:6px; }
+  #root .nx-print-command-bar .nx-print-mode-group { margin-inline-start:0; }
+}
+
+#root .nx-print-command-bar .nx-print-toolbar-mobile-toggle { display:none; }
+@media(max-width:680px) {
+  #root .nx-print-command-bar .nx-print-edit-tools:not([data-tools-open]) { display:none; }
+  #root .nx-print-command-bar .nx-print-toolbar-mobile-toggle {
+    display:inline-grid; place-items:center; block-size:var(--nx-print-toolbar-control);
+    inline-size:var(--nx-print-toolbar-control); min-block-size:var(--nx-print-toolbar-control); padding:0;
+  }
+  #root .nx-print-command-bar .nx-print-toolbar-mobile-toggle[aria-expanded=true] {
+    background:var(--nx-brand-selection); color:var(--nx-brand-selection-ink); border-color:var(--nx-brand-accent);
+  }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="nexora-token" content="__CSRF_TOKEN__">
+  <title>Nexora · Yerel PDF Çıktısı</title>
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/ui.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">NEXORA · BASKI TASARIMCISI</p>
+    <h1>Yerel PDF Çıktısı</h1>
+    <p>Nexora’dan aktarılan belgeyi burada kullanabilir veya <strong>Yazdır → PDF olarak kaydet</strong> ile kaydettiğiniz bir PDF’yi seçebilirsiniz.</p>
+    <p class="note">Dosyalar yalnızca bu bilgisayardaki hizmete gönderilir. Dosya seçmek işlemi başlatmaz.</p>
+    <form id="output-form" method="post">
+      <fieldset id="options">
+        <legend>Belgeler</legend>
+        <p class="hint" id="handoff-status" role="status" aria-live="polite" hidden></p>
+        <div id="manual-main">
+          <label for="main-pdf">Ana PDF <span>(zorunlu)</span></label>
+          <input id="main-pdf" type="file" accept=".pdf,application/pdf" required aria-describedby="file-limits">
+        </div>
+        <div id="received-main" class="received" hidden>
+          <p><strong>Ana belge:</strong> Nexora’dan alınan baskı tasarımı</p>
+          <button type="button" id="use-manual">Bunun yerine PDF seç</button>
+        </div>
+
+        <label for="attachments">PDF ekleri <span>(isteğe bağlı)</span></label>
+        <input id="attachments" type="file" accept=".pdf,application/pdf" multiple aria-describedby="file-limits attachment-help">
+        <p class="hint" id="file-limits">En fazla 4 ek. Ana belge ve ekler toplam en fazla 12 MiB.</p>
+        <p class="hint" id="attachment-help">Ekler listelenen sırada eklenir. Tüm sayfalar için boş bırakın; örneğin 2-4, 7 yazabilirsiniz.</p>
+        <p class="hint" id="bookmark-help">Yer imi yazarsanız PDF okuyucu bu ekin ilk seçili sayfasına gider.</p>
+        <ol id="attachment-order" aria-label="PDF ek sırası" hidden></ol>
+
+        <label class="sign" for="test-sign">
+          <input id="test-sign" type="checkbox" aria-describedby="sign-help">
+          <span>Yalnızca test sertifikasıyla imzala (gerçek imza değil)</span>
+        </label>
+        <p class="hint" id="sign-help">Test imzası resmi belge imzası veya güvenilir sertifika yerine geçmez.</p>
+
+        <button class="primary" id="submit-output" type="submit" disabled>PDF çıktısını hazırla</button>
+      </fieldset>
+    </form>
+    <noscript><p>Bu araç için JavaScript etkin olmalıdır. Hiçbir dosya gönderilmedi.</p></noscript>
+    <p id="status" role="status" aria-live="polite"></p>
+    <a id="download" download="nexora-cikti.pdf" hidden>PDF çıktısını indir</a>
+  </main>
+</body>
+</html>

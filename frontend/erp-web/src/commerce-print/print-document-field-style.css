@@ -1,0 +1,4 @@
+.nx-print-document-style { margin-block:8px; }
+.nx-print-document-style .nx-print-style-color { display:flex; align-items:end; gap:3px; min-width:0; }
+.nx-print-document-style .nx-print-style-color > label { flex:1; min-width:0; }
+.nx-print-document-style .nx-print-style-color > button { padding-inline:5px; min-width:22px; }

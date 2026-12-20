@@ -1,0 +1,162 @@
+.nx-print-artboard.nx-print-with-sections {
+  --nx-print-section-width: 25px;
+  --nx-print-gutter-width: calc(var(--nx-print-section-width) + 18px);
+  grid-template-columns: var(--nx-print-section-width) 18px minmax(0, 1fr);
+}
+.nx-print-with-sections > .nx-print-ruler.is-horizontal { grid-column: 3; }
+.nx-print-with-sections > .nx-print-ruler.is-vertical { grid-column: 2; }
+.nx-print-with-sections > .nx-print-paper.nx-print-whole-sheet { grid-column: 3; }
+
+.nx-print-section-rail {
+  grid-area: 2 / 1;
+  position: relative;
+  margin-block: 1px; /* Align with the paper content box, not its border. */
+  align-self: stretch;
+  background: var(--nx-surface);
+}
+.nx-print-rail-fills { position:absolute;inset:0;pointer-events:none; }
+.nx-print-rail-fills > span { position:absolute;inset-inline:0; }
+.nx-print-section-rail :is(li,.nx-print-rail-fills > span) {
+  --nx-band-ink:var(--nx-brand-ink);
+  --nx-band-background:var(--nx-band-tint,var(--nx-primary-soft));
+  background:var(--nx-band-background);
+  color:var(--nx-band-ink);
+  box-shadow:inset 1px 0 color-mix(in srgb,var(--nx-band-ink) 22%,transparent);
+}
+.nx-print-section-rail [data-print-section="top"] { --nx-band-tint:#93d3ca; }
+.nx-print-section-rail [data-print-section="topMargin"] { --nx-band-tint:#7bc7bd; }
+.nx-print-section-rail [data-print-section="reportHeader"] { --nx-band-tint:#a8dbce; }
+.nx-print-section-rail [data-print-section="reportFooter"] { --nx-band-tint:#bdc7e0; }
+.nx-print-section-rail :is([data-print-section="reportHeaderSub"],[data-print-section="reportFooterSub"]) { --nx-band-tint:#d6e7ed; }
+.nx-print-section-rail [data-print-section="bottomMargin"] { --nx-band-tint:#b4bbdf; }
+.nx-print-section-rail [data-print-section="pageHeader"] { --nx-band-tint:#a5dbd3; }
+.nx-print-section-rail [data-print-section="identity"] { --nx-band-tint:#c7ebe7; }
+.nx-print-section-rail :is([data-print-section="defaultRows"],[data-print-section="tableRows"],[data-print-section="freeRows"],[data-print-section="vertical"]) { --nx-band-tint:#b3dcee; }
+.nx-print-section-rail [data-print-section="groupHeader"] { --nx-band-tint:#c6dee9; }
+.nx-print-section-rail [data-print-section="groupFooter"] { --nx-band-tint:#cdd8eb; }
+.nx-print-section-rail [data-print-section="freeHeader"] { --nx-band-tint:#a7d4e5; }
+.nx-print-section-rail [data-print-section="vatDetail"] { --nx-band-tint:#a7cfe4; }
+.nx-print-section-rail [data-print-section="vatSub"] { --nx-band-tint:#c0e4db; }
+.nx-print-section-rail :is([data-print-section="footer"],[data-print-section="pageFooter"],[data-print-section="bottom"]) { --nx-band-tint:#c5cce7; }
+.nx-print-section-rail [data-print-section="totals"] { --nx-band-tint:#d4daf0; }
+[data-theme="dark"] .nx-print-section-rail :is(li,.nx-print-rail-fills > span) {
+  --nx-band-ink:#eef6fb;
+  --nx-band-background:color-mix(in srgb, var(--nx-band-tint,var(--nx-primary-soft)) 40%, var(--nx-brand-ink));
+}
+/* Continue the band tint between measured controls without changing print coordinates. */
+.nx-print-section-rail > ul { margin: 0; padding: 0; list-style: none; }
+.nx-print-section-rail li {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-block: 1px solid var(--nx-line);
+  overflow: hidden;
+  container-type: size;
+}
+#root .app-shell .nx-print-section-rail li > .nx-print-rail-select {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  outline-offset: -2px;
+}
+#root .app-shell .nx-print-section-rail li > .nx-print-rail-select:is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb,var(--nx-band-background) 82%,var(--nx-band-ink));
+  color: var(--nx-band-ink);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nx-band-ink) 55%,transparent);
+}
+.nx-print-section-rail li span {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  white-space: nowrap;
+  font: 600 10px/1 var(--nx-font);
+  user-select: none;
+}
+.nx-print-section-rail :is(.nx-print-strip-short, .nx-print-strip-compact, .nx-print-strip-mark) { display: none; }
+@container (height < 94px) {
+  .nx-print-section-rail .nx-print-strip-long { display: none; }
+  .nx-print-section-rail .nx-print-strip-short { display: block; }
+}
+@container (height < 42px) {
+  .nx-print-section-rail .nx-print-strip-short { display: none; }
+  .nx-print-section-rail .nx-print-strip-compact { display: block; writing-mode: horizontal-tb; rotate: none; font-size: 8px; }
+}
+@container (height < 11px) {
+  .nx-print-section-rail .nx-print-strip-compact { display: none; }
+  .nx-print-section-rail .nx-print-strip-mark { display: block; }
+}
+
+.nx-print-band-resize-lines {
+  grid-area:2 / 1 / 3 / -1;
+  position:relative;
+  z-index:8;
+  margin-block:1px;
+  pointer-events:none;
+}
+.nx-print-band-resize-line { position:absolute; inset-inline:0; height:0; pointer-events:none; }
+#root .app-shell .nx-print-band-resize-line > .nx-print-section-height-grip {
+  position:absolute; inset:-4px 0 auto; width:100%; height:8px; min-width:0; min-height:0; padding:0;
+  border:0; border-radius:0; background:transparent; color:var(--nx-brand-focus);
+  cursor:ns-resize; pointer-events:auto; touch-action:none; outline-offset:-1px;
+}
+.nx-print-band-resize-line > .nx-print-section-height-grip::after {
+  content:""; position:absolute; inset:50% 0 auto; border-top:1px dashed color-mix(in srgb,var(--nx-brand-ink) 38%,transparent); pointer-events:none;
+}
+.nx-print-band-resize-line > .nx-print-section-height-grip:is(:hover,:focus-visible)::after { border-color:currentColor; }
+@media (max-width:680px) {
+  .nx-print-band-resize-line { border-top:1px dashed color-mix(in srgb,var(--nx-brand-ink) 38%,transparent); }
+  #root .app-shell .nx-print-band-resize-line > .nx-print-section-height-grip {
+    /* Keep the resize hit area in the ruler column, not over narrow band captions. */
+    inset:-4px auto auto var(--nx-print-section-width); width:18px;
+  }
+  .nx-print-band-resize-line > .nx-print-section-height-grip::after { inset-inline:0; }
+}
+
+.nx-print-section-height-guide {
+  position: absolute;
+  z-index: 8;
+  inset-inline: 0;
+  border-top: 1px dashed var(--nx-brand-focus);
+  pointer-events: none;
+}
+.nx-print-section-height-guide > span {
+  position: absolute;
+  top: -1px;
+  left: 100%;
+  padding: 2px 5px;
+  white-space: nowrap;
+  color: var(--nx-brand-selection-ink);
+  background: var(--nx-brand-selection);
+  border: 1px solid var(--nx-brand-focus);
+  border-radius: 2px;
+  font: 600 11px/1.3 var(--nx-font);
+}
+.nx-print-height-inputs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+}
+.nx-print-height-inputs > p { margin: 0 0 2px; color: var(--nx-muted); font-size: 11px; }
+.nx-print-height-inputs > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.nx-print-height-inputs input { min-width: 0; width: 100%; }
+/* Dashed band boundaries align with the rail, but never reach the print iframe. */
+.nx-print-section-guides { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.nx-print-section-guides > span { position:absolute; inset-inline:0; height:0;
+  border-block-start:1px dashed var(--nx-brand-ink)70; }
