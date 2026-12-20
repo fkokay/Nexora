@@ -4,6 +4,7 @@ import type { GlobalSearchResult, Locale } from "./WorkspaceComponents";
 import type { ModuleManifest, ModuleMenuSelection } from "./module-marketplace/types";
 import type { LowCodeCapabilities } from "./useLowCodeCapabilities";
 import type { StandardSearchMenu } from "./workspaceMenuSearch";
+import { CUSTOM_MENUS_CHANGED } from "./custom-menus/changeEvent";
 
 export type ActiveModuleMenuItem = {
   page: string;
@@ -68,24 +69,26 @@ export function useWorkspaceMenuData(token: string, tenantId: string, locale: Lo
         }),
       }),
       () => update({ activated: [], activatedReady: true }));
-    const loadOther = () => {
+    const loadCustom = () =>
       read<CustomMenu[]>("/api/custom-menus/",
         (items) => update({ custom: items.map((entry) => ({
           kind: "custom-menu", page: entry.targetPage, label: entry.label,
           description: locale === "en" ? "Custom menus" : "Özel menüler",
         })) }),
         () => update({ custom: [] }));
+    const loadLowCode = () =>
       read<LowCodeCapabilities>("/api/low-code/capabilities",
         (lowCode) => update({ lowCode }), () => update({ lowCode: undefined }));
-    };
-    const refresh = () => { loadStandard(); loadActivated(); loadOther(); };
+    const refresh = () => { loadStandard(); loadActivated(); loadCustom(); loadLowCode(); };
     refresh();
     window.addEventListener("aierp-modules-changed", loadActivated);
+    window.addEventListener(CUSTOM_MENUS_CHANGED, loadCustom);
     window.addEventListener("focus", refresh);
     return () => {
       active = false;
       controller.abort();
       window.removeEventListener("aierp-modules-changed", loadActivated);
+      window.removeEventListener(CUSTOM_MENUS_CHANGED, loadCustom);
       window.removeEventListener("focus", refresh);
     };
   }, [scope, token, locale]);

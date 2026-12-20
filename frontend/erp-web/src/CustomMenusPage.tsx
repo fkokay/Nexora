@@ -3,6 +3,7 @@ import { authenticatedFetch } from "./authApi";
 import { useLowCodeCapabilities } from "./useLowCodeCapabilities";
 import "./custom-menus.css";
 import type { Entry, Target } from "./custom-menus/types";
+import { CUSTOM_MENUS_CHANGED } from "./custom-menus/changeEvent";
 import { CustomMenuSummary } from "./custom-menus/components/CustomMenuSummary";
 import { CustomMenuEditor } from "./custom-menus/components/CustomMenuEditor";
 import { CustomMenuList } from "./custom-menus/components/CustomMenuList";
@@ -108,6 +109,7 @@ export default function CustomMenusPage({
           body: JSON.stringify({ code, label, targetPage }),
         },
       );
+      window.dispatchEvent(new Event(CUSTOM_MENUS_CHANGED));
       await refresh();
       reset();
       setNotice(
@@ -137,6 +139,7 @@ export default function CustomMenusPage({
       await request<void>(`/api/custom-menus/${entry.id}`, {
         method: "DELETE",
       });
+      window.dispatchEvent(new Event(CUSTOM_MENUS_CHANGED));
       await refresh();
       if (editing === entry.id) reset();
       setNotice("Menü öğesi silindi.");
@@ -160,6 +163,7 @@ export default function CustomMenusPage({
         method: "PUT",
         body: JSON.stringify({ entryIds: next.map((item) => item.id) }),
       });
+      window.dispatchEvent(new Event(CUSTOM_MENUS_CHANGED));
       await refresh();
     } catch (e) {
       setError((e as Error).message);

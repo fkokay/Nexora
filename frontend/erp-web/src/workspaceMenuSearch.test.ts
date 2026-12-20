@@ -4,6 +4,7 @@ import type { GlobalSearchResult } from "./WorkspaceComponents";
 import { moduleMenus, subNavRows } from "./shell/moduleMenus";
 import { buildWorkspaceMenuSearch } from "./workspaceMenuSearch";
 import { useWorkspaceMenuData } from "./useWorkspaceMenuData";
+import { CUSTOM_MENUS_CHANGED } from "./custom-menus/changeEvent";
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("./erpApi", () => ({ api }));
@@ -85,7 +86,7 @@ describe("tenant-scoped activated menu feed", () => {
         ? new Promise((resolve) => { finishEarlier = resolve; })
         : Promise.resolve(modules("newly-allowed"));
     });
-    const { result, rerender } = renderHook(({ token, id }) => useWorkspaceMenuData(token, id, "tr"), {
+    const { result, rerender, unmount } = renderHook(({ token, id }) => useWorkspaceMenuData(token, id, "tr"), {
       initialProps: { token: "company-a-token", id: "a" },
     });
     await waitFor(() => expect(finishFormer).toBeDefined());
@@ -99,5 +100,24 @@ describe("tenant-scoped activated menu feed", () => {
       finishEarlier!(modules("previous-authorization"));
     });
     expect(result.current.activated.map((item) => item.page)).toEqual(["module:newly-allowed:read"]);
+    unmount();
   });
+});
+
+it("refreshes only the custom workspace menu after its persisted entries change", async () => {
+  let custom = [{ label: "Before", targetPage: "customers" }];
+  api.mockReset().mockImplementation(async (path: string) =>
+    path === "/api/custom-menus/" ? custom : path === "/api/tenant/modules/" ? [] : {},
+  );
+  const { result, unmount } = renderHook(() => useWorkspaceMenuData("valid-token", "company", "tr"));
+  await waitFor(() => expect(result.current.custom.map((row) => row.label)).toEqual(["Before"]));
+  api.mockClear();
+  custom = [{ label: "After", targetPage: "sales-orders" }];
+  act(() => { window.dispatchEvent(new Event(CUSTOM_MENUS_CHANGED)); });
+  await waitFor(() => expect(result.current.custom).toMatchObject([{ label: "After", page: "sales-orders" }]));
+  expect(api.mock.calls.map(([path, token]) => [path, token])).toEqual([["/api/custom-menus/", "valid-token"]]);
+  unmount();
+  api.mockClear();
+  act(() => { window.dispatchEvent(new Event(CUSTOM_MENUS_CHANGED)); });
+  expect(api).not.toHaveBeenCalled();
 });
