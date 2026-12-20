@@ -114,6 +114,7 @@ type Props = {
   reconciliationOutcome: "confirmed_submitted" | "confirmed_not_submitted";
   reconciliationReference: string;
   reconciliationEvidence: string;
+  providerLookupId: string;
   providerStatus: EDocumentProviderStatus | null;
   onStatusChange: (value: string) => void;
   onSelectOperation: (operationId: string) => void;
@@ -144,6 +145,7 @@ export default function IntegrationOperationsList({
   reconciliationOutcome,
   reconciliationReference,
   reconciliationEvidence,
+  providerLookupId,
   providerStatus,
   onStatusChange,
   onSelectOperation,
@@ -415,10 +417,10 @@ export default function IntegrationOperationsList({
             <button
               type="button"
               className="secondary"
-              disabled={busyId === selectedOperation.operationId}
+              disabled={busyId === selectedOperation.operationId || providerLookupId === selectedOperation.operationId}
               onClick={() => onCheckProviderStatus(selectedOperation)}
             >
-              {busyId === selectedOperation.operationId
+              {providerLookupId === selectedOperation.operationId
                 ? tr("Durum sorgulanıyor…", "Checking provider status…")
                 : tr("Sağlayıcı durumunu sorgula", "Check provider status")}
             </button>
@@ -522,7 +524,7 @@ export default function IntegrationOperationsList({
             </small>
             <button
               className="primary"
-              disabled={busyId === selectedOperation.operationId}
+              disabled={busyId === selectedOperation.operationId || providerLookupId === selectedOperation.operationId}
               onClick={() => onReconcile(selectedOperation)}
             >
               {busyId === selectedOperation.operationId

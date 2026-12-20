@@ -73,6 +73,20 @@ type EDocumentProviderStatus = {
   };
   externalReference: string;
 };
+type ReconciliationDraft = {
+  outcome: "confirmed_submitted" | "confirmed_not_submitted";
+  reference: string;
+  evidence: string;
+  referenceEdited: boolean;
+};
+const emptyReconciliationDraft: ReconciliationDraft = {
+  outcome: "confirmed_submitted",
+  reference: "",
+  evidence: "",
+  referenceEdited: false,
+};
+type SelectedOperation = { session: symbol; operationId: string; status: IntegrationOperation["status"] };
+
 type Props = {
   token: string;
   requestApi: <T>(
@@ -168,26 +182,27 @@ async function fetchQueue<T>(
 }
 
 export default function IntegrationQueuePage({ token, requestApi }: Props) {
+  const session = useMemo(() => Symbol("integration-queue-session"), [token]);
   const [status, setStatus] = useState("");
   const [newSubmissionOpen, setNewSubmissionOpen] = useState(false);
   const [selectedOperationId, setSelectedOperationId] = useState("");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<IntegrationOperationPage | null>(null);
+  const [queueResponse, setQueueResponse] = useState<{ session: symbol; page: IntegrationOperationPage } | null>(null);
+  const data = queueResponse?.session === session ? queueResponse.page : null;
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [reconciliationOutcome, setReconciliationOutcome] = useState<
-    "confirmed_submitted" | "confirmed_not_submitted"
-  >("confirmed_submitted");
-  const [reconciliationReference, setReconciliationReference] = useState("");
-  const [reconciliationEvidence, setReconciliationEvidence] = useState("");
+  const [reconciliationDrafts, setReconciliationDrafts] = useState<ReadonlyMap<string, ReconciliationDraft>>(() => new Map());
+  const [providerLookupId, setProviderLookupId] = useState("");
   const [providerStatus, setProviderStatus] = useState<EDocumentProviderStatus | null>(null);
+  const activeOperation = useRef<SelectedOperation | null>(null);
+  const providerLookup = useRef<AbortController | null>(null);
+  const reconcileOwner = useRef<SelectedOperation | null>(null);
   const [submissions, setSubmissions] = useState<EDocumentSubmission[]>([]);
   const [submissionsLoading, setSubmissionsLoading] = useState(true);
   const [submissionsError, setSubmissionsError] = useState("");
   const [documentType, setDocumentType] = useState("e-invoice");
-  const session = useMemo(() => Symbol("integration-queue-session"), [token]);
   const activeSession = useRef<symbol | null>(null);
   const submissionIdempotencyKey = useRef("");
   const submissionBody = useRef("");
@@ -219,6 +234,27 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   const liveReview = useRef<EDocumentReview | null>(null);
   const [reviewingId, setReviewingId] = useState("");
   const [approving, setApproving] = useState(false);
+  const selectedOperation = data?.items.find(item => item.operationId === selectedOperationId) ?? data?.items[0] ?? null;
+  const operationId = selectedOperation?.operationId ?? "";
+  const operationStatus = selectedOperation?.status;
+  const reconciliationDraft = reconciliationDrafts.get(operationId) ?? emptyReconciliationDraft;
+  const editReconciliationDraft = (id: string, update: (previous: ReconciliationDraft) => ReconciliationDraft) => {
+    setReconciliationDrafts(previous => {
+      const next = new Map(previous);
+      next.set(id, update(previous.get(id) ?? emptyReconciliationDraft));
+      return next;
+    });
+  };
+  useLayoutEffect(() => {
+    activeOperation.current = operationId && operationStatus ? { session, operationId, status: operationStatus } : null;
+    setProviderStatus(null);
+    setProviderLookupId("");
+    return () => {
+      providerLookup.current?.abort();
+      providerLookup.current = null;
+      activeOperation.current = null;
+    };
+  }, [operationId, operationStatus, session]);
   const activeReview = review?.session === session ? review : null;
   const reviewItem = activeReview?.item;
   const reviewDetail = activeReview?.detail;
@@ -237,6 +273,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   }, []);
   useLayoutEffect(() => {
     activeSession.current = session;
+    setReconciliationDrafts(new Map());
     submissionIdempotencyKey.current = "";
     submissionBody.current = "";
     clearSourcePreview();
@@ -293,7 +330,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         ),
       ]);
       if (signal?.aborted || activeSession.current !== session) return;
-      if (queueResult.status === "fulfilled") setData(queueResult.value);
+      if (queueResult.status === "fulfilled") setQueueResponse({ session, page: queueResult.value });
       else
         setError(
           queueResult.reason instanceof Error
@@ -660,8 +697,11 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   }
 
   async function reconcileIndeterminate(item: IntegrationOperation) {
-    const confirmedSubmitted = reconciliationOutcome === "confirmed_submitted";
-    if (confirmedSubmitted && !reconciliationReference.trim()) {
+    const selected = activeOperation.current;
+    if (!selected || selected.operationId !== item.operationId || selected.status !== "Indeterminate" || reconcileOwner.current || providerLookup.current) return;
+    const { outcome, reference, evidence } = reconciliationDrafts.get(item.operationId) ?? emptyReconciliationDraft;
+    const confirmedSubmitted = outcome === "confirmed_submitted";
+    if (confirmedSubmitted && !reference.trim()) {
       setError(
         tr(
           "Gönderildi olarak kapatmak için sağlayıcı referansını girin.",
@@ -670,7 +710,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       );
       return;
     }
-    if (reconciliationEvidence.trim().length < 10) {
+    if (evidence.trim().length < 10) {
       setError(
         tr(
           "Dış sağlayıcıda yaptığınız kontrolü en az 10 karakterle açıklayın.",
@@ -698,7 +738,12 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           ),
           confirmLabel: tr("Gönderilmedi olarak kapat", "Close as not submitted"),
         };
-    if (!(await confirmDialog({ ...decision, tone: "warning" }))) return;
+    if (
+      !(await confirmDialog({ ...decision, tone: "warning" })) ||
+      activeOperation.current !== selected ||
+      reconcileOwner.current
+    ) return;
+    reconcileOwner.current = selected;
     setBusyId(item.operationId);
     setError("");
     setNotice("");
@@ -711,13 +756,19 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            outcome: reconciliationOutcome,
-            externalReference: reconciliationReference.trim() || null,
-            evidenceSummary: reconciliationEvidence.trim(),
+            outcome,
+            externalReference: confirmedSubmitted ? reference.trim() : null,
+            evidenceSummary: evidence.trim(),
           }),
         },
       );
-      setNotice(
+      if (activeSession.current !== session) return;
+      setReconciliationDrafts(previous => {
+        const next = new Map(previous);
+        next.delete(item.operationId);
+        return next;
+      });
+      if (activeOperation.current === selected) setNotice(
         confirmedSubmitted
           ? tr(
               "Gönderim sağlayıcı referansı ile kapatıldı. Mutabakat kaydı şifreli saklandı.",
@@ -728,10 +779,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
               "Operation was closed as “not submitted at provider.” No automatic resubmission was made.",
             ),
       );
-      setReconciliationReference("");
-      setReconciliationEvidence("");
       await load();
     } catch (cause) {
+      if (activeOperation.current !== selected) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -741,12 +791,19 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
-      setBusyId("");
+      reconcileOwner.current = null;
+      setBusyId(current => current === item.operationId ? "" : current);
     }
   }
 
   async function checkProviderStatus(item: IntegrationOperation) {
-    setBusyId(item.operationId);
+    const selected = activeOperation.current;
+    if (!selected || selected.operationId !== item.operationId ||
+      (selected.status !== "Indeterminate" && selected.status !== "Succeeded")) return;
+    providerLookup.current?.abort();
+    const owner = new AbortController();
+    providerLookup.current = owner;
+    setProviderLookupId(item.operationId);
     setError("");
     setNotice("");
     setProviderStatus(null);
@@ -755,10 +812,15 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         `/api/e-documents/submissions/${item.operationId}/provider-status`,
         token,
         requestApi,
+        { signal: owner.signal },
       );
+      if (providerLookup.current !== owner || activeOperation.current !== selected) return;
+      if (result.operationId !== item.operationId) throw new Error("Unexpected operation result.");
       setProviderStatus(result);
-      if (item.status === "Indeterminate")
-        setReconciliationReference(result.externalReference);
+      if (selected.status === "Indeterminate") {
+        editReconciliationDraft(item.operationId, draft => draft.referenceEdited
+          ? draft : { ...draft, reference: result.externalReference });
+      }
       setNotice(item.status === "Indeterminate"
         ? tr(
             "Sağlayıcı durumu alındı. Kuyruk işlemi hâlâ belirsiz; sonucu kontrol edip mutabakatı ayrıca kaydedin.",
@@ -768,7 +830,8 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             "Sağlayıcı durumu alındı. Kuyruk işleminin durumu değiştirilmedi.",
             "Provider status received. The queue operation was not changed.",
           ));
-    } catch (cause) {
+    } catch {
+      if (providerLookup.current !== owner || activeOperation.current !== selected) return;
       setError(
         tr(
           "Sağlayıcı durumu alınamadı. Bulunamama veya bağlantı hatası gönderilmediğini kanıtlamaz; portaldan doğrulayın.",
@@ -776,15 +839,14 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         ),
       );
     } finally {
-      setBusyId("");
+      if (providerLookup.current === owner) {
+        providerLookup.current = null;
+        setProviderLookupId("");
+      }
     }
   }
 
   const totalPages = Math.max(1, Math.ceil((data?.totalCount || 0) / 25));
-  const selectedOperation =
-    data?.items.find((item) => item.operationId === selectedOperationId) ??
-    data?.items[0] ??
-    null;
   const selectedSourceDocument = sourceDocuments.find((item) => item.id === documentId) ?? null;
   return (
     <div className="integration-queue-page list-v2">
@@ -1163,9 +1225,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           totalPages={totalPages}
           selectedOperation={selectedOperation}
           busyId={busyId}
-          reconciliationOutcome={reconciliationOutcome}
-          reconciliationReference={reconciliationReference}
-          reconciliationEvidence={reconciliationEvidence}
+          reconciliationOutcome={reconciliationDraft.outcome}
+          reconciliationReference={reconciliationDraft.reference}
+          reconciliationEvidence={reconciliationDraft.evidence}
+          providerLookupId={providerLookupId}
           providerStatus={providerStatus}
           onStatusChange={(value) => {
             setPage(1);
@@ -1173,9 +1236,15 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           }}
           onSelectOperation={setSelectedOperationId}
           onCancel={(operation) => void cancel(operation)}
-          onReconciliationOutcomeChange={setReconciliationOutcome}
-          onReconciliationReferenceChange={setReconciliationReference}
-          onReconciliationEvidenceChange={setReconciliationEvidence}
+          onReconciliationOutcomeChange={outcome => {
+            if (operationId) editReconciliationDraft(operationId, draft => ({ ...draft, outcome }));
+          }}
+          onReconciliationReferenceChange={reference => {
+            if (operationId) editReconciliationDraft(operationId, draft => ({ ...draft, reference, referenceEdited: true }));
+          }}
+          onReconciliationEvidenceChange={evidence => {
+            if (operationId) editReconciliationDraft(operationId, draft => ({ ...draft, evidence }));
+          }}
           onReconcile={(operation) => void reconcileIndeterminate(operation)}
           onCheckProviderStatus={(operation) => void checkProviderStatus(operation)}
           onPageChange={(delta) => setPage((value) => value + delta)}
