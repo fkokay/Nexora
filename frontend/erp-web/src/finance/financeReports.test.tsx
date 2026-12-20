@@ -295,7 +295,7 @@ describe('Vade Takibi (characterization)', () => {
       renderScreen(<MaturityTrackingPage token="t" role="TenantAdmin" />);
       const invoices = within(await screen.findByRole('region', { name: 'Açık faturalar' }));
       await invoices.findByText('SF-3');
-      const excel = invoices.getByRole<HTMLButtonElement>('button', { name: 'Excel', exact: true });
+      const excel = invoices.getByRole<HTMLButtonElement>('button', { name: /^Excel$/ });
       const search = invoices.getByRole<HTMLInputElement>('searchbox', { name: 'Fatura veya cari ara' });
       fireEvent.change(search, { target: { value: 'Pera' } });
       expect(excel.disabled).toBe(false);
