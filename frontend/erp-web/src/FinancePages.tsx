@@ -580,7 +580,7 @@ function FinancePage({
     item: FinancialMovement,
     category: NonNullable<FinancialMovement["cashFlowCategory"]>,
   ) {
-    if (!detail) return;
+    if (!detail || item.reversalOfId) return;
     setBusy(true);
     setError("");
     try {

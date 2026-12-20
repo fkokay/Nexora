@@ -8752,8 +8752,11 @@ financeAccounts.MapPost("/{id:guid}/transactions/{transactionId:guid}/cash-flow-
     if (movement is null) return Results.NotFound();
     if (movement.TransferId is not null || movement.CashFlowCategory is CashFlowCategory.InternalTransfer or CashFlowCategory.OpeningBalance)
         return Results.Conflict(new { error = "İç transfer ve açılış bakiyesi sınıflandırması değiştirilemez." });
+    if (movement.ReversalOfId is not null)
+        return Results.Conflict(new { error = "Ters kaydın nakit akışı sınıfını asıl hareket üzerinden değiştirin." });
     movement.CashFlowCategory = request.CashFlowCategory;
-    var reversal = await db.FinancialAccountTransactions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ReversalOfId == movement.Id);
+    var reversal = await db.FinancialAccountTransactions.SingleOrDefaultAsync(x =>
+        x.TenantId == tenantId && x.FinancialAccountId == id && x.ReversalOfId == movement.Id);
     if (reversal is not null) reversal.CashFlowCategory = request.CashFlowCategory;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "financial-account.cash-flow-classified", Resource = $"{movement.Id:N}:{request.CashFlowCategory}" });
     await db.SaveChangesAsync();

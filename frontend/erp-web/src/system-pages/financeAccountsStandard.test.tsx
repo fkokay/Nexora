@@ -56,7 +56,7 @@ const detail = (id: string) => {
     createdAt: row.createdAt, transactionPage: 1, transactionPageSize: 50, transactionTotalCount: 4, totalCount: 4, pageInflow: 2000, pageOutflow: 3500,
     transactions: [
       movement(H1, 'Elle giriş · avans', { canVoid: true }),
-      movement(H2, 'Ters kayıt · avans', { isReversal: true, sourceKind: 'Reversal', direction: 'Outflow', inflow: null, outflow: 1000, canChangeCashFlow: false }),
+      movement(H2, 'Ters kayıt · avans', { isReversal: true, reversalOfId: H4, sourceKind: 'Reversal', direction: 'Outflow', inflow: null, outflow: 1000, canChangeCashFlow: false }),
       movement(H3, 'Kasa/banka döviz transferi', { sourceKind: 'Transfer', sourceType: 'Transfer', sourceCode: 'TRF-0007', transferId: TR, direction: 'Outflow',
         inflow: null, outflow: 2500, cashFlowCategory: 'InternalTransfer', canVoidTransfer: true, canChangeCashFlow: false }),
       movement(H4, 'Müşteri tahsilatı', { sourceKind: 'CustomerCollection', sourceType: 'Tahsilat', sourceCode: 'TH-2026-0004' }),
@@ -157,7 +157,7 @@ const confirmLast = async () => {
 };
 /** Ekstre adımını hesapla açar ve satırları bekler. */
 const openStatement = async (id = K1) => {
-  setup('finance-accounts');
+  setup(id === K1 ? 'finance-accounts' : 'finance-banks');
   await select(id === K1 ? 'Merkez kasa' : 'Ziraat TL', id);
   fireEvent.click(command('open'));
   await waitFor(() => expect(statements(id).length).toBeGreaterThan(0), T);
@@ -297,8 +297,8 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     expect(statements(K1)).toEqual([]);
   });
 
-  it('statement rows: labels, sources and the row commands follow the server flags', async () => {
-    await openStatement();
+  it.each([K1, B1])('statement %s: labels, sources and row commands follow the server flags', async (id) => {
+    await openStatement(id);
     const headers = [...document.querySelectorAll('.tenant-page-data-grid th')].map((th) => th.textContent?.trim());
     for (const label of ['Tarih', 'Kaynak', 'Açıklama', 'Nakit akışı', 'Referans', 'Giriş', 'Çıkış', 'Durum']) expect(headers).toContain(label);
     const manual = await listRow('Elle giriş · avans');
@@ -314,6 +314,8 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     // Nakit akışı sınıfı yalnız izinli satırlarda (transfer ve ters kayıt hayır).
     expect(within(manual).getByRole('button', { name: 'Nakit akışı sınıfı' })).toBeTruthy();
     expect(within(transfer).queryByRole('button', { name: 'Nakit akışı sınıfı' })).toBeNull();
+    expect(within(reversal).queryByRole('button', { name: 'Nakit akışı sınıfı' })).toBeNull();
+    expect(within(collection).getByRole('button', { name: 'Nakit akışı sınıfı' })).toBeTruthy();
     expect(transfer.textContent).toContain('TRF-0007');
     expect(transfer.textContent).toContain('İç transfer');
     expect(manual.textContent).toContain('İşletme');

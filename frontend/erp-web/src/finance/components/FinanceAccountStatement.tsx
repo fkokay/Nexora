@@ -192,10 +192,13 @@ export function FinanceAccountStatement({
                       <td>{date(t.transactionDate)}</td>
                       <td>{t.sourceType ? `${t.sourceType} ${t.sourceCode || ""}` : "Manuel / ters kayıt"}</td>
                       <td>{t.description}</td>
-                      <td>
+                      <td title={t.reversalOfId && role === "TenantAdmin" && t.cashFlowCategory !== "InternalTransfer"
+                        ? "Ters kaydın nakit akışı sınıfını asıl hareket üzerinden değiştirin."
+                        : undefined}
+                      >
                         <select
                           aria-label="Nakit akışı sınıfı"
-                          disabled={role !== "TenantAdmin" || busy || loading || t.cashFlowCategory === "InternalTransfer" || t.cashFlowCategory === "OpeningBalance"}
+                          disabled={role !== "TenantAdmin" || busy || loading || !!t.reversalOfId || t.cashFlowCategory === "InternalTransfer" || t.cashFlowCategory === "OpeningBalance"}
                           value={t.cashFlowCategory || "Unclassified"}
                           onChange={(e) => onCategoryChange(t, e.target.value as CashFlowCategory)}
                         >
