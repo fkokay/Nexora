@@ -1,0 +1,8 @@
+.nx-print-page-break-marker{position:absolute;z-index:106;left:0;right:0;border-top:1px dashed var(--nx-brand-accent,#b78212);pointer-events:none}
+.nx-print-page-break-marker>button{position:absolute;top:-11px;left:2px;width:24px;height:22px;display:grid;place-items:center;padding:2px;border:1px solid var(--nx-brand-accent,#b78212);background:var(--nx-surface,#fff);color:var(--nx-brand-ink,#0a192f);pointer-events:auto;cursor:pointer}
+.nx-print-page-break-settings{display:grid;gap:6px;padding:7px;min-width:0}
+.nx-print-page-break-settings header{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.nx-print-page-break-settings label{display:grid;gap:3px}
+.nx-print-page-break-settings select{width:100%;min-width:0}
+.nx-print-page-break-settings ul{list-style:none;padding:0;margin:0;display:flex;gap:4px;flex-wrap:wrap}
+.nx-print-page-break-settings ul button[aria-pressed="true"]{font-weight:700}

@@ -9,6 +9,78 @@ const data = {
   lines: [{ stockCode: "M-01", stockName: "Parça", quantity: 3, unitCode: "ADET", unitPrice: 100, vatPercent: 20, lineTotal: 324 }],
 };
 
+
+it("exposes independent customer and all total captions and values without duplicating legacy copies", () => {
+  const order = preparePrintableDocument("sales-order", data)!;
+  const standard = standardPrintTemplate("sales-order");
+  const pairs = [
+    ["customerName", "customerLabel", "Müşteri", "Örnek Alıcı", "Müşteri adı"],
+    ["subtotal", "subtotalLabel", "Ara toplam", "300 TRY", "Ara toplam tutarı"],
+    ["discountTotal", "discountTotalLabel", "İskonto", "30 TRY", "İskonto tutarı"],
+    ["taxTotal", "taxTotalLabel", "KDV", "54 TRY", "KDV tutarı"],
+    ["grandTotal", "grandTotalLabel", "Genel toplam", "324 TRY", "Genel toplam tutarı"],
+  ] as const;
+  const parse = (design?: SalesOrderDesign, editor = false) => new DOMParser().parseFromString(
+    buildCommercePrintHtml(order, { ...standard, salesOrderDesign: design }, false, editor), "text/html");
+  const original = parse(undefined, true);
+  for (const [value, label, text, , fieldName] of pairs) {
+    expect(original.querySelectorAll('[data-editor-field="' + label + '"]')).toHaveLength(1);
+    expect(original.querySelector('[data-editor-field="' + label + '"]')?.textContent).toBe(text);
+    expect(original.querySelector('[data-editor-field="' + value + '"]')?.textContent).toBe("[" + fieldName + "]");
+  }
+  const coords = { x: 5, y: 20, width: 30, height: 5 };
+  const positions = Object.fromEntries(pairs.flatMap(([value, label], index) => [
+    [value, { ...coords, x: 40, y: 22 + 6 * index }],
+    [label, { ...coords, y: 22 + 6 * index }],
+  ]));
+  const configured = { ...newSalesOrderDesign(), pagePositions: positions, valueOnlyFields: pairs.map(([id]) => id) };
+  expect(isSalesOrderDesign(configured)).toBe(true);
+  const separate = parse(configured);
+  expect(separate.querySelector("[data-print-flow-slot]")).not.toBeNull();
+  separate.querySelectorAll("[data-print-flow-slot]").forEach(node => node.remove());
+  for (const [value, label, text, amount] of pairs) {
+    expect(separate.querySelector('[data-field="' + value + '"]')?.textContent).toBe(amount);
+    expect(separate.querySelector('[data-field="' + label + '"]')?.textContent).toBe(text);
+    expect(separate.body.textContent?.split(text)).toHaveLength(2);
+    expect(separate.body.textContent?.split(amount)).toHaveLength(2);
+  }
+  const legacy = parse({ ...newSalesOrderDesign(), pagePositions: { customerName: coords, grandTotal: coords } }, true);
+  expect(legacy.querySelector('[data-field="customerName"]')?.textContent).toBe("Müşteri[Müşteri adı]");
+  expect(legacy.querySelector('[data-field="grandTotal"]')?.textContent).toBe("Genel toplam[Genel toplam tutarı]");
+  expect(legacy.querySelectorAll('[data-editor-field="customerLabel"]')).toHaveLength(1);
+  expect(legacy.querySelectorAll('[data-editor-field="grandTotalLabel"]')).toHaveLength(1);
+  const oldValueOnly = parse({ ...newSalesOrderDesign(), pagePositions: { grandTotal: coords }, valueOnlyFields: ["grandTotal"] });
+  expect(oldValueOnly.body.textContent).not.toContain("Genel toplam");
+  expect(oldValueOnly.body.textContent?.split("324 TRY")).toHaveLength(2);
+  const hidden = parse({ ...newSalesOrderDesign(), hiddenFields: ["customerLabel", "grandTotalLabel"] });
+  expect(hidden.body.textContent).not.toMatch(/Müşteri|Genel toplam/);
+  expect(hidden.body.textContent).toMatch(/Örnek Alıcı/);
+  expect(hidden.body.textContent).toMatch(/324 TRY/);
+  expect(isSalesOrderDesign({ ...newSalesOrderDesign(), hiddenFields: ["customerName"] })).toBe(false);
+  expect(isSalesOrderDesign({ ...newSalesOrderDesign(), hiddenFields: ["grandTotal"] })).toBe(false);
+});
+
+it("keeps flow geometry for independently positioned total labels and styled values without duplicate print content", () => {
+  const order = preparePrintableDocument("sales-order", data)!;
+  const standard = standardPrintTemplate("sales-order");
+  const rect = { x: 54, y: 62, width: 30, height: 5 };
+  const design: SalesOrderDesign = {
+    ...newSalesOrderDesign(),
+    pagePositions: { subtotal: rect, subtotalLabel: { ...rect, x: 14 }, grandTotalLabel: rect },
+    valueOnlyFields: ["subtotal"],
+    fieldStyles: { subtotal: { font: "Georgia" as const, fontPt: 16, vertical: "middle" as const } },
+  };
+  const printed = new DOMParser().parseFromString(buildCommercePrintHtml(order, { ...standard,
+    salesOrderDesign: design }), "text/html");
+  const slots = [...printed.querySelectorAll(".totals [data-print-total-text]")];
+  expect(slots.map(slot => slot.getAttribute("data-print-total-text"))).toEqual(["Ara toplam", "300 TRY", "Genel toplam"]);
+  expect(slots.every(slot => slot.hasAttribute("data-print-flow-slot") && slot.getAttribute("aria-hidden") === "true")).toBe(true);
+  expect(slots[1].getAttribute("data-print-field-style")).toBe("subtotal");
+  expect(printed.querySelector('[data-field="subtotal"]')?.getAttribute("data-print-field-style")).toBe("subtotal");
+  expect(printed.body.textContent?.match(/300 TRY/g)).toHaveLength(1);
+  expect(printed.body.textContent?.match(/324 TRY/g)).toHaveLength(1);
+});
+
 describe("free sales order print design", () => {
   it("renders exact saved geometry, size, total and detail fields for the same print artifact", () => {
     const config: SalesOrderDesign = {
@@ -46,11 +118,13 @@ describe("free sales order print design", () => {
       grandTotal: { x: 65, y: 94, width: 35, height: 6 },
     }};
     expect(isSalesOrderDesign(design)).toBe(true);
-    expect(isSalesOrderDesign({ ...design, pagePositions: { grandTotal: { x: 65, y: 97, width: 35, height: 3 } } })).toBe(false);
+    expect(isSalesOrderDesign({ ...design, pagePositions: { grandTotal: { x: 65, y: 98, width: 35, height: 2 } } })).toBe(true);
     expect(isSalesOrderDesign({ ...design, headerFields: ["documentNo"] })).toBe(false);
     expect(isSalesOrderDesign({ ...design, pagePositions: { unknown: design.pagePositions.documentNo } })).toBe(false);
     const rendered = new DOMParser().parseFromString(buildCommercePrintHtml(printable, { ...template, salesOrderDesign: design }), "text/html");
     expect(rendered.querySelector("style")?.textContent).toContain("width:206mm;height:136mm");
+    expect(rendered.querySelector("header [data-print-flow-slot]")?.textContent).toContain("SIP-37");
+    rendered.querySelectorAll("[data-print-flow-slot]").forEach(node => node.remove());
     expect(rendered.querySelector("header")?.textContent).not.toContain("SIP-37");
     expect(rendered.querySelectorAll(".free-print-page [data-field]")).toHaveLength(2);
     expect(rendered.querySelector('[data-field="grandTotal"]')?.getAttribute("style")).toBe("left:65%;top:94%;width:35%;height:6%");
@@ -66,7 +140,7 @@ describe("free sales order print design", () => {
     const backdrop = read(buildCommercePrintHtml(order, template, false, true));
     expect(backdrop.querySelector('[data-editor-field="documentTitle"]')?.textContent).toBe("Satış siparişi");
     expect(backdrop.querySelector('[data-editor-field="copyStatus"]')?.textContent).toBe("Bilgi amaçlı nüsha");
-    expect(backdrop.querySelector('[data-editor-field="grandTotal"]')?.textContent).toContain("324 TRY");
+    expect(backdrop.querySelector('[data-editor-field="grandTotal"]')?.textContent).toBe("[Genel toplam tutarı]");
     expect(backdrop.querySelector("thead[data-editor-columns]")).not.toBeNull();
     expect(read(buildCommercePrintHtml(order, template)).querySelector("[data-editor-field]")).toBeNull();
     const design = { ...newSalesOrderDesign(), pagePositions: {
@@ -78,12 +152,26 @@ describe("free sales order print design", () => {
     const configured = { ...template, salesOrderDesign: design };
     const printed = read(buildCommercePrintHtml(order, configured));
     expect(printed.querySelector("main h1")).toBeNull();
-    expect(printed.querySelector("main .flag")).toBeNull();
+    expect(printed.querySelector("main .flag:not([data-print-flow-slot])")).toBeNull();
     expect(printed.querySelector('main [data-field="documentTitle"]')?.textContent).toBe("Satış siparişi");
     expect(printed.querySelector('main [data-field="copyStatus"]')?.textContent).toBe("Bilgi amaçlı nüsha");
     const draft = read(buildCommercePrintHtml({ ...order, status: "Draft" }, configured, false, true));
     expect(draft.querySelector("main .flag")?.textContent).toContain("TASLAK");
     expect(draft.querySelector('main [data-field="copyStatus"], main [data-editor-field="copyStatus"]')).toBeNull();
+  });
+
+  it("allows hiding only the ordinary sales order copy notice, never document warnings", () => {
+    const layout = { ...newSalesOrderDesign(), hiddenFields: ["copyStatus" as const] };
+    expect(isSalesOrderDesign(layout)).toBe(true);
+    const order = preparePrintableDocument("sales-order", { ...data, status: "Open" })!;
+    const template = { ...standardPrintTemplate("sales-order"), salesOrderDesign: layout };
+    const readNotice = (record: typeof order, templateOverride = template) =>
+      new DOMParser().parseFromString(buildCommercePrintHtml(record, templateOverride, false, true), "text/html").querySelector(".flag")?.textContent;
+    expect(readNotice(order)).toBeUndefined();
+    expect(readNotice({ ...order, status: "Draft" })).toContain("TASLAK");
+    expect(readNotice({ ...order, status: "Cancelled" })).toContain("İPTAL");
+    expect(readNotice({ ...order, kind: "sales-invoice" })).toContain("e-Fatura");
+    expect(readNotice({ ...order, kind: "sales-delivery" })).toContain("e-İrsaliye");
   });
 
   it("constrains rectangular placements, papers and selected columns", () => {
@@ -147,7 +235,7 @@ it("selects the default currency caption and amount independently and never dupl
   const record = preparePrintableDocument("sales-order", data)!;
   const template = standardPrintTemplate("sales-order");
   const standard = buildCommercePrintHtml(record, template, false, true);
-  expect(standard).toContain('<small data-editor-field="currencyLabel">Para birimi</small><p data-editor-field="currency">TRY</p>');
+  expect(standard).toContain('<small data-editor-field="currencyLabel">Para birimi</small><p data-editor-field="currency">[Para birimi değeri]</p>');
   const label = { x: 8, y: 26, width: 20, height: 5 };
   const value = { x: 65, y: 30, width: 15, height: 5 };
   const change = { ...newSalesOrderDesign(), pagePositions: { currencyLabel: label, currency: value }, valueOnlyFields: ["currency"] as const };
@@ -156,7 +244,9 @@ it("selects the default currency caption and amount independently and never dupl
   const placed = buildCommercePrintHtml(record, { ...template, salesOrderDesign });
   expect(placed).toContain('data-field="currencyLabel" style="left:8%;top:26%;width:20%;height:5%"><p>Para birimi</p>');
   expect(placed).toContain('data-field="currency" style="left:65%;top:30%;width:15%;height:5%"><p>TRY</p>');
-  expect(placed.match(/Para birimi/g)).toHaveLength(1);
+  const visible = new DOMParser().parseFromString(placed, "text/html");
+  visible.querySelectorAll("[data-print-flow-slot]").forEach(node => node.remove());
+  expect(visible.body.textContent?.split("Para birimi")).toHaveLength(2);
   const hidden: SalesOrderDesign = { ...salesOrderDesign, pagePositions: { currency: value }, hiddenFields: ["currencyLabel"] };
   expect(isSalesOrderDesign(hidden)).toBe(true);
   expect(buildCommercePrintHtml(record, { ...template, salesOrderDesign: hidden })).not.toContain("Para birimi");

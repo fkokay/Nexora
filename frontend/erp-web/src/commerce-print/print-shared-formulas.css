@@ -1,0 +1,9 @@
+.nx-print-shared-formulas { display:grid; gap:2px; min-width:0; }
+.nx-print-shared-formula-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; min-width:0; }
+.nx-print-shared-formula-row > .nx-print-data-leaf { min-width:0; }
+.nx-print-shared-formula-row > .nx-print-data-leaf > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nx-print-shared-formula-row > button:not(.nx-print-data-leaf) { min-width:28px; min-height:28px; padding:2px; display:grid; place-items:center; border:0; color:inherit; background:transparent; cursor:pointer; }
+.nx-print-shared-formula-row > button:not(.nx-print-data-leaf):hover { background:var(--nx-filter-panel); }
+.nx-print-shared-formula-row > button:disabled { cursor:default; opacity:.52; }
+.nx-print-shared-formula-edit { margin:3px; min-width:0; }
+.nx-print-shared-formula-edit select, .nx-print-shared-formula-edit input { width:100%; min-width:0; }

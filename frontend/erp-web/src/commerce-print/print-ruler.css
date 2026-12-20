@@ -1,0 +1,46 @@
+/* Both rulers share their grid edges and scale with the paper, not the printable margins. */
+.nx-print-artboard.nx-print-with-sections { grid-template-rows: 27px auto; }
+.nx-print-artboard > .nx-print-physical-ruler.nx-print-ruler:is(.is-horizontal,.is-vertical) {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #fee7ab;
+  color: #0a192f;
+  box-shadow: inset 0 0 0 1px #b7a786;
+  font: 9px/1 system-ui,sans-serif;
+}
+.nx-print-physical-tick { position: absolute; }
+.nx-print-physical-tick::after { content: ""; position: absolute; background: currentColor; opacity: .55; }
+.nx-print-physical-tick.is-half::after { opacity: .72; }
+.nx-print-physical-tick.is-cm::after { opacity: .86; }
+.nx-print-physical-tick > b { position: absolute; font-weight: 550; white-space: nowrap; }
+.nx-print-physical-ruler.is-horizontal > .nx-print-physical-tick { inset-block: 0; }
+.is-horizontal > .nx-print-physical-tick::after { bottom: 0; width: 1px; height: 4px; transform: translateX(-50%); }
+.is-horizontal > .nx-print-physical-tick.is-half::after { height: 7px; }
+.is-horizontal > .nx-print-physical-tick.is-cm::after { height: 10px; }
+.is-horizontal > .nx-print-physical-tick > b { top: 4px; transform: translateX(-50%); }
+.is-horizontal > .nx-print-physical-tick.is-origin > b { transform: none; padding-left: 2px; }
+.is-horizontal > .nx-print-physical-tick.is-edge > b { transform: translateX(-100%); padding-right: 2px; }
+.is-horizontal > .nx-print-physical-tick.is-origin::after { transform: none; }
+.is-horizontal > .nx-print-physical-tick.is-edge::after { transform: translateX(-100%); }
+.nx-print-physical-ruler.is-vertical > .nx-print-physical-tick { inset-inline: 0; }
+.is-vertical > .nx-print-physical-tick::after { right: 0; width: 3px; height: 1px; transform: translateY(-50%); }
+.is-vertical > .nx-print-physical-tick.is-half::after { width: 5px; }
+.is-vertical > .nx-print-physical-tick.is-cm::after { width: 6px; }
+.is-vertical > .nx-print-physical-tick > b { left: 1px; font-size: 8px; transform: translateY(-50%); }
+.is-vertical > .nx-print-physical-tick.is-origin > b { transform: none; padding-top: 2px; }
+.is-vertical > .nx-print-physical-tick.is-edge > b { transform: translateY(-100%); padding-bottom: 2px; }
+.is-vertical > .nx-print-physical-tick.is-origin::after { transform: none; }
+.is-vertical > .nx-print-physical-tick.is-edge::after { transform: translateY(-100%); }
+
+
+/* An actual vector graph avoids theme-wide background gradient overrides. */
+.nx-print-full-plane > svg.nx-print-mm-grid {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: none;
+  color: #0a192f;
+}
+.nx-print-mm-grid > .is-minor { stroke-opacity: .075; }
+.nx-print-mm-grid > .is-major { stroke-opacity: .135; }

@@ -1,0 +1,10 @@
+/* The full-height coordinate plane is clipped, never rescaled or rewritten to a different paper. */
+.nx-print-with-sections > .nx-print-sheet-window {
+  grid-area:2 / 3; position:relative; min-width:0; min-height:0; overflow:hidden;
+  background:white; border:1px solid #c9d2df; box-sizing:border-box;
+}
+.nx-print-sheet-main-clip,.nx-print-sheet-bottom-clip { position:absolute; inset-inline:0; overflow:hidden; }
+.nx-print-sheet-main-clip { top:0; }
+.nx-print-sheet-bottom-clip { bottom:0; background:white; border-top:1px dashed #b7c3d1; }
+.nx-print-sheet-window .nx-print-paper.nx-print-whole-sheet { width:100%; border:0; }
+.nx-print-sheet-bottom-clip iframe { position:absolute; top:0; left:0; transform-origin:top left; border:0; max-width:none; pointer-events:none; }
