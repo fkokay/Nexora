@@ -59,7 +59,7 @@
   right: clamp(10px, var(--nx-margin-offset), calc(100% - 10px)); top: 66%; transform: translate(50%, -50%);
 }
 .nx-print-margin-tools.is-ruler { z-index:2; }
-.nx-print-margin-tools.is-ruler .nx-print-margin-shade { position:absolute;background:#bfb395;pointer-events:none; }
+.nx-print-margin-tools.is-ruler .nx-print-margin-shade { position:absolute;background:color-mix(in srgb,var(--nx-brand-ink) 25%,var(--nx-brand-selection));pointer-events:none; }
 .is-ruler [data-margin-side="leftMm"] .nx-print-margin-shade { left:0;inset-block:0;width:var(--nx-margin-offset); }
 .is-ruler [data-margin-side="rightMm"] .nx-print-margin-shade { right:0;inset-block:0;width:var(--nx-margin-offset); }
 .is-ruler [data-margin-side="topMm"] .nx-print-margin-shade { top:0;inset-inline:0;height:var(--nx-margin-offset); }
@@ -77,9 +77,9 @@
   inset:calc(50% - 1px) 10%;border-radius:0;background:currentColor;appearance:none;
 }
 .is-ruler .nx-print-margin-grip:is(:hover,:focus-visible)::before,
-.is-ruler .nx-print-margin-guide[data-dragging] .nx-print-margin-grip::before { color:#936d06; }
+.is-ruler .nx-print-margin-guide[data-dragging] .nx-print-margin-grip::before { color:var(--nx-brand-selection-ink); }
 .is-ruler .nx-print-margin-canvas-readout {
-  position: absolute; margin: 4px; padding: 2px 4px; color: #fff; background: #0a192f;
+  position: absolute; margin: 4px; padding: 2px 4px; color: #fff; background: var(--nx-brand-ink);
   border-radius: 2px; white-space: nowrap; font: 600 10px/1.3 var(--nx-font);
 }
 [data-margin-side="topMm"] .nx-print-margin-canvas-readout { top:var(--nx-margin-offset);left:0; }

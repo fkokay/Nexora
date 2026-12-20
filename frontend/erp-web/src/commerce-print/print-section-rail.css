@@ -17,8 +17,8 @@
 .nx-print-rail-fills { position:absolute;inset:0;pointer-events:none; }
 .nx-print-rail-fills > span { position:absolute;inset-inline:0; }
 .nx-print-section-rail :is(li,.nx-print-rail-fills > span) {
-  --nx-band-ink:#0a192f;
-  --nx-band-background:var(--nx-band-tint,#b4e1db);
+  --nx-band-ink:var(--nx-brand-ink);
+  --nx-band-background:var(--nx-band-tint,var(--nx-primary-soft));
   background:var(--nx-band-background);
   color:var(--nx-band-ink);
   box-shadow:inset 1px 0 color-mix(in srgb,var(--nx-band-ink) 22%,transparent);
@@ -41,7 +41,7 @@
 .nx-print-section-rail [data-print-section="totals"] { --nx-band-tint:#d4daf0; }
 [data-theme="dark"] .nx-print-section-rail :is(li,.nx-print-rail-fills > span) {
   --nx-band-ink:#eef6fb;
-  --nx-band-background:color-mix(in srgb, var(--nx-band-tint,#b4e1db) 40%, #0a192f);
+  --nx-band-background:color-mix(in srgb, var(--nx-band-tint,var(--nx-primary-soft)) 40%, var(--nx-brand-ink));
 }
 /* Continue the band tint between measured controls without changing print coordinates. */
 .nx-print-section-rail > ul { margin: 0; padding: 0; list-style: none; }
@@ -109,11 +109,11 @@
   cursor:ns-resize; pointer-events:auto; touch-action:none; outline-offset:-1px;
 }
 .nx-print-band-resize-line > .nx-print-section-height-grip::after {
-  content:""; position:absolute; inset:50% 0 auto; border-top:1px dashed color-mix(in srgb,#0a192f 38%,transparent); pointer-events:none;
+  content:""; position:absolute; inset:50% 0 auto; border-top:1px dashed color-mix(in srgb,var(--nx-brand-ink) 38%,transparent); pointer-events:none;
 }
 .nx-print-band-resize-line > .nx-print-section-height-grip:is(:hover,:focus-visible)::after { border-color:currentColor; }
 @media (max-width:680px) {
-  .nx-print-band-resize-line { border-top:1px dashed color-mix(in srgb,#0a192f 38%,transparent); }
+  .nx-print-band-resize-line { border-top:1px dashed color-mix(in srgb,var(--nx-brand-ink) 38%,transparent); }
   #root .app-shell .nx-print-band-resize-line > .nx-print-section-height-grip {
     /* Keep the resize hit area in the ruler column, not over narrow band captions. */
     inset:-4px auto auto var(--nx-print-section-width); width:18px;
@@ -159,4 +159,4 @@
 /* Dashed band boundaries align with the rail, but never reach the print iframe. */
 .nx-print-section-guides { position:absolute; inset:0; z-index:1; pointer-events:none; }
 .nx-print-section-guides > span { position:absolute; inset-inline:0; height:0;
-  border-block-start:1px dashed #0a192f70; }
+  border-block-start:1px dashed var(--nx-brand-ink)70; }

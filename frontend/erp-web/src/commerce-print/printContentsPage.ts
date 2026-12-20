@@ -108,7 +108,9 @@ export function printContentsMarkup(doc: Document, settings: PrintContentsPage, 
   for (const entry of entries) {
     const row = doc.createElement("li");
     const link = doc.createElement("a");
-    link.setAttribute("href", "#" + entry.destination);
+    // Destinations are internal fragment identifiers; encode before later PDF serialization.
+    if (!/^nx-contents-(?:page-[1-9]\d*|bookmark-[A-Za-z][A-Za-z0-9-]*)$/.test(entry.destination)) continue;
+    link.setAttribute("href", "#" + encodeURIComponent(entry.destination));
     if (entry.bookmark) link.setAttribute("data-nx-contents-bookmark", "");
     link.dataset.nxContentsJump = String(entry.index);
     link.style.cssText = "display:flex;align-items:baseline;gap:2mm;padding:1.5mm 0;color:#0a192f;text-decoration:none;line-height:1.2";
