@@ -31,8 +31,14 @@ function renderRegister(selected: Contract | null = null, canEdit = true, rows =
   const noop = vi.fn();
   const result = render(
     <ContractRegister
-      contracts={rows}
-      visibleContracts={rows}
+      result={{ items: rows, page: 1, pageSize: 25, total: rows.length }}
+      page={1}
+      pageSize={25}
+      sort={{ field: "createdAt", direction: "desc" }}
+      onPage={noop}
+      onPageSize={noop}
+      onSort={noop}
+      exporting={false}
       selected={selected}
       detail={selected ? { contract: selected, transitions: [] } : null}
       detailLoading={false}

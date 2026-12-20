@@ -1,6 +1,7 @@
 import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { Download, Plus } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
+import { PagedTableFooter } from "../../custom-page/PagedTableFooter";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
 import { WorkspaceFilterSelect } from "../../custom-page/WorkspaceFilterSelect";
@@ -10,6 +11,9 @@ import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import SalesRowActionsMenu from "../../sales/components/SalesRowActionsMenu";
 import {
   dateLabel,
+  contractSortColumns,
+  type ContractSort,
+  type Page,
   type Contract,
   type ContractStatus,
   type ContractType,
@@ -62,12 +66,18 @@ function stateClass(status: ContractStatus) {
 }
 
 type Props = {
-  contracts: Contract[];
+  result: Page | null;
+  page: number;
+  pageSize: number;
+  sort: ContractSort;
+  onPage: (page: number) => void;
+  onPageSize: (pageSize: number) => void;
+  onSort: (sort: ContractSort) => void;
+  exporting: boolean;
   notices?: ReactNode;
   settingsOwner: string | null;
   onExportXlsx: () => void;
   onExportCsv: () => void;
-  visibleContracts: Contract[];
   selected: Contract | null;
   /** Detail of the selected contract; null while it is loading. */
   detail: Detail | null;
@@ -96,7 +106,10 @@ type Props = {
 };
 
 export default function ContractRegister(props: Props) {
-  const { contracts, visibleContracts, selected, today, tx, labels, en, loading } = props;
+  const { selected, today, tx, labels, en, loading } = props;
+  const records = props.result?.items ?? [];
+  const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
+  const refresh = { id: "refresh", label: tx("Yenile"), kind: "normal" as const, run: props.onRefresh };
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [resetRevision, setResetRevision] = useState(0);
   const filtersId = useId();
@@ -105,7 +118,7 @@ export default function ContractRegister(props: Props) {
   const filterActive = Boolean(props.search || props.typeFilter || props.statusFilter);
   const headers = ["Sözleşme", "Tür", "Cari hesap", "Geçerlilik", "Döviz", "Durum"];
   const contractType = (type: ContractType) => type === "Sales" ? tx("Satış") : tx("Satın alma");
-  const exportDisabled = loading || !visibleContracts.length;
+  const exportDisabled = loading || props.exporting || !props.result?.total;
   return <>
     <NativeListWorkspace title={tx("Ticari sözleşmeler")} notices={props.notices}
       description={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")}
@@ -136,10 +149,19 @@ export default function ContractRegister(props: Props) {
       <div className="tenant-page-data-grid" aria-busy={loading}>
         <AdvancedDataGrid key={resetRevision} gridId="commercial-contracts-register" aria-label={tx("Sözleşme listesi")} settingsOwner={props.settingsOwner}
           workspaceSettings hideSearch hideFilters hideExport hideExportCommand hidePivot enableRowSelection={false}
-          clientWorkspaceFooter={{ refresh: { id: "refresh", label: tx("Yenile"), kind: "normal", run: props.onRefresh, disabled: loading }, loading }}
+          hideFooter settingsContainer={settingsHost}
+          serverData={{ page: props.page, pageSize: props.pageSize, total: props.result?.total ?? 0, search: props.search, loading,
+            sortableColumns: contractSortColumns.map((_, index) => index), supported: { filters: false, sorting: true },
+            onQueryChange: ({ sorts }) => {
+              const selectedSort = sorts.at(-1);
+              const field = selectedSort && contractSortColumns[selectedSort.index];
+              const next: ContractSort = field && selectedSort ? { field, direction: selectedSort.direction } : { field: "createdAt", direction: "desc" };
+              if (next.field !== props.sort.field || next.direction !== props.sort.direction) props.onSort(next);
+            },
+          }}
           initialColumnWidths={[132,95,218,195,82,103]} fillColumns>
           <thead><tr>{headers.map((label) => <th key={label}>{tx(label)}</th>)}</tr></thead>
-          <tbody>{visibleContracts.length ? visibleContracts.map((contract) => <tr key={contract.id}>
+          <tbody>{records.length ? records.map((contract) => <tr key={contract.id}>
             <td><button type="button" className="tenant-page-code-open" onClick={(event) => { opener.current = event.currentTarget; props.onSelect(contract); }}>
               {contract.code}
             </button></td>
@@ -149,8 +171,11 @@ export default function ContractRegister(props: Props) {
               {isOpenStatus(contract.status) && <small className="cell-subtitle">{validityText(contract, today, tx, en)}</small>}</td>
             <td>{contract.currencyCode}</td>
             <td><span className={`cf-state${stateClass(contract.status)}`}>{labels[contract.status]}</span></td>
-          </tr>) : <tr><td className="advanced-grid-empty" colSpan={headers.length}>{tx(loading ? "Sözleşmeler yükleniyor…" : contracts.length ? "Seçili filtrelerle eşleşen sözleşme bulunamadı." : "Henüz sözleşme bulunmuyor.")}</td></tr>}</tbody>
+          </tr>) : <tr><td className="advanced-grid-empty" colSpan={headers.length}>{tx(loading ? "Sözleşmeler yükleniyor…" : !props.result ? (en ? "Records are unavailable." : "Kayıt bilgisi yok.") : filterActive ? "Seçili filtrelerle eşleşen sözleşme bulunamadı." : "Henüz sözleşme bulunmuyor.")}</td></tr>}</tbody>
         </AdvancedDataGrid>
+        <PagedTableFooter workspace locale={en ? "en" : "tr"} page={props.page} pageSize={props.pageSize}
+          total={props.result?.total ?? 0} meta={[]} onPage={props.onPage} onPageSize={props.onPageSize} loading={loading}
+          unavailable={!props.result} refresh={refresh} settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />
       </div>
     </NativeListWorkspace>
     {selected && <PageDialog id={detailsId} title={tx("Sözleşme ayrıntısı")} open presentation="dialog" size="lg" trapFocus hideCloseFooter status={null}
