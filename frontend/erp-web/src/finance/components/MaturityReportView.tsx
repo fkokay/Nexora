@@ -1,6 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { FileSpreadsheet, Filter, PanelLeftClose } from "lucide-react";
-import { localDateString } from "../../erpApi";
 import type { MaturityReport } from "../../erp-types";
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
 import type { GridPageTools } from "../../AdvancedDataGrid";
@@ -32,6 +31,7 @@ type Props = {
   description: string;
   maturity: MaturityReport | null;
   loading: boolean;
+  refreshFailed: boolean;
   /** Yenile / F9: the same GET /api/finance/maturities as before. */
   onRun: () => void;
   query: string;
@@ -58,6 +58,7 @@ export function MaturityReportView({
   description,
   maturity,
   loading,
+  refreshFailed,
   onRun,
   query,
   onQueryChange,
@@ -79,7 +80,7 @@ export function MaturityReportView({
   const { slotRef, breadcrumb } = useSlotBreadcrumb();
   const registry = useOptionalCommandRegistry();
   const viewKey = useContext(ViewKeyContext);
-  const asOf = maturity?.asOfDate ?? localDateString();
+  const asOf = maturity?.asOfDate;
   // The grid's generic pivot can sum arbitrary cells. Never offer that for mixed-currency amounts.
   const currenciesInAging = new Set(summaries.map(summary => summary.currencyCode));
   const canPivotAging = currenciesInAging.size === 1;
@@ -94,9 +95,17 @@ export function MaturityReportView({
     ];
   }
   const fileBase = `vade-takibi-${asOf}`;
-  const exportDisabledReason = maturity ? (items.length ? undefined : "Gösterilecek fatura yok") : "Rapor henüz hazır değil";
+  const reportDisabledReason = loading ? "Rapor yenileniyor"
+    : refreshFailed ? "Rapor yenilenemedi. Yenile ile tekrar deneyin."
+    : !maturity ? "Rapor henüz hazır değil" : undefined;
+  const exportDisabledReason = reportDisabledReason ?? (items.length ? undefined : "Gösterilecek fatura yok");
+  const emptyResults = (message: string) => !maturity && reportDisabledReason ? reportDisabledReason : message;
   const exportExcel = () => {
     if (!exportDisabledReason) void downloadXlsx(`${fileBase}.xlsx`, "Vade takibi", exportRows());
+  };
+
+  const exportCsv = () => {
+    if (!exportDisabledReason) downloadCsv(`${fileBase}.csv`, exportRows());
   };
 
   useEffect(() => registry?.claimMoreMenu(viewKey, () => {
@@ -159,10 +168,12 @@ export function MaturityReportView({
         </aside>
         <div className="maturity-results" aria-busy={loading}>
           <div className="maturity-meta">
-            <span>Rapor tarihi: <b>{date(asOf)}</b></span>
+            <span>Rapor tarihi: <b>{asOf ? date(asOf) : "—"}</b></span>
             <span>Yön: <b>{direction === "all" ? "Alacak ve borç" : directionLabel(direction)}</b></span>
             {maturity && overdueCount > 0 && <StatusTag tone="warn">Rapor genelinde {overdueCount} faturanın vadesi geçmiş</StatusTag>}
             {loading && <span role="status">Yükleniyor…</span>}
+            {!loading && refreshFailed && maturity && <span role="status"><StatusTag tone="warn">Rapor yenilenemedi. Son başarılı sonuç gösteriliyor.</StatusTag></span>}
+            {!loading && refreshFailed && !maturity && <span role="status">Rapor alınamadı.</span>}
           </div>
           <section ref={agingSection} className="maturity-grid-section" aria-label="Yaşlandırma">
             <h2>Yaşlandırma</h2>
@@ -188,7 +199,9 @@ export function MaturityReportView({
                       event.currentTarget.closest<HTMLDetailsElement>("details")?.removeAttribute("open");
                       agingTools.current?.togglePivot();
                     }}>Pivot görünümü</button>}
-                    <button type="button" className="maturity-control" disabled={!summaries.length} onClick={() => window.print()}>Yazdır</button>
+                    <button type="button" className="maturity-control" disabled={!!reportDisabledReason || !summaries.length} onClick={() => {
+                      if (!reportDisabledReason) window.print();
+                    }}>Yazdır</button>
                     <button type="button" className="maturity-control" onClick={event => {
                       event.currentTarget.closest<HTMLDetailsElement>("details")?.removeAttribute("open");
                       agingTools.current?.toggleFullscreen();
@@ -232,7 +245,7 @@ export function MaturityReportView({
                     {summaries.length === 0 && (
                       <tr>
                         <td colSpan={9} className="table-empty">
-                          Açık vadeli fatura bulunmuyor.
+                          {emptyResults("Açık vadeli fatura bulunmuyor.")}
                         </td>
                       </tr>
                     )}
@@ -258,7 +271,7 @@ export function MaturityReportView({
                 defaults={financeGridDefaults["finance-maturities"]}
                 nativeReport={{ pager: true, footer: { loading }, appearanceActions:
                   <button type="button" className="maturity-control" disabled={!!exportDisabledReason}
-                    onClick={() => downloadCsv(`${fileBase}.csv`, exportRows())}>CSV</button>,
+                    onClick={exportCsv}>CSV</button>,
                 }}
                 enableRowSelection={false}
                 hideSearch
@@ -301,7 +314,7 @@ export function MaturityReportView({
                     {items.length === 0 && (
                       <tr>
                         <td colSpan={7} className="table-empty">
-                          {maturity?.items.length ? "Filtrelere uygun açık fatura bulunmuyor." : "Açık fatura bulunmuyor."}
+                          {emptyResults(maturity?.items.length ? "Filtrelere uygun açık fatura bulunmuyor." : "Açık fatura bulunmuyor.")}
                         </td>
                       </tr>
                     )}
