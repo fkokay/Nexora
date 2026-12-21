@@ -217,7 +217,7 @@ public sealed class FinanceSystemPagesTests
         Assert.Equal((true, false, true, 10m, (decimal?)null), (manual.CanVoid, manual.CanVoidTransfer, manual.CanChangeCashFlow, manual.Inflow!.Value, manual.Outflow));
         Assert.False(View(FinancialTransactionSourceKinds.Manual, reversed: true).CanVoid);
         var reversal = View(FinancialTransactionSourceKinds.Reversal, reversalOf: Guid.NewGuid(), direction: FinancialDirection.Outflow);
-        Assert.Equal((false, true, 10m), (reversal.CanVoid, reversal.IsReversal, reversal.Outflow!.Value));
+        Assert.Equal((false, true, false, 10m), (reversal.CanVoid, reversal.IsReversal, reversal.CanChangeCashFlow, reversal.Outflow!.Value));
         var transfer = View(FinancialTransactionSourceKinds.Transfer, transferId: Guid.NewGuid(), category: CashFlowCategory.InternalTransfer);
         Assert.Equal((false, true, false), (transfer.CanVoid, transfer.CanVoidTransfer, transfer.CanChangeCashFlow));
         Assert.False(View(FinancialTransactionSourceKinds.Transfer, reversed: true, transferId: Guid.NewGuid()).CanVoidTransfer);
@@ -330,7 +330,7 @@ public sealed class FinanceSystemPagesTests
             row.GetProperty("canVoid").GetBoolean(), row.GetProperty("canVoidTransfer").GetBoolean(), row.GetProperty("canChangeCashFlow").GetBoolean());
         Assert.Equal("Manual,False,True,False,True", Flags(rows[ManualMovement]));
         Assert.Equal("Manual,True,False,False,True", Flags(rows[ManualReversed]));
-        Assert.Equal("Reversal,False,False,False,True", Flags(rows[ReversalRow]));
+        Assert.Equal("Reversal,False,False,False,False", Flags(rows[ReversalRow]));
         Assert.Equal("Transfer,False,False,True,False", Flags(rows[TransferOut]));
         Assert.Equal("Opening,False,False,False,False", Flags(rows[OpeningRow]));
         // The legacy text field is unchanged.

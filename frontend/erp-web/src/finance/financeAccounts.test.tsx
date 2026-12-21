@@ -286,6 +286,11 @@ describe('Hesap ekstresi', () => {
     const select = within(within(surface).getByText('m1 açıklaması').closest('tr')!).getByRole('combobox', { name: 'Nakit akışı sınıfı' });
     fireEvent.change(select, { target: { value: 'Investing' } });
     await settle();
+    const reversalClass = within(within(surface).getByText('m3 açıklaması').closest('tr')!).getByRole('combobox', { name: 'Nakit akışı sınıfı' }) as HTMLSelectElement;
+    expect(reversalClass.disabled).toBe(true);
+    expect(reversalClass.closest('td')?.title).toContain('asıl hareket üzerinden');
+    fireEvent.change(reversalClass, { target: { value: 'Financing' } });
+    expect(posts('/api/finance/accounts/b1/transactions/m3/cash-flow-category')).toHaveLength(0);
     const calls = posts('/api/finance/accounts/b1/transactions/m1/cash-flow-category');
     expect(calls).toHaveLength(1);
     expect(JSON.parse(String((calls[0][2] as RequestInit).body))).toEqual({ cashFlowCategory: 'Investing' });

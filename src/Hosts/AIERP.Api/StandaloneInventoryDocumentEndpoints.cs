@@ -487,6 +487,10 @@ public static class StandaloneInventoryDocumentEndpoints
     {
         var warehouse = await db.Warehouses.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == warehouseId, ct);
         if (warehouse is null || !warehouse.IsActive) return Results.Conflict(new { error = "Depo bulunamadı veya pasif." });
+        if (lines.Any(x => x.IsSales) && request.Tracking?.Any(x => x is null) == true)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Lot/seri takip satırı geçersiz."] });
+        var salesLocations = lines.Where(x => x.IsSales).Select(x => x.StorageLocationId);
+        if (await ValidateLocations(db, tenantId, warehouseId, salesLocations, ct) is { } locationError) return locationError;
         foreach (var group in lines.Where(x => x.IsSales).GroupBy(x => x.StockItemId))
         {
             var item = await db.StockItems.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == group.Key && x.IsActive, ct);
@@ -510,8 +514,11 @@ public static class StandaloneInventoryDocumentEndpoints
                 return Results.Conflict(new { error = $"{item.Code} için seçilen depo gözünde stok yetersiz.", locationBalance, requestedQuantity = requested });
         }
         var documentTrackingCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var salesUnitCosts = new Dictionary<Guid, decimal?>();
-        foreach (var line in lines)
+        var salesTracking = new StandaloneSalesTrackingGuard(db, tenantId, warehouseId, date);
+        var prepared = new Dictionary<Guid, (StockItem Item, List<StandaloneTrackingAllocation> Allocations)>();
+        // Validate the complete request before adding movements. Allocate specifically routed sales
+        // lines first; an unrestricted line must not spend the stock required by a routed line.
+        foreach (var line in lines.OrderByDescending(x => x.IsSales && x.StorageLocationId.HasValue))
         {
             var item = await db.StockItems.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == line.StockItemId && x.IsActive, ct);
             if (item is null) return Results.Conflict(new { error = "Stok kartı bulunamadı veya pasif." });
@@ -520,15 +527,27 @@ public static class StandaloneInventoryDocumentEndpoints
             var allocations = sentAllocations.Count > 0 ? sentAllocations
                 : string.IsNullOrWhiteSpace(line.TrackingCode) ? []
                 : [new StandaloneTrackingAllocation(line.Id, line.TrackingCode, line.Quantity, line.ExpiryDate)];
+            if (line.IsSales && allocations.Any(x => x is null || string.IsNullOrWhiteSpace(x.TrackingCode) || x.TrackingCode.Trim().Length > 80 || !ValidQty(x.Quantity)))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Lot/seri kodu veya takip miktarı geçersiz."] });
             if (item.TrackingMode == InventoryTrackingMode.None && allocations.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Takipsiz stok satırına lot/seri bilgisi verilemez."] });
             if (item.TrackingMode != InventoryTrackingMode.None && (allocations.Count == 0 || allocations.Any(x => string.IsNullOrWhiteSpace(x.TrackingCode) || x.Quantity <= 0m)))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Takipli stok için toplam miktarı karşılayan geçerli lot/seri bilgisi gereklidir."] });
             if (item.TrackingMode != InventoryTrackingMode.None && allocations.Sum(x => x.Quantity) != line.Quantity)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Takip satırlarının toplamı hareket miktarına eşit olmalıdır."] });
             if (item.TrackingMode == InventoryTrackingMode.Serial && allocations.Any(x => x.Quantity != 1m || x.ExpiryDate is not null)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Seri numarası başına miktar 1 olmalı; son kullanım tarihi girilmemelidir."] });
-            if (item.TrackingMode == InventoryTrackingMode.Lot && allocations.Any(x => x.ExpiryDate is null)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Lot satırlarında son kullanım tarihi gereklidir."] });
+            if (!line.IsSales && item.TrackingMode == InventoryTrackingMode.Lot && allocations.Any(x => x.ExpiryDate is null)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Lot satırlarında son kullanım tarihi gereklidir."] });
+            var normalized = new List<StandaloneTrackingAllocation>();
             foreach (var allocation in allocations)
             {
+                if (line.IsSales)
+                {
+                    var (canonical, error) = await salesTracking.ReserveAsync(item, line.StorageLocationId, allocation, ct);
+                    if (error is not null) return Results.Conflict(new { error });
+                    normalized.Add(canonical!);
+                    continue;
+                }
+
+                // Receipt-side uniqueness and immutable lot expiry are deliberately unchanged.
                 if (!documentTrackingCodes.Add($"{item.Id:N}:{allocation.TrackingCode.Trim()}"))
                     return Results.ValidationProblem(new Dictionary<string, string[]> { ["tracking"] = ["Aynı mal kabul içinde takip kodu tekrarlanamaz."] });
                 var prior = await db.InventoryTransactionTraces.AsNoTracking().Where(x => x.TenantId == tenantId && x.StockItemId == item.Id
@@ -537,7 +556,14 @@ public static class StandaloneInventoryDocumentEndpoints
                     return Results.Conflict(new { error = $"Seri numarası {allocation.TrackingCode} daha önce kullanılmış." });
                 if (item.TrackingMode == InventoryTrackingMode.Lot && prior.Any(x => x.ExpiryDate != allocation.ExpiryDate))
                     return Results.Conflict(new { error = $"Lot {allocation.TrackingCode} için son kullanma tarihi değiştirilemez." });
+                normalized.Add(allocation);
             }
+            prepared.Add(line.Id, (item, normalized));
+        }
+        var salesUnitCosts = new Dictionary<Guid, decimal?>();
+        foreach (var line in lines)
+        {
+            var (item, allocations) = prepared[line.Id];
             // Use the same dated stock cost snapshot as an order-linked dispatch. Invoicing stays separate.
             var unitCost = line.UnitCost;
             if (line.IsSales && !salesUnitCosts.TryGetValue(item.Id, out unitCost))

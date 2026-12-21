@@ -4275,9 +4275,14 @@ salesOrders.MapPost("/{id:guid}/deliveries", async (Guid id, SalesDeliveryWriteR
             return Results.Conflict(new { error = $"{stockItems[required.Key].Code} için depoda rezervasyonlar düşüldükten sonra yeterli stok yok.", stockItemId = required.Key,
                 currentBalance = current, reservedQuantity = reservedElsewhereByStock.GetValueOrDefault(required.Key), availableQuantity = available, requestedQuantity = required.Value });
     }
-    var code = await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.DeliveryDate, ct);
     if (request.ProjectId is { } deliveryProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == deliveryProjectId))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
+    var trackingPlan = await InventoryTrackingAllocator.PlanSalesAsync(db, tenantId, warehouse.Id, request.DeliveryDate,
+        request.Lines.Select(input => new SalesTrackingDemand(input.OrderLineNumber,
+            stockItems[orderLinesByNumber[input.OrderLineNumber].StockItemId], input.Quantity, input.StorageLocationId)), ct);
+    if (trackingPlan.MissingStockCode is { } missingTracking)
+        return Results.Conflict(new { error = $"{missingTracking} için lot/seri bazında sevk edilebilir miktar yok." });
+    var code = await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.DeliveryDate, ct);
     var delivery = new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId ?? order.ProjectId, RequestId = request.RequestId, OrderId = order.Id, WarehouseId = warehouse.Id, Code = code, DeliveryDate = request.DeliveryDate,
         CurrencyCode = order.CurrencyCode };
     foreach (var input in request.Lines.OrderBy(x => x.OrderLineNumber))
@@ -4295,8 +4300,7 @@ salesOrders.MapPost("/{id:guid}/deliveries", async (Guid id, SalesDeliveryWriteR
         delivery.Lines.Add(line);
         var unitCostBase = await GetWeightedAverageUnitCostBaseAsync(db, tenantId, orderLine.StockItemId, request.DeliveryDate);
         var item = stockItems[orderLine.StockItemId];
-        var tracking = await AllocateAvailableTrackingAsync(db, tenantId, warehouse.Id, item, input.Quantity, input.StorageLocationId);
-        if (tracking is null) return Results.Conflict(new { error = $"{item.Code} için lot/seri bazında sevk edilebilir miktar yok." });
+        var tracking = trackingPlan.Lines[input.OrderLineNumber];
         var movement = new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse.Id, StockItemId = orderLine.StockItemId,
             StorageLocationId = input.StorageLocationId,
             EntryDate = request.DeliveryDate, Direction = InventoryDirection.Issue, Quantity = input.Quantity,
@@ -4883,15 +4887,21 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
     {
         if (request.WarehouseId == Guid.Empty)
             return PostingValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Mal satırı olan fatura için depo seçilmelidir."] });
-        var warehouseIds = request.Lines.Select(line => line.WarehouseId ?? request.WarehouseId).Distinct().ToArray();
-        if (warehouseIds.Contains(Guid.Empty))
-            return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her fatura satırı için bir depo seçilmelidir."] });
-        var warehousesById = await db.Warehouses.Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, ct);
-        if (warehousesById.Count != warehouseIds.Length) return Results.Json(new { code = "sales_invoice_not_posted", error = "Fatura depolarından biri bulunamadı." }, statusCode: 404);
-        if (warehousesById.Values.Any(x => !x.IsActive)) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Pasif depodan satış sevkiyatı yapılamaz." });
-        warehouse = warehousesById.GetValueOrDefault(request.WarehouseId);
-        if (warehouse is null) return PostingValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Belge başlığındaki depo satır depolarından biri olmalıdır."] });
+        // A direct goods invoice posts one delivery, so it cannot fulfill a line from a second warehouse.
+        // Service lines do not ship and must not participate in this decision.
+        for (var index = 0; index < request.Lines.Count; index++)
+        {
+            var line = request.Lines[index];
+            if (stockItems[line.StockItemId].ItemKind == StockItemKind.Service || line.WarehouseId is not { } selected) continue;
+            if (selected == Guid.Empty)
+                return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her mal satırı için geçerli bir depo seçilmelidir."] });
+            if (selected != request.WarehouseId)
+                return Results.Conflict(new { code = "sales_invoice_not_posted", lineNumber = index + 1,
+                    error = $"{index + 1}. mal satırının deposu fatura deposundan farklı. Mal satırları için aynı depoyu seçin veya depolar için ayrı faturalar oluşturun. Fatura kaydedilmedi." });
+        }
+        warehouse = await db.Warehouses.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.WarehouseId, ct);
+        if (warehouse is null) return Results.Json(new { code = "sales_invoice_not_posted", error = "Fatura deposu bulunamadı." }, statusCode: 404);
+        if (!warehouse.IsActive) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Pasif depodan satış sevkiyatı yapılamaz." });
     }
     var customFields = await SalesInvoiceCustomFieldSupport.PrepareAsync(db, tenantId, request.CustomFields, ct);
     if (customFields.Errors.Count > 0) return PostingValidationProblem(customFields.Errors);
@@ -4937,6 +4947,13 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
         var projectedBalance = currentDebit - currentCredit + totals.GrandTotal;
         if (projectedBalance > limit) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura tutarı müşteri risk limitini aşacağı için kaydedilmedi.", currentBalance = currentDebit - currentCredit, projectedBalance, riskLimit = limit });
     }
+    var trackingPlan = hasGoods
+        ? await InventoryTrackingAllocator.PlanSalesAsync(db, tenantId, warehouse!.Id, request.InvoiceDate,
+            invoiceLines.Select((row, index) => (row, index)).Where(x => x.row.Item.ItemKind != StockItemKind.Service)
+                .Select(x => new SalesTrackingDemand(x.index, x.row.Item, x.row.Input.Quantity)), ct)
+        : default;
+    if (trackingPlan.MissingStockCode is { } missingTracking)
+        return Results.Conflict(new { code = "sales_invoice_not_posted", error = $"{missingTracking} için lot/seri bazında sevk edilebilir miktar yok." });
     var invoiceSeries = TenantDocumentNumbering.InvoiceSeries(eDocument?.Scenario);
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, invoiceSeries.Type, invoiceSeries.Scenario, request.InvoiceDate, ct);
     var deliveryCode = hasGoods ? await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.InvoiceDate, ct) : null;
@@ -4986,8 +5003,7 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
             Quantity = row.Input.Quantity, UnitPrice = row.Input.UnitPrice, DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent,
             LineSubtotal = row.Amounts.LineSubtotal, DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount,
             TaxBreakdownJson = row.TaxBreakdownJson, LineTotal = row.Amounts.LineTotal });
-        var tracking = await AllocateAvailableTrackingAsync(db, tenantId, warehouse!.Id, row.Item, row.Input.Quantity);
-        if (tracking is null) return Results.Conflict(new { code = "sales_invoice_not_posted", error = $"{row.Item.Code} için lot/seri bazında sevk edilebilir miktar yok." });
+        var tracking = trackingPlan.Lines![i];
         var unitCostBase = await GetWeightedAverageUnitCostBaseAsync(db, tenantId, row.Item.Id, request.InvoiceDate);
         db.InventoryTransactions.Add(new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse!.Id, StockItemId = row.Item.Id,
             EntryDate = request.InvoiceDate, Direction = InventoryDirection.Issue, Quantity = row.Input.Quantity, UnitCostBase = unitCostBase,
@@ -8752,8 +8768,11 @@ financeAccounts.MapPost("/{id:guid}/transactions/{transactionId:guid}/cash-flow-
     if (movement is null) return Results.NotFound();
     if (movement.TransferId is not null || movement.CashFlowCategory is CashFlowCategory.InternalTransfer or CashFlowCategory.OpeningBalance)
         return Results.Conflict(new { error = "İç transfer ve açılış bakiyesi sınıflandırması değiştirilemez." });
+    if (movement.ReversalOfId is not null)
+        return Results.Conflict(new { error = "Ters kaydın nakit akışı sınıfını asıl hareket üzerinden değiştirin." });
     movement.CashFlowCategory = request.CashFlowCategory;
-    var reversal = await db.FinancialAccountTransactions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ReversalOfId == movement.Id);
+    var reversal = await db.FinancialAccountTransactions.SingleOrDefaultAsync(x =>
+        x.TenantId == tenantId && x.FinancialAccountId == id && x.ReversalOfId == movement.Id);
     if (reversal is not null) reversal.CashFlowCategory = request.CashFlowCategory;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "financial-account.cash-flow-classified", Resource = $"{movement.Id:N}:{request.CashFlowCategory}" });
     await db.SaveChangesAsync();
@@ -9500,30 +9519,8 @@ static async Task<List<InventoryTransactionTrace>> CopyTrackingAsync(TenantDbCon
     (await db.InventoryTransactionTraces.AsNoTracking().Where(x => x.TenantId == tenantId && x.InventoryTransactionId == original.Id).ToListAsync())
         .Select(x => new InventoryTransactionTrace { TenantId = tenantId, StockItemId = original.StockItemId, TrackingMode = x.TrackingMode,
             TrackingCode = x.TrackingCode, Quantity = x.Quantity, ExpiryDate = x.ExpiryDate }).ToList();
-static async Task<List<InventoryTrackingAllocationRequest>?> AllocateAvailableTrackingAsync(TenantDbContext db, Guid tenantId, Guid warehouseId, StockItem item, decimal quantity, Guid? storageLocationId = null)
-{
-    if (item.TrackingMode == InventoryTrackingMode.None) return [];
-    var stock = await (from trace in db.InventoryTransactionTraces.AsNoTracking()
-        join movement in db.InventoryTransactions.AsNoTracking() on new { trace.TenantId, trace.InventoryTransactionId } equals new { movement.TenantId, InventoryTransactionId = movement.Id }
-        where trace.TenantId == tenantId && movement.WarehouseId == warehouseId && trace.StockItemId == item.Id
-            && (storageLocationId == null || movement.StorageLocationId == storageLocationId)
-        group new { trace, movement } by new { trace.TrackingCode, trace.ExpiryDate } into groupRows
-        select new { groupRows.Key.TrackingCode, groupRows.Key.ExpiryDate,
-            Quantity = groupRows.Sum(x => x.movement.Direction == InventoryDirection.Receipt ? x.trace.Quantity : -x.trace.Quantity) })
-        .Where(x => x.Quantity > 0m).OrderBy(x => x.ExpiryDate).ThenBy(x => x.TrackingCode).ToListAsync();
-    var allocations = new List<InventoryTrackingAllocationRequest>();
-    var remaining = quantity;
-    foreach (var row in stock)
-    {
-        var take = item.TrackingMode == InventoryTrackingMode.Serial ? Math.Min(1m, row.Quantity) : Math.Min(remaining, row.Quantity);
-        if (take <= 0m) continue;
-        if (item.TrackingMode == InventoryTrackingMode.Serial && take != 1m) return null;
-        allocations.Add(new InventoryTrackingAllocationRequest(row.TrackingCode, take, row.ExpiryDate));
-        remaining -= take;
-        if (remaining <= 0m) break;
-    }
-    return remaining == 0m ? allocations : null;
-}
+static Task<List<InventoryTrackingAllocationRequest>?> AllocateAvailableTrackingAsync(TenantDbContext db, Guid tenantId, Guid warehouseId, StockItem item, decimal quantity, Guid? storageLocationId = null) =>
+    InventoryTrackingAllocator.AllocateAsync(db, tenantId, warehouseId, item, quantity, storageLocationId);
 static string? NormalizeTaxNumber(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 static CustomerAddressView ToAddressView(CustomerAddress x) => new(x.Id, x.Kind, x.Label, x.AddressLine, x.City, x.District, x.PostalCode, x.CountryCode, x.IsDefault, x.IsActive, x.Latitude, x.Longitude);
 static bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException is SqlException { Number: 2601 or 2627 };

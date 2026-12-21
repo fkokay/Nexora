@@ -1082,7 +1082,7 @@ public sealed record FinancialAccountTransactionView(Guid Id, DateOnly Transacti
     /// <summary>A transfer movement not reversed yet (the transfer void reverses both movements).</summary>
     public bool CanVoidTransfer => SourceKind == FinancialTransactionSourceKinds.Transfer && TransferId is not null && !IsReversed;
     /// <summary>The cash-flow category handler accepts it (it also requires TenantAdmin, which the operation's allowed reflects).</summary>
-    public bool CanChangeCashFlow => TransferId is null && CashFlowCategory is not (CashFlowCategory.InternalTransfer or CashFlowCategory.OpeningBalance);
+    public bool CanChangeCashFlow => !IsReversal && TransferId is null && CashFlowCategory is not (CashFlowCategory.InternalTransfer or CashFlowCategory.OpeningBalance);
 }
 /// <summary>Machine codes of <see cref="FinancialAccountTransactionView.SourceKind"/>, in the account read's precedence order.</summary>
 public static class FinancialTransactionSourceKinds
