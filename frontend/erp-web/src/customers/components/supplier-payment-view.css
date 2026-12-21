@@ -1,0 +1,118 @@
+/* Read-only standalone supplier payment. The workspace owns the navigation and outer gutter. */
+#root .supplier-payment-view {
+  --pay-ink: var(--nx-list-heading-ink);
+  --pay-gap: clamp(20px, 3.5vw, 42px);
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 1120px;
+  min-inline-size: 0;
+  color: var(--pay-ink);
+  font-family: var(--nx-font);
+  container: supplier-payment-view / inline-size;
+}
+
+#root .supplier-payment-view .supplier-payment-heading {
+  --nx-heading-title: var(--pay-ink);
+  align-items: start;
+  padding-block: 4px 16px;
+}
+
+#root .supplier-payment-heading .nx-page-heading__identity { grid-column: 1; }
+#root .supplier-payment-heading .nx-page-heading__actions { grid-column: 2; justify-content: end; }
+#root .supplier-payment-heading .nx-page-heading__title { display: grid; gap: 3px; }
+#root .supplier-payment-heading .supplier-payment-number {
+  margin: 0;
+  color: var(--nx-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+#root .supplier-payment-heading .supplier-payment-close { min-block-size: 36px; }
+#root .supplier-payment-message { padding: 12px 0; margin: 0; color: var(--nx-muted); font-size: 14px; }
+#root .supplier-payment-message[role="alert"] { color: var(--nx-bad); }
+
+#root .supplier-payment-paper {
+  box-sizing: border-box;
+  padding: clamp(16px, 2.5vw, 28px);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-filter-panel);
+  min-inline-size: 0;
+}
+
+#root .supplier-payment-view dl,
+#root .supplier-payment-view dt,
+#root .supplier-payment-view dd { margin: 0; min-inline-size: 0; }
+#root .supplier-payment-view dt { color: var(--nx-muted); font-size: 13px; font-weight: 600; line-height: 1.4; }
+#root .supplier-payment-view dd { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+
+#root .supplier-payment-summary,
+#root .supplier-payment-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--pay-gap);
+}
+#root .supplier-payment-view .supplier-payment-summary { padding: 0 0 20px; border-block-end: 1px solid var(--nx-line); }
+#root .supplier-payment-view .supplier-payment-counterparty dd {
+  margin-block-start: 3px;
+  font-size: 19px;
+  font-weight: 650;
+}
+#root .supplier-payment-view .supplier-payment-amount {
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+#root .supplier-payment-view .supplier-payment-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-block-start: 6px;
+  padding: 3px 8px;
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-brand-selection);
+  color: var(--nx-brand-selection-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+#root .supplier-payment-view .supplier-payment-state[data-state="voided"] {
+  background: var(--nx-bad-bg);
+  color: var(--nx-bad);
+}
+html[data-theme="dark"] #root .supplier-payment-view .supplier-payment-state[data-state="posted"] {
+  background: var(--nx-warn-bg);
+  color: var(--nx-brand-on-dark);
+}
+html[data-theme="dark"] #root .supplier-payment-view .supplier-payment-paper { background: var(--nx-surface); }
+
+#root .supplier-payment-facts { padding-block-start: 18px; }
+#root .supplier-payment-facts :is(section, dl > div) { min-inline-size: 0; }
+#root .supplier-payment-facts h2 {
+  margin: 0 0 10px;
+  color: var(--pay-ink);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+#root .supplier-payment-facts dl { display: grid; gap: 8px; }
+#root .supplier-payment-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container supplier-payment-view (max-width: 560px) {
+  #root .supplier-payment-summary,
+  #root .supplier-payment-facts { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  #root .supplier-payment-view .supplier-payment-summary { padding-block-end: 14px; }
+  #root .supplier-payment-summary .supplier-payment-total { grid-row: 1; }
+  #root .supplier-payment-facts { padding-block-start: 14px; }
+  #root .supplier-payment-facts section + section { padding-block-start: 14px; border-block-start: 1px solid var(--nx-line); }
+}

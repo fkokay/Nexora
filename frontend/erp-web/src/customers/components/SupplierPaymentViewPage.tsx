@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { Check, X } from "lucide-react";
 import { api } from "../../erpApi";
 import { requestClosePage, usePageParams } from "../../pageNavigation";
-import { PageShell } from "../../page-templates/PageShell";
-import { DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
-import "../../document-detail/document-detail.css";
+import { PageHeadingFrame, PageHeadingIdentity } from "../../page-header/PageHeadingFrame";
+import "./supplier-payment-view.css";
 
 const PAGE = "supplier-payment-view";
+const AMOUNT = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 type Payment = {
   id: string; code: string; supplierName: string; paymentDate: string; amount: number;
   currencyCode: string; paymentMethod: string; financialAccountName: string; reference?: string;
@@ -31,21 +32,55 @@ export default function SupplierPaymentViewPage({ token }: { token: string }) {
   }, [id, token]);
   const view = result?.id === id && result?.token === token ? result : undefined;
   const data = view?.data;
-  return <PageShell title={data ? "Serbest Ödeme · " + data.code : "Serbest Ödeme Belgesi"} crumbs={[]}
-      actions={[{ id: "close", label: "Kapat", kind: "normal", run: () => requestClosePage(PAGE) }]}>
-    {!id ? <p role="status">Cari Hesap Hareketleri’nden bir ödeme belgesi seçin.</p>
-      : view?.error ? <p role="alert">{view.error}</p>
-      : !data ? <p role="status">Ödeme belgesi yükleniyor…</p>
-      : <section className="dd-box" aria-label="Ödeme bilgileri">
-        <DetailKeyValues items={[
-          { label: "Belge no", value: data.code }, { label: "Tedarikçi", value: data.supplierName },
-          { label: "Ödeme tarihi", value: data.paymentDate.split("-").reverse().join(".") },
-          { label: "Tutar", value: Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(data.amount) + " " + data.currencyCode },
-          { label: "Ödeme yöntemi", value: data.paymentMethod === "Cash" ? "Nakit" : data.paymentMethod === "Bank transfer" ? "Havale / EFT" : data.paymentMethod },
-          { label: "Durum", value: data.status === "Voided" ? "İptal edildi" : "Kaydedildi" },
-          { label: "Kasa / Banka", value: data.financialAccountName || "—" },
-          { label: "Referans", value: data.reference || "—" },
-        ]} />
-      </section>}
-  </PageShell>;
+  const voided = data?.status === "Voided";
+  const StatusIcon = voided ? X : Check;
+
+  return <article className="supplier-payment-view" aria-label="Serbest Ödeme Belgesi">
+    <PageHeadingFrame className="supplier-payment-heading"
+      identity={<PageHeadingIdentity title="Serbest Ödeme"
+        aside={data && <p className="supplier-payment-number">{data.code}</p>} />}
+      actions={<button type="button" className="secondary supplier-payment-close" onClick={() => requestClosePage(PAGE)}>Kapat</button>}
+    />
+    {!id ? <p className="supplier-payment-message" role="status">Cari Hesap Hareketleri'nden bir ödeme belgesi seçin.</p>
+      : view?.error ? <p className="supplier-payment-message" role="alert">{view.error}</p>
+      : !data ? <p className="supplier-payment-message" role="status">Ödeme belgesi yükleniyor…</p>
+      : <div className="supplier-payment-paper">
+        <div className="supplier-payment-summary" role="group" aria-label="Ödeme özeti">
+          <dl className="supplier-payment-counterparty">
+            <dt>Tedarikçi</dt>
+            <dd>{data.supplierName}</dd>
+          </dl>
+          <dl className="supplier-payment-total">
+            <div>
+              <dt>Tutar</dt>
+              <dd className="supplier-payment-amount">{AMOUNT.format(data.amount)} {data.currencyCode}</dd>
+            </div>
+            <div>
+              <dt className="supplier-payment-visually-hidden">Durum</dt>
+              <dd className="supplier-payment-state" data-state={voided ? "voided" : "posted"}>
+                <StatusIcon size={15} aria-hidden="true" />
+                {voided ? "İptal edildi" : "Kaydedildi"}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <div className="supplier-payment-facts">
+          <section aria-label="Belge bilgileri">
+            <h2>Belge bilgileri</h2>
+            <dl>
+              <div><dt>Belge no</dt><dd>{data.code}</dd></div>
+              <div><dt>Ödeme tarihi</dt><dd><time dateTime={data.paymentDate}>{data.paymentDate.split("-").reverse().join(".")}</time></dd></div>
+            </dl>
+          </section>
+          <section aria-label="Ödeme bilgileri">
+            <h2>Ödeme bilgileri</h2>
+            <dl>
+              <div><dt>Ödeme yöntemi</dt><dd>{data.paymentMethod === "Cash" ? "Nakit" : data.paymentMethod === "Bank transfer" ? "Havale / EFT" : data.paymentMethod}</dd></div>
+              <div><dt>Kasa / Banka</dt><dd>{data.financialAccountName || "—"}</dd></div>
+              <div><dt>Referans</dt><dd>{data.reference || "—"}</dd></div>
+            </dl>
+          </section>
+        </div>
+      </div>}
+  </article>;
 }
