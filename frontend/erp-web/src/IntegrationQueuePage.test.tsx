@@ -13,9 +13,9 @@ const deferred = () => {
  const promise = new Promise<unknown>((pass, fail) => { resolve = pass; reject = fail; });
  return { promise, resolve, reject };
 };
-function mount(extra:(url:string)=>Promise<unknown>|undefined,pending:unknown[]=[], operations:unknown[]=[]){
+function mount(extra:(url:string)=>Promise<unknown>|undefined,pending:unknown[]=[], operations:unknown[]=[],canManageEDocuments=true){
  const seen:{url:string;method:string;signal?:AbortSignal|null}[]=[];
- render(<CommandProvider><IntegrationQueuePage token="offline-only" requestApi={async (url, _token, options) => {
+ render(<CommandProvider><IntegrationQueuePage token="offline-only" canManageEDocuments={canManageEDocuments} requestApi={async (url, _token, options) => {
    seen.push({url, method:options?.method ?? 'GET', signal:options?.signal});
    if ((options?.method ?? 'GET')!=='GET') throw Error('No mutations allowed in offline UI tests');
    const supplied=extra(url); if(supplied) return await supplied as never;
@@ -27,7 +27,27 @@ function mount(extra:(url:string)=>Promise<unknown>|undefined,pending:unknown[]=
  }} /></CommandProvider>);
  return seen;
 }
+
 describe('isolated operations UI', () => {
+ it('conceals e-document submission UI and does not load administrative records for employees', async () => {
+   const seen=mount(()=>undefined,[approval('A')],[],false);
+   await act(async()=>{});
+   expect(seen.some(x=>x.url.startsWith('/api/integrations/operations?'))).toBe(true);
+   expect(seen.some(x=>x.url.startsWith('/api/e-documents/'))).toBe(false);
+   expect(screen.queryByRole('button',{name:/Yeni gönderim|New submission/})).toBeNull();
+   expect(screen.queryByText('QA-A')).toBeNull();
+ });
+ it('closes the unsubmitted draft on Escape and returns focus without sending a write', async () => {
+   const seen=mount(()=>undefined);
+   const open=await screen.findByRole('button',{name:/Yeni gönderim|New submission/});
+   fireEvent.click(open);
+   const dialog=screen.getByRole('dialog');
+   expect(document.activeElement).toBe(dialog);
+   fireEvent.keyDown(dialog,{key:'Escape'});
+   expect(screen.queryByRole('dialog')).toBeNull();
+   expect(document.activeElement).toBe(open);
+   expect(seen.every(x=>x.method==='GET')).toBe(true);
+ });
  it.each(['response', 'error'] as const)('does not apply an old preview %s or unlock a newer request', async stale => {
    const pending=deferred();
    const current=deferred();

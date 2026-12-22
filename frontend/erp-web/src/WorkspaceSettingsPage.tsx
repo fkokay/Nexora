@@ -290,7 +290,7 @@ export function WorkspaceSettingsPage({
             </SettingsCard>
           </div>
         ) : category === "integrations" ? (
-          <div className="settings-embedded-screen"><IntegrationQueuePage token={token} requestApi={requestApi} /></div>
+          <div className="settings-embedded-screen"><IntegrationQueuePage token={token} requestApi={requestApi} canManageEDocuments={tenant.role === "TenantAdmin"} /></div>
         ) : category === "notifications" ? (
           <div className="settings-card-grid">
             <SettingsCard icon={<Bell size={20} />} title={english ? "Notification preferences" : "Bildirim Tercihleri"}>

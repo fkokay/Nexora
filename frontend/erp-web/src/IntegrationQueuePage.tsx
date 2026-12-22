@@ -11,6 +11,7 @@ import IntegrationOperationsList, {
 } from "./integration-queue/components/IntegrationOperationsList";
 import { localizedText } from "./locale";
 import { confirmDialog } from "./confirmDialog";
+import { openModals, ownsModalShortcut } from "./commands/modals";
 import "./integration-queue.css";
 import {
   RecordFormGroup,
@@ -89,6 +90,7 @@ type SelectedOperation = { session: symbol; operationId: string; status: Integra
 
 type Props = {
   token: string;
+  canManageEDocuments: boolean;
   requestApi: <T>(
     url: string,
     token?: string,
@@ -170,6 +172,12 @@ async function fetchQueue<T>(
           "A different administrator from the draft creator is required, or the operation is not in a status-checkable state.",
         ),
       );
+    if (cause instanceof Error && url.endsWith("/approve") &&
+      "serverCode" in cause && cause.serverCode === "independent_approval_required")
+      throw new Error(tr(
+        "Bu taslağı siz hazırladınız. Gönderimi başka bir firma yöneticisi onaylamalı.",
+        "You prepared this draft. A different company administrator must approve the submission.",
+      ));
     if (cause instanceof Error && cause.message.includes("(409)"))
       throw new Error(
         tr(
@@ -181,10 +189,13 @@ async function fetchQueue<T>(
   }
 }
 
-export default function IntegrationQueuePage({ token, requestApi }: Props) {
-  const session = useMemo(() => Symbol("integration-queue-session"), [token]);
+export default function IntegrationQueuePage({ token, requestApi, canManageEDocuments }: Props) {
+  const session = useMemo(() => Symbol("integration-queue-session"), [token, canManageEDocuments]);
   const [status, setStatus] = useState("");
   const [newSubmissionOpen, setNewSubmissionOpen] = useState(false);
+  const draftDialog = useRef<HTMLElement>(null);
+  const openDraftButton = useRef<HTMLButtonElement>(null);
+  const draftOpen = canManageEDocuments && newSubmissionOpen;
   const [selectedOperationId, setSelectedOperationId] = useState("");
   const [page, setPage] = useState(1);
   const [queueResponse, setQueueResponse] = useState<{ session: symbol; page: IntegrationOperationPage } | null>(null);
@@ -264,6 +275,32 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
     setPreviewResponse(null);
     setPreviewing(false);
   }, []);
+  const closeDraft = useCallback(() => {
+    if (draftInFlight.current) return;
+    clearSourcePreview();
+    setNewSubmissionOpen(false);
+  }, [clearSourcePreview]);
+  useEffect(() => {
+    if (!draftOpen) return;
+    draftDialog.current?.focus();
+    const trigger = openDraftButton.current;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey || event.isComposing || event.repeat) return;
+      const modals = openModals();
+      if (modals.at(-1) !== draftDialog.current || !ownsModalShortcut(draftDialog.current, event, modals)) return;
+      if (event.target instanceof HTMLSelectElement) {
+        try { if (event.target.matches(":open")) return; } catch { /* Older browsers. */ }
+      }
+      event.preventDefault();
+      closeDraft();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      if (trigger?.isConnected && !trigger.closest("[hidden]")) trigger.focus();
+    };
+  }, [closeDraft, draftOpen]);
   const clearReview = useCallback(() => {
     reviewOwner.current?.abort();
     reviewOwner.current = null;
@@ -274,6 +311,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   useLayoutEffect(() => {
     activeSession.current = session;
     setReconciliationDrafts(new Map());
+    setSubmissions([]);
+    setSubmissionsError("");
+    setNewSubmissionOpen(false);
     submissionIdempotencyKey.current = "";
     submissionBody.current = "";
     clearSourcePreview();
@@ -322,12 +362,12 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           requestApi,
           { signal },
         ),
-        fetchQueue<EDocumentSubmission[]>(
+        canManageEDocuments ? fetchQueue<EDocumentSubmission[]>(
           "/api/e-documents/submissions",
           token,
           requestApi,
           { signal },
-        ),
+        ) : Promise.resolve([]),
       ]);
       if (signal?.aborted || activeSession.current !== session) return;
       if (queueResult.status === "fulfilled") setQueueResponse({ session, page: queueResult.value });
@@ -351,7 +391,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       setLoading(false);
       setSubmissionsLoading(false);
     },
-    [page, status, token, requestApi, session],
+    [page, status, token, requestApi, session, canManageEDocuments],
   );
 
   useEffect(() => {
@@ -373,13 +413,14 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         })
         .catch(() => {});
     void loadView("integration-operations", setOperationFields);
-    void loadView("e-document-submissions", setSubmissionFields);
+    if (canManageEDocuments) void loadView("e-document-submissions", setSubmissionFields);
     return () => {
       active = false;
     };
-  }, [token, requestApi]);
+  }, [token, requestApi, canManageEDocuments]);
 
   useEffect(() => {
+    if (!canManageEDocuments) return;
     const controller = new AbortController();
     setDocumentId("");
     clearSourcePreview();
@@ -410,7 +451,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         if (!controller.signal.aborted) setSourceDocumentsLoading(false);
       });
     return () => controller.abort();
-  }, [documentType, token, requestApi, session, clearSourcePreview]);
+  }, [documentType, token, requestApi, session, clearSourcePreview, canManageEDocuments]);
 
   async function cancel(item: IntegrationOperation) {
     if (
@@ -459,7 +500,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
     if (draftInFlight.current) return;
     setError("");
     setNotice("");
-    if (!newSubmissionOpen || !documentId || !sourceDocuments.some(item => item.id === documentId)) {
+    if (!draftOpen || !documentId || !sourceDocuments.some(item => item.id === documentId)) {
       setError(
         tr(
           "Önce gönderime hazırlanacak ERP belgesini seçin.",
@@ -859,9 +900,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         count={data?.totalCount ?? null}
         countLabel={tr("kayıt", "records")}
       >
-        <button type="button" className="primary" onClick={() => setNewSubmissionOpen(true)}>
+        {canManageEDocuments && <button ref={openDraftButton} type="button" className="primary" onClick={() => setNewSubmissionOpen(true)}>
           <Plus size={15} /> {tr("Yeni gönderim", "New submission")}
-        </button>
+        </button>}
         <button
           className="secondary"
           onClick={() => void load()}
@@ -881,8 +922,8 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           {notice}
         </div>
       )}
-      {newSubmissionOpen && <>
-      <section className="panel integration-queue-panel integration-submission-panel" role="dialog" aria-modal="true" aria-label={tr("Yeni gönderim", "New submission")}>
+      {draftOpen && <>
+      <section ref={draftDialog} tabIndex={-1} className="panel integration-queue-panel integration-submission-panel" role="dialog" aria-modal="true" aria-label={tr("Yeni gönderim", "New submission")}>
         <RecordFormPage
           variant="dialog"
           className="prf-flush prf-edoc"
@@ -892,11 +933,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           busy={submitting}
           saveLabel={tr("Onay için taslak oluştur", "Create draft for approval")}
           onSubmit={(event) => void prepareSubmission(event)}
-          onCancel={() => {
-            if (draftInFlight.current) return;
-            clearSourcePreview();
-            setNewSubmissionOpen(false);
-          }}
+          onCancel={closeDraft}
           asideMode="always"
           aside={selectedSourceDocument ? <RecordDetailPanel
             ariaLabel={tr("Gönderilecek belge özeti", "Source document summary")}
@@ -1065,7 +1102,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         </div>
       </section>
       </>}
-      <section className="panel integration-queue-panel">
+      {canManageEDocuments && <section className="panel integration-queue-panel">
         <div className="integration-queue-toolbar">
           <div>
             <h2>
@@ -1214,7 +1251,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             </div>
           </div>
         )}
-      </section>
+      </section>}
       <section className="panel integration-queue-panel list-v2-list">
         <IntegrationOperationsList
           status={status}

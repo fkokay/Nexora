@@ -349,7 +349,7 @@ function LegacyPageRouter({
     );
   if (page === "foreign-trade-reports") return <ForeignTradeReportsPage token={token} onNavigate={onNavigate} />;
   if (page === "integrations")
-    return <IntegrationQueuePage token={token} requestApi={requestApi} />;
+    return <IntegrationQueuePage token={token} requestApi={requestApi} canManageEDocuments={tenant.role === "TenantAdmin"} />;
   if (page === "erp-assistant") return <ERPAssistantPage token={token} />;
   if (page === "screen-views")
     return (
