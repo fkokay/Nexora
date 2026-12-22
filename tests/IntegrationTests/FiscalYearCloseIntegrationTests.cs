@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
@@ -106,6 +107,83 @@ public sealed class FiscalYearCloseIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }
 
+    [Fact]
+    public async Task Generated_opening_does_not_duplicate_continuous_balances_and_is_retained_in_journal_history()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        const string ledger = "/api/finance/general-ledger";
+        const string balanceSheet = ledger + "/financial-statements/balance-sheet";
+        const string nextYear = "from=2027-01-01&to=2027-01-01";
+
+        async Task<JsonElement> ReadAsync(string route)
+        {
+            using var response = await client.GetAsync(route);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<JsonElement>();
+        }
+
+        var before = await ReadAsync(balanceSheet + "?asOfDate=2026-12-31");
+        Assert.Equal(1090m, before.GetProperty("totals").GetProperty("assets").GetDecimal());
+        using var close = await client.PostAsJsonAsync(ledger + "/fiscal-year-close", Request());
+        Assert.Equal(HttpStatusCode.Created, close.StatusCode);
+        var first = await close.Content.ReadFromJsonAsync<CloseResult>();
+        Assert.NotNull(first);
+        Assert.Equal(1090m, first.OpeningEntry.TotalDebit);
+        var yearEnd = await ReadAsync(balanceSheet + "?asOfDate=2026-12-31");
+        var yearStart = await ReadAsync(balanceSheet + "?asOfDate=2027-01-01");
+        Assert.Equal(1090m, yearEnd.GetProperty("totals").GetProperty("assets").GetDecimal());
+        Assert.Equal(1090m, yearStart.GetProperty("totals").GetProperty("assets").GetDecimal());
+        Assert.Equal(1090m, yearStart.GetProperty("totals").GetProperty("equity").GetDecimal());
+
+        var rows = (await ReadAsync(ledger + "/trial-balance?" + nextYear)).GetProperty("accounts");
+        var cash = rows.EnumerateArray().Single(x => x.GetProperty("code").GetString() == "1000");
+        Assert.Equal(1120m, cash.GetProperty("openingDebit").GetDecimal());
+        Assert.Equal(30m, cash.GetProperty("openingCredit").GetDecimal());
+        Assert.Equal(0m, cash.GetProperty("debit").GetDecimal());
+        Assert.Equal(1090m, cash.GetProperty("balanceDebit").GetDecimal());
+        var statement = await ReadAsync($"{ledger}/accounts/{CashId}/statement?{nextYear}");
+        Assert.Equal(1090m, statement.GetProperty("closingBalanceDebit").GetDecimal());
+        Assert.Empty(statement.GetProperty("lines").EnumerateArray());
+        Assert.Equal(0, statement.GetProperty("totalCount").GetInt32());
+
+        await using (var seedScope = app.Services.CreateAsyncScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var accounts = await db.LedgerAccounts.Where(x => x.TenantId == TenantA).ToDictionaryAsync(x => x.Id);
+            AddEntry(db, TenantA, "SALES-2027", new DateOnly(2027, 2, 1), (accounts[CashId], 50m, 0m), (accounts[RevenueId], 0m, 50m));
+            AddEntry(db, TenantA, "COST-2027", new DateOnly(2027, 2, 2), (accounts[ExpenseId], 10m, 0m), (accounts[CashId], 0m, 10m));
+            await db.SaveChangesAsync();
+        }
+        const string laterBounds = "from=2027-02-02&to=2027-02-02";
+        var later = await ReadAsync($"{ledger}/accounts/{CashId}/statement?{laterBounds}");
+        Assert.Equal(1140m, later.GetProperty("openingBalanceDebit").GetDecimal());
+        Assert.Equal(10m, later.GetProperty("totalCredit").GetDecimal());
+        Assert.Equal(1130m, later.GetProperty("closingBalanceDebit").GetDecimal());
+        var actualLine = Assert.Single(later.GetProperty("lines").EnumerateArray());
+        Assert.Equal("COST-2027", actualLine.GetProperty("journalEntryCode").GetString());
+
+        using var nextClose = await client.PostAsJsonAsync(ledger + "/fiscal-year-close", Request(new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31)));
+        Assert.Equal(HttpStatusCode.Created, nextClose.StatusCode);
+        var second = await nextClose.Content.ReadFromJsonAsync<CloseResult>();
+        Assert.NotNull(second);
+        Assert.Equal(1130m, second.OpeningEntry.TotalDebit);
+        Assert.Equal(1130m, second.OpeningEntry.TotalCredit);
+        var yearTwo = await ReadAsync(balanceSheet + "?asOfDate=2028-01-01");
+        Assert.Equal(1130m, yearTwo.GetProperty("totals").GetProperty("assets").GetDecimal());
+
+        await using (var checkScope = app.Services.CreateAsyncScope())
+        {
+            var db = checkScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var stillStored = await db.JournalEntries.Include(x => x.Lines).SingleAsync(x => x.Id == first.OpeningEntry.Id);
+            Assert.Equal("FiscalYearOpening", stillStored.SourceType);
+            Assert.Equal(1090m, stillStored.Lines.Sum(x => x.Debit));
+            Assert.Equal(1090m, stillStored.Lines.Sum(x => x.Credit));
+            Assert.False(await db.JournalEntries.AnyAsync(x => x.TenantId == TenantB));
+        }
+    }
+
     private static object Request(DateOnly? from = null, DateOnly? to = null, Guid? retainedEarningsAccountId = null) => new
     {
         fromDate = from ?? new DateOnly(2026, 1, 1), toDate = to ?? new DateOnly(2026, 12, 31),
@@ -124,7 +202,11 @@ public sealed class FiscalYearCloseIntegrationTests
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapGroup("/api/finance/general-ledger").RequireAuthorization().MapFiscalYearCloseEndpoints();
+        var ledger = app.MapGroup("/api/finance/general-ledger").RequireAuthorization();
+        ledger.MapFiscalYearCloseEndpoints();
+        ledger.MapBalanceSheetEndpoint();
+        ledger.MapTrialBalanceEndpoint();
+        ledger.MapLedgerAccountStatementEndpoint();
         await app.StartAsync();
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();

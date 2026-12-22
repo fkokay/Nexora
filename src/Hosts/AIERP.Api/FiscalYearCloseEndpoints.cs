@@ -11,7 +11,14 @@ using Microsoft.EntityFrameworkCore.Storage;
 internal static class FiscalYearCloseEndpoints
 {
     private const string CloseSource = "FiscalYearClose";
-    private const string OpeningSource = "FiscalYearOpening";
+    internal const string OpeningSource = "FiscalYearOpening";
+
+    // A generated opening restates balances from the same tenant's continuous journal.
+    // Preserve the voucher for the journal/audit trail, but never sum that restatement
+    // again on top of the original postings. Genuine migration/manual openings (and
+    // a future successor-company opening source) are not part of this exclusion.
+    internal static IQueryable<JournalEntry> WithoutGeneratedOpening(this IQueryable<JournalEntry> journal)
+        => journal.Where(entry => entry.SourceType != OpeningSource);
 
     public static RouteGroupBuilder MapFiscalYearCloseEndpoints(this RouteGroupBuilder group)
     {
@@ -102,7 +109,7 @@ internal static class FiscalYearCloseEndpoints
                     ((x.SourceType == CloseSource && x.SourceId == sourceId) || (x.SourceType == OpeningSource && x.SourceId == openingSourceId)), cancellationToken))
                 return Results.Conflict(new { error = "Bu mali yılın kapanış/açılış fişleri zaten oluşturulmuş." });
 
-            var balances = await (from entry in db.JournalEntries.AsNoTracking()
+            var balances = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                                   join line in db.JournalEntryLines.AsNoTracking()
                                       on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                                   where entry.TenantId == tenantId && entry.EntryDate <= request.ToDate
@@ -127,7 +134,7 @@ internal static class FiscalYearCloseEndpoints
                 .ToDictionaryAsync(x => x.Id, cancellationToken);
             if (balances.Keys.Any(id => !accounts.ContainsKey(id))) return Results.Conflict(new { error = "Firma hesabı bulunamayan yevmiye satırı var." });
 
-            var priorProfitAndLoss = await (from entry in db.JournalEntries.AsNoTracking()
+            var priorProfitAndLoss = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                                              join line in db.JournalEntryLines.AsNoTracking()
                                                  on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                                              join account in db.LedgerAccounts.AsNoTracking()
@@ -141,7 +148,7 @@ internal static class FiscalYearCloseEndpoints
             if (priorProfitAndLoss.Any(x => x.Net != 0m))
                 return Results.Conflict(new { error = "Önceki dönemin gelir/gider hesapları sıfırlanmamış. Önceki mali yılı kapatmadan bu dönem devredilemez." });
 
-            var profitAndLoss = await (from entry in db.JournalEntries.AsNoTracking()
+            var profitAndLoss = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                                        join line in db.JournalEntryLines.AsNoTracking()
                                            on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                                        join account in db.LedgerAccounts.AsNoTracking()

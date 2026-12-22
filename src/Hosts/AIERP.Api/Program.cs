@@ -8083,7 +8083,7 @@ generalLedger.MapGet("/accounts/assistant-balances", async (string? term, DateOn
         .OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name }).Take(11).ToListAsync();
     var accounts = matchingAccounts.Take(10).ToArray();
     var accountIds = accounts.Select(x => x.Id).ToArray();
-    var journalLines = from entry in db.JournalEntries.AsNoTracking().Where(x => x.TenantId == tenantId)
+    var journalLines = from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening().Where(x => x.TenantId == tenantId)
                        join line in db.JournalEntryLines.AsNoTracking() on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                        where accountIds.Contains(line.AccountId)
                        select new { entry.EntryDate, line.AccountId, line.Debit, line.Credit };

@@ -65,15 +65,15 @@ public static class FinancialStatementEndpoints
             var classificationByAccount = mappingRows.Select(x => (x.AccountId, Classification: ParseCashFlowClassification(x.MappingKey)))
                 .Where(x => x.Classification is not null).GroupBy(x => x.AccountId).ToDictionary(x => x.Key, x => x.Last().Classification!.Value);
 
-            var openingBalances = await (from entry in db.JournalEntries.AsNoTracking()
+            var openingBalances = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                 join line in db.JournalEntryLines.AsNoTracking() on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                 where entry.TenantId == tenantId && entry.EntryDate < start
                 group line by line.AccountId into g select new { AccountId = g.Key, Balance = g.Sum(x => x.Debit - x.Credit) }).ToDictionaryAsync(x => x.AccountId, x => x.Balance);
-            var closingBalances = await (from entry in db.JournalEntries.AsNoTracking()
+            var closingBalances = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                 join line in db.JournalEntryLines.AsNoTracking() on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                 where entry.TenantId == tenantId && entry.EntryDate <= end
                 group line by line.AccountId into g select new { AccountId = g.Key, Balance = g.Sum(x => x.Debit - x.Credit) }).ToDictionaryAsync(x => x.AccountId, x => x.Balance);
-            var periodBalances = await (from entry in db.JournalEntries.AsNoTracking()
+            var periodBalances = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                 join line in db.JournalEntryLines.AsNoTracking() on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                 where entry.TenantId == tenantId && entry.EntryDate >= start && entry.EntryDate <= end
                 group line by line.AccountId into g select new { AccountId = g.Key, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) }).ToDictionaryAsync(x => x.AccountId);
@@ -277,7 +277,7 @@ public static class FinancialStatementEndpoints
             var baseCurrencyCode = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId)
                 .Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync();
             if (baseCurrencyCode is null) return Results.Forbid();
-            var amounts = await (from entry in db.JournalEntries.AsNoTracking()
+            var amounts = await (from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening()
                                  join line in db.JournalEntryLines.AsNoTracking()
                                    on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                                  where entry.TenantId == tenantId && (reportBasis == "TDHP" ? entry.AccountingBasis == "TDHP" : entry.AccountingBasis == "TDHP" || entry.AccountingBasis == "IFRS") && entry.EntryDate <= date
