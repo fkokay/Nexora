@@ -168,6 +168,7 @@ function FinancePage({
     [cashFlowTo, setCashFlowTo] = useState(localDateString()),
     [cashFlowLoading, setCashFlowLoading] = useState(false);
   const [maturity, setMaturity] = useState<MaturityReport | null>(null);
+  const [maturityRefreshFailed, setMaturityRefreshFailed] = useState(false);
   const [maturityQuery, setMaturityQuery] = useState("");
   const [maturityDirection, setMaturityDirection] = useState<"all" | "Receivable" | "Payable">("all");
   const maturityItems = (maturity?.items ?? []).filter((item) => {
@@ -322,12 +323,14 @@ function FinancePage({
         setMaturity(
           await api<MaturityReport>("/api/finance/maturities", token),
         );
+        setMaturityRefreshFailed(false);
       } else if (section === "finance-exposure") {
         setFxExposure(
           await api<FxExposureReport>("/api/finance/fx-exposure", token),
         );
       }
     } catch (e) {
+      if (section === "finance-maturities") setMaturityRefreshFailed(true);
       setError((e as Error).message);
     } finally {
       setLoading(false);
@@ -1144,6 +1147,7 @@ function FinancePage({
           description={financePageDescriptions[section]}
           maturity={maturity}
           loading={loading}
+          refreshFailed={maturityRefreshFailed}
           onRun={() => void load()}
           query={maturityQuery}
           onQueryChange={setMaturityQuery}

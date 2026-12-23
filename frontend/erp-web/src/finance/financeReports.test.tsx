@@ -279,6 +279,50 @@ describe('Döviz Pozisyonu (characterization)', () => {
 });
 
 describe('Vade Takibi (characterization)', () => {
+  it('keeps the prior Vade Takibi snapshot explicitly stale and blocks exports until F9 succeeds again', async () => {
+    let reads = 0;
+    let failRefresh!: (error: Error) => void;
+    const pending = new Promise<never>((_, reject) => { failRefresh = reject; });
+    const refreshed = { ...maturity, items: maturity.items.map(item => item.invoiceCode === 'SF-3'
+      ? { ...item, invoiceCode: 'SF-NEW', outstandingAmount: 70 } : item) };
+    apiMock.mockImplementation(async (url: string) => {
+      if (url !== MAT) return respond(url);
+      reads++;
+      if (reads === 2) return pending;
+      return reads === 3 ? refreshed : maturity;
+    });
+    try {
+      renderScreen(<MaturityTrackingPage token="t" role="TenantAdmin" />);
+      const invoices = within(await screen.findByRole('region', { name: 'Açık faturalar' }));
+      await invoices.findByText('SF-3');
+      const excel = invoices.getByRole<HTMLButtonElement>('button', { name: /^Excel$/ });
+      const search = invoices.getByRole<HTMLInputElement>('searchbox', { name: 'Fatura veya cari ara' });
+      fireEvent.change(search, { target: { value: 'Pera' } });
+      expect(excel.disabled).toBe(false);
+      fireEvent.keyDown(window, { key: 'F9' });
+      expect(excel.disabled).toBe(true);
+      await act(async () => failRefresh(new Error('QA vade servisi kullanılamıyor')));
+      expect(screen.getByText('Rapor yenilenemedi. Son başarılı sonuç gösteriliyor.')).toBeTruthy();
+      expect(invoices.getByText('SF-3')).toBeTruthy();
+      expect(excel.disabled).toBe(true);
+      const error = screen.getByText('QA vade servisi kullanılamıyor');
+      fireEvent.click(within(error.closest<HTMLElement>('.inline-alert')!).getByRole('button'));
+      expect(screen.queryByText('QA vade servisi kullanılamıyor')).toBeNull();
+      expect(excel.disabled).toBe(true);
+      expect(screen.getByText('Rapor yenilenemedi. Son başarılı sonuç gösteriliyor.')).toBeTruthy();
+      fireEvent.keyDown(window, { key: 'F9' });
+      await invoices.findByText('SF-NEW');
+      expect(search.value).toBe('Pera');
+      expect(invoices.queryByText('SF-3')).toBeNull();
+      expect(screen.queryByText('Rapor yenilenemedi. Son başarılı sonuç gösteriliyor.')).toBeNull();
+      expect(excel.disabled).toBe(false);
+      expect(queries(MAT)).toEqual([{}, {}, {}]);
+    } finally {
+      apiMock.mockImplementation(async (url: string) => respond(url));
+    }
+  });
+
+
   it('loads maturities with no parameters and exposes one shared refresh plus F9', async () => {
     renderScreen(<MaturityTrackingPage token="t" role="TenantAdmin" />);
     await settle();

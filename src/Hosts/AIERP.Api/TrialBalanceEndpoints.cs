@@ -24,7 +24,7 @@ public static class TrialBalanceEndpoints
 
             var startDate = from;
             var endDate = to;
-            var journalLines = from entry in db.JournalEntries.AsNoTracking().Where(x => x.TenantId == tenantId)
+            var journalLines = from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening().Where(x => x.TenantId == tenantId)
                                join line in db.JournalEntryLines.AsNoTracking() on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
                                where reportBasis == "TDHP" ? entry.AccountingBasis == "TDHP" : entry.AccountingBasis == "TDHP" || entry.AccountingBasis == "IFRS"
                                select new { entry.EntryDate, line.AccountId, line.Debit, line.Credit };

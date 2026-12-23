@@ -51,6 +51,8 @@ export type SourceOption = {
 
 export type SourcePage = { items: SourceOption[]; page: number; pageSize: number; total: number }
 export type CounterpartyPage = { items: Counterparty[]; page: number; pageSize: number; total: number }
+export const contractSortColumns = ["code", "type", "counterpartyName", "effectiveFrom", "currencyCode", "status"] as const;
+export type ContractSort = { field: typeof contractSortColumns[number] | "createdAt"; direction: "asc" | "desc" };
 export type Page = { items: Contract[]; page: number; pageSize: number; total: number }
 export type Detail = { contract: Contract; transitions: Transition[] }
 export type ScreenField = { key: string; label: string; visible: boolean; position: number; fixed?: boolean; section?: string | null; width?: number | null; pinned?: ScreenColumnPin | null }

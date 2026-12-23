@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
@@ -11,6 +11,7 @@ import IntegrationOperationsList, {
 } from "./integration-queue/components/IntegrationOperationsList";
 import { localizedText } from "./locale";
 import { confirmDialog } from "./confirmDialog";
+import { openModals, ownsModalShortcut } from "./commands/modals";
 import "./integration-queue.css";
 import {
   RecordFormGroup,
@@ -40,6 +41,11 @@ type EDocumentSubmissionDetail = {
   currencyCode: string;
   document: Record<string, unknown>;
 };
+type EDocumentReview = {
+  session: symbol;
+  item: EDocumentSubmission;
+  detail: EDocumentSubmissionDetail;
+};
 type EDocumentSourceDocument = {
   id: string;
   number: string;
@@ -68,8 +74,23 @@ type EDocumentProviderStatus = {
   };
   externalReference: string;
 };
+type ReconciliationDraft = {
+  outcome: "confirmed_submitted" | "confirmed_not_submitted";
+  reference: string;
+  evidence: string;
+  referenceEdited: boolean;
+};
+const emptyReconciliationDraft: ReconciliationDraft = {
+  outcome: "confirmed_submitted",
+  reference: "",
+  evidence: "",
+  referenceEdited: false,
+};
+type SelectedOperation = { session: symbol; operationId: string; status: IntegrationOperation["status"] };
+
 type Props = {
   token: string;
+  canManageEDocuments: boolean;
   requestApi: <T>(
     url: string,
     token?: string,
@@ -151,6 +172,12 @@ async function fetchQueue<T>(
           "A different administrator from the draft creator is required, or the operation is not in a status-checkable state.",
         ),
       );
+    if (cause instanceof Error && url.endsWith("/approve") &&
+      "serverCode" in cause && cause.serverCode === "independent_approval_required")
+      throw new Error(tr(
+        "Bu taslağı siz hazırladınız. Gönderimi başka bir firma yöneticisi onaylamalı.",
+        "You prepared this draft. A different company administrator must approve the submission.",
+      ));
     if (cause instanceof Error && cause.message.includes("(409)"))
       throw new Error(
         tr(
@@ -162,41 +189,144 @@ async function fetchQueue<T>(
   }
 }
 
-export default function IntegrationQueuePage({ token, requestApi }: Props) {
+export default function IntegrationQueuePage({ token, requestApi, canManageEDocuments }: Props) {
+  const session = useMemo(() => Symbol("integration-queue-session"), [token, canManageEDocuments]);
   const [status, setStatus] = useState("");
   const [newSubmissionOpen, setNewSubmissionOpen] = useState(false);
+  const draftDialog = useRef<HTMLElement>(null);
+  const openDraftButton = useRef<HTMLButtonElement>(null);
+  const draftOpen = canManageEDocuments && newSubmissionOpen;
   const [selectedOperationId, setSelectedOperationId] = useState("");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<IntegrationOperationPage | null>(null);
+  const [queueResponse, setQueueResponse] = useState<{ session: symbol; page: IntegrationOperationPage } | null>(null);
+  const data = queueResponse?.session === session ? queueResponse.page : null;
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [reconciliationOutcome, setReconciliationOutcome] = useState<
-    "confirmed_submitted" | "confirmed_not_submitted"
-  >("confirmed_submitted");
-  const [reconciliationReference, setReconciliationReference] = useState("");
-  const [reconciliationEvidence, setReconciliationEvidence] = useState("");
+  const [reconciliationDrafts, setReconciliationDrafts] = useState<ReadonlyMap<string, ReconciliationDraft>>(() => new Map());
+  const [providerLookupId, setProviderLookupId] = useState("");
   const [providerStatus, setProviderStatus] = useState<EDocumentProviderStatus | null>(null);
+  const activeOperation = useRef<SelectedOperation | null>(null);
+  const providerLookup = useRef<AbortController | null>(null);
+  const reconcileOwner = useRef<SelectedOperation | null>(null);
   const [submissions, setSubmissions] = useState<EDocumentSubmission[]>([]);
   const [submissionsLoading, setSubmissionsLoading] = useState(true);
   const [submissionsError, setSubmissionsError] = useState("");
   const [documentType, setDocumentType] = useState("e-invoice");
-  const [sourceDocuments, setSourceDocuments] = useState<
-    EDocumentSourceDocument[]
-  >([]);
+  const activeSession = useRef<symbol | null>(null);
+  const submissionIdempotencyKey = useRef("");
+  const submissionBody = useRef("");
+  const [sourceDocumentResponse, setSourceDocumentResponse] = useState<{
+    session: symbol;
+    documentType: string;
+    items: EDocumentSourceDocument[];
+  } | null>(null);
+  const sourceDocuments = sourceDocumentResponse?.session === session &&
+    sourceDocumentResponse.documentType === documentType ? sourceDocumentResponse.items : [];
   const [sourceDocumentsLoading, setSourceDocumentsLoading] = useState(true);
   const [sourceDocumentsError, setSourceDocumentsError] = useState("");
   const [documentId, setDocumentId] = useState("");
-  const [sourcePreview, setSourcePreview] =
-    useState<EDocumentSubmissionDetail | null>(null);
+  const [previewResponse, setPreviewResponse] = useState<{
+    session: symbol;
+    detail: EDocumentSubmissionDetail;
+  } | null>(null);
+  const sourcePreview = previewResponse?.session === session &&
+    previewResponse.detail.documentId === documentId &&
+    previewResponse.detail.documentType === documentType
+    ? previewResponse.detail : null;
+  const previewOwner = useRef<AbortController | null>(null);
+  const reviewOwner = useRef<AbortController | null>(null);
+  const approvalOwner = useRef<EDocumentReview | null>(null);
+  const draftInFlight = useRef(false);
   const [previewing, setPreviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [reviewItem, setReviewItem] = useState<EDocumentSubmission | null>(
-    null,
-  );
-  const [reviewDetail, setReviewDetail] =
-    useState<EDocumentSubmissionDetail | null>(null);
+  const [review, setReview] = useState<EDocumentReview | null>(null);
+  const liveReview = useRef<EDocumentReview | null>(null);
+  const [reviewingId, setReviewingId] = useState("");
+  const [approving, setApproving] = useState(false);
+  const selectedOperation = data?.items.find(item => item.operationId === selectedOperationId) ?? data?.items[0] ?? null;
+  const operationId = selectedOperation?.operationId ?? "";
+  const operationStatus = selectedOperation?.status;
+  const reconciliationDraft = reconciliationDrafts.get(operationId) ?? emptyReconciliationDraft;
+  const editReconciliationDraft = (id: string, update: (previous: ReconciliationDraft) => ReconciliationDraft) => {
+    setReconciliationDrafts(previous => {
+      const next = new Map(previous);
+      next.set(id, update(previous.get(id) ?? emptyReconciliationDraft));
+      return next;
+    });
+  };
+  useLayoutEffect(() => {
+    activeOperation.current = operationId && operationStatus ? { session, operationId, status: operationStatus } : null;
+    setProviderStatus(null);
+    setProviderLookupId("");
+    return () => {
+      providerLookup.current?.abort();
+      providerLookup.current = null;
+      activeOperation.current = null;
+    };
+  }, [operationId, operationStatus, session]);
+  const activeReview = review?.session === session ? review : null;
+  const reviewItem = activeReview?.item;
+  const reviewDetail = activeReview?.detail;
+  const clearSourcePreview = useCallback(() => {
+    previewOwner.current?.abort();
+    previewOwner.current = null;
+    setPreviewResponse(null);
+    setPreviewing(false);
+  }, []);
+  const closeDraft = useCallback(() => {
+    if (draftInFlight.current) return;
+    clearSourcePreview();
+    setNewSubmissionOpen(false);
+  }, [clearSourcePreview]);
+  useEffect(() => {
+    if (!draftOpen) return;
+    draftDialog.current?.focus();
+    const trigger = openDraftButton.current;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey || event.isComposing || event.repeat) return;
+      const modals = openModals();
+      if (modals.at(-1) !== draftDialog.current || !ownsModalShortcut(draftDialog.current, event, modals)) return;
+      if (event.target instanceof HTMLSelectElement) {
+        try { if (event.target.matches(":open")) return; } catch { /* Older browsers. */ }
+      }
+      event.preventDefault();
+      closeDraft();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      if (trigger?.isConnected && !trigger.closest("[hidden]")) trigger.focus();
+    };
+  }, [closeDraft, draftOpen]);
+  const clearReview = useCallback(() => {
+    reviewOwner.current?.abort();
+    reviewOwner.current = null;
+    liveReview.current = null;
+    setReview(null);
+    setReviewingId("");
+  }, []);
+  useLayoutEffect(() => {
+    activeSession.current = session;
+    setReconciliationDrafts(new Map());
+    setSubmissions([]);
+    setSubmissionsError("");
+    setNewSubmissionOpen(false);
+    submissionIdempotencyKey.current = "";
+    submissionBody.current = "";
+    clearSourcePreview();
+    clearReview();
+    return () => {
+      activeSession.current = null;
+      previewOwner.current?.abort();
+      previewOwner.current = null;
+      reviewOwner.current?.abort();
+      reviewOwner.current = null;
+      liveReview.current = null;
+    };
+  }, [session, clearSourcePreview, clearReview]);
   const [operationFields, setOperationFields] = useState<ScreenField[]>(
     defaultIntegrationOperationFields,
   );
@@ -216,8 +346,6 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       ? tr(standard.label, standard.enLabel)
       : field.label;
   };
-  const submissionIdempotencyKey = useRef("");
-  const submissionBody = useRef("");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -234,15 +362,15 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           requestApi,
           { signal },
         ),
-        fetchQueue<EDocumentSubmission[]>(
+        canManageEDocuments ? fetchQueue<EDocumentSubmission[]>(
           "/api/e-documents/submissions",
           token,
           requestApi,
           { signal },
-        ),
+        ) : Promise.resolve([]),
       ]);
-      if (signal?.aborted) return;
-      if (queueResult.status === "fulfilled") setData(queueResult.value);
+      if (signal?.aborted || activeSession.current !== session) return;
+      if (queueResult.status === "fulfilled") setQueueResponse({ session, page: queueResult.value });
       else
         setError(
           queueResult.reason instanceof Error
@@ -263,7 +391,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       setLoading(false);
       setSubmissionsLoading(false);
     },
-    [page, status, token, requestApi],
+    [page, status, token, requestApi, session, canManageEDocuments],
   );
 
   useEffect(() => {
@@ -285,17 +413,18 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         })
         .catch(() => {});
     void loadView("integration-operations", setOperationFields);
-    void loadView("e-document-submissions", setSubmissionFields);
+    if (canManageEDocuments) void loadView("e-document-submissions", setSubmissionFields);
     return () => {
       active = false;
     };
-  }, [token, requestApi]);
+  }, [token, requestApi, canManageEDocuments]);
 
   useEffect(() => {
+    if (!canManageEDocuments) return;
     const controller = new AbortController();
     setDocumentId("");
-    setSourcePreview(null);
-    setSourceDocuments([]);
+    clearSourcePreview();
+    setSourceDocumentResponse(null);
     setSourceDocumentsError("");
     setSourceDocumentsLoading(true);
     void fetchQueue<EDocumentSourceDocument[]>(
@@ -304,7 +433,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       requestApi,
       { signal: controller.signal },
     )
-      .then((items: EDocumentSourceDocument[]) => setSourceDocuments(items))
+      .then((items) => {
+        if (!controller.signal.aborted) setSourceDocumentResponse({ session, documentType, items });
+      })
       .catch((cause) => {
         if (!controller.signal.aborted)
           setSourceDocumentsError(
@@ -320,7 +451,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         if (!controller.signal.aborted) setSourceDocumentsLoading(false);
       });
     return () => controller.abort();
-  }, [documentType, token, requestApi]);
+  }, [documentType, token, requestApi, session, clearSourcePreview, canManageEDocuments]);
 
   async function cancel(item: IntegrationOperation) {
     if (
@@ -366,9 +497,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
 
   async function prepareSubmission(event: FormEvent) {
     event.preventDefault();
+    if (draftInFlight.current) return;
     setError("");
     setNotice("");
-    if (!documentId) {
+    if (!draftOpen || !documentId || !sourceDocuments.some(item => item.id === documentId)) {
       setError(
         tr(
           "Önce gönderime hazırlanacak ERP belgesini seçin.",
@@ -377,6 +509,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       );
       return;
     }
+    draftInFlight.current = true;
     setSubmitting(true);
     try {
       const body = JSON.stringify({ documentType, documentId });
@@ -392,8 +525,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         },
         body,
       });
+      if (activeSession.current !== session) return;
       submissionIdempotencyKey.current = "";
       submissionBody.current = "";
+      clearSourcePreview();
       setNewSubmissionOpen(false);
       setNotice(
         tr(
@@ -403,6 +538,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       );
       await load();
     } catch (cause) {
+      if (activeSession.current !== session) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -412,24 +548,33 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
+      draftInFlight.current = false;
       setSubmitting(false);
     }
   }
 
   async function previewSourceDocument() {
-    if (!documentId) return;
+    if (!newSubmissionOpen || !documentId || !sourceDocuments.some(item => item.id === documentId)) return;
+    clearSourcePreview();
+    const owner = new AbortController();
+    previewOwner.current = owner;
     setPreviewing(true);
     setError("");
     setNotice("");
-    setSourcePreview(null);
     try {
       const preview = await fetchQueue<EDocumentSubmissionDetail>(
         `/api/e-documents/source-documents/${encodeURIComponent(documentType)}/${documentId}/preview`,
         token,
         requestApi,
+        { signal: owner.signal },
       );
-      setSourcePreview(preview);
+      if (previewOwner.current !== owner) return;
+      if (preview.documentId !== documentId || preview.documentType !== documentType) {
+        throw new Error(tr("Önizleme seçili belgeyle eşleşmedi.", "The preview did not match the selected document."));
+      }
+      setPreviewResponse({ session, detail: preview });
     } catch (cause) {
+      if (previewOwner.current !== owner) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -439,7 +584,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
-      setPreviewing(false);
+      if (previewOwner.current === owner) {
+        previewOwner.current = null;
+        setPreviewing(false);
+      }
     }
   }
 
@@ -483,10 +631,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             <button
               type="button"
               className="primary small-button"
-              disabled={busyId === item.operationId}
+              disabled={approving || busyId === item.operationId || reviewingId === item.operationId}
               onClick={() => void reviewSubmission(item)}
             >
-              {busyId === item.operationId
+              {reviewingId === item.operationId
                 ? tr("Yükleniyor…", "Loading…")
                 : tr("İncele", "Review")}
             </button>
@@ -498,19 +646,28 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
   }
 
   async function reviewSubmission(item: EDocumentSubmission) {
-    setBusyId(item.operationId);
+    if (approvalOwner.current || (reviewOwner.current && reviewingId === item.operationId)) return;
+    clearReview();
+    const owner = new AbortController();
+    reviewOwner.current = owner;
+    setReviewingId(item.operationId);
     setError("");
-    setReviewItem(null);
-    setReviewDetail(null);
     try {
       const detail = await fetchQueue<EDocumentSubmissionDetail>(
         `/api/e-documents/submissions/${item.operationId}`,
         token,
         requestApi,
+        { signal: owner.signal },
       );
-      setReviewItem(item);
-      setReviewDetail(detail);
+      if (reviewOwner.current !== owner) return;
+      if (detail.documentId !== item.documentId || detail.documentType !== item.documentType) {
+        throw new Error(tr("İnceleme seçili belgeyle eşleşmedi.", "The review did not match the selected document."));
+      }
+      const loaded = { session, item, detail };
+      liveReview.current = loaded;
+      setReview(loaded);
     } catch (cause) {
+      if (reviewOwner.current !== owner) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -520,16 +677,18 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
-      setBusyId("");
+      if (reviewOwner.current === owner) {
+        reviewOwner.current = null;
+        setReviewingId("");
+      }
     }
   }
 
   async function approveSubmission() {
-    const item = reviewItem;
-    const detail = reviewDetail;
+    const candidate = liveReview.current;
+    if (!candidate || candidate.session !== session || approvalOwner.current) return;
+    const { item, detail } = candidate;
     if (
-      !item ||
-      !detail ||
       !(await confirmDialog({
         title: tr("Belge dış sağlayıcıya gönderilmek üzere onaylansın mı?", "Approve document for external submission?"),
         message: tr(
@@ -538,9 +697,13 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         ),
         tone: "warning",
         confirmLabel: tr("Onayla", "Approve"),
-      }))
+      })) ||
+      liveReview.current !== candidate ||
+      approvalOwner.current
     )
       return;
+    approvalOwner.current = candidate;
+    setApproving(true);
     setBusyId(item.operationId);
     setError("");
     setNotice("");
@@ -551,29 +714,35 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         requestApi,
         { method: "POST" },
       );
+      if (activeSession.current !== session) return;
       setNotice(
         tr(
           "Gönderim onaylandı ve güvenli entegrasyon kuyruğuna alındı.",
           "The submission was approved and added to the secure integration queue.",
         ),
       );
-      setReviewItem(null);
-      setReviewDetail(null);
+      if (liveReview.current === candidate) clearReview();
       await load();
     } catch (cause) {
+      if (activeSession.current !== session) return;
       setError(
         cause instanceof Error
           ? cause.message
           : tr("Gönderim onaylanamadı.", "Could not approve the submission."),
       );
     } finally {
+      approvalOwner.current = null;
+      setApproving(false);
       setBusyId("");
     }
   }
 
   async function reconcileIndeterminate(item: IntegrationOperation) {
-    const confirmedSubmitted = reconciliationOutcome === "confirmed_submitted";
-    if (confirmedSubmitted && !reconciliationReference.trim()) {
+    const selected = activeOperation.current;
+    if (!selected || selected.operationId !== item.operationId || selected.status !== "Indeterminate" || reconcileOwner.current || providerLookup.current) return;
+    const { outcome, reference, evidence } = reconciliationDrafts.get(item.operationId) ?? emptyReconciliationDraft;
+    const confirmedSubmitted = outcome === "confirmed_submitted";
+    if (confirmedSubmitted && !reference.trim()) {
       setError(
         tr(
           "Gönderildi olarak kapatmak için sağlayıcı referansını girin.",
@@ -582,7 +751,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       );
       return;
     }
-    if (reconciliationEvidence.trim().length < 10) {
+    if (evidence.trim().length < 10) {
       setError(
         tr(
           "Dış sağlayıcıda yaptığınız kontrolü en az 10 karakterle açıklayın.",
@@ -610,7 +779,12 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           ),
           confirmLabel: tr("Gönderilmedi olarak kapat", "Close as not submitted"),
         };
-    if (!(await confirmDialog({ ...decision, tone: "warning" }))) return;
+    if (
+      !(await confirmDialog({ ...decision, tone: "warning" })) ||
+      activeOperation.current !== selected ||
+      reconcileOwner.current
+    ) return;
+    reconcileOwner.current = selected;
     setBusyId(item.operationId);
     setError("");
     setNotice("");
@@ -623,13 +797,19 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            outcome: reconciliationOutcome,
-            externalReference: reconciliationReference.trim() || null,
-            evidenceSummary: reconciliationEvidence.trim(),
+            outcome,
+            externalReference: confirmedSubmitted ? reference.trim() : null,
+            evidenceSummary: evidence.trim(),
           }),
         },
       );
-      setNotice(
+      if (activeSession.current !== session) return;
+      setReconciliationDrafts(previous => {
+        const next = new Map(previous);
+        next.delete(item.operationId);
+        return next;
+      });
+      if (activeOperation.current === selected) setNotice(
         confirmedSubmitted
           ? tr(
               "Gönderim sağlayıcı referansı ile kapatıldı. Mutabakat kaydı şifreli saklandı.",
@@ -640,10 +820,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
               "Operation was closed as “not submitted at provider.” No automatic resubmission was made.",
             ),
       );
-      setReconciliationReference("");
-      setReconciliationEvidence("");
       await load();
     } catch (cause) {
+      if (activeOperation.current !== selected) return;
       setError(
         cause instanceof Error
           ? cause.message
@@ -653,12 +832,19 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             ),
       );
     } finally {
-      setBusyId("");
+      reconcileOwner.current = null;
+      setBusyId(current => current === item.operationId ? "" : current);
     }
   }
 
   async function checkProviderStatus(item: IntegrationOperation) {
-    setBusyId(item.operationId);
+    const selected = activeOperation.current;
+    if (!selected || selected.operationId !== item.operationId ||
+      (selected.status !== "Indeterminate" && selected.status !== "Succeeded")) return;
+    providerLookup.current?.abort();
+    const owner = new AbortController();
+    providerLookup.current = owner;
+    setProviderLookupId(item.operationId);
     setError("");
     setNotice("");
     setProviderStatus(null);
@@ -667,10 +853,15 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         `/api/e-documents/submissions/${item.operationId}/provider-status`,
         token,
         requestApi,
+        { signal: owner.signal },
       );
+      if (providerLookup.current !== owner || activeOperation.current !== selected) return;
+      if (result.operationId !== item.operationId) throw new Error("Unexpected operation result.");
       setProviderStatus(result);
-      if (item.status === "Indeterminate")
-        setReconciliationReference(result.externalReference);
+      if (selected.status === "Indeterminate") {
+        editReconciliationDraft(item.operationId, draft => draft.referenceEdited
+          ? draft : { ...draft, reference: result.externalReference });
+      }
       setNotice(item.status === "Indeterminate"
         ? tr(
             "Sağlayıcı durumu alındı. Kuyruk işlemi hâlâ belirsiz; sonucu kontrol edip mutabakatı ayrıca kaydedin.",
@@ -680,7 +871,8 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             "Sağlayıcı durumu alındı. Kuyruk işleminin durumu değiştirilmedi.",
             "Provider status received. The queue operation was not changed.",
           ));
-    } catch (cause) {
+    } catch {
+      if (providerLookup.current !== owner || activeOperation.current !== selected) return;
       setError(
         tr(
           "Sağlayıcı durumu alınamadı. Bulunamama veya bağlantı hatası gönderilmediğini kanıtlamaz; portaldan doğrulayın.",
@@ -688,15 +880,14 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         ),
       );
     } finally {
-      setBusyId("");
+      if (providerLookup.current === owner) {
+        providerLookup.current = null;
+        setProviderLookupId("");
+      }
     }
   }
 
   const totalPages = Math.max(1, Math.ceil((data?.totalCount || 0) / 25));
-  const selectedOperation =
-    data?.items.find((item) => item.operationId === selectedOperationId) ??
-    data?.items[0] ??
-    null;
   const selectedSourceDocument = sourceDocuments.find((item) => item.id === documentId) ?? null;
   return (
     <div className="integration-queue-page list-v2">
@@ -709,9 +900,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         count={data?.totalCount ?? null}
         countLabel={tr("kayıt", "records")}
       >
-        <button type="button" className="primary" onClick={() => setNewSubmissionOpen(true)}>
+        {canManageEDocuments && <button ref={openDraftButton} type="button" className="primary" onClick={() => setNewSubmissionOpen(true)}>
           <Plus size={15} /> {tr("Yeni gönderim", "New submission")}
-        </button>
+        </button>}
         <button
           className="secondary"
           onClick={() => void load()}
@@ -731,8 +922,8 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           {notice}
         </div>
       )}
-      {newSubmissionOpen && <>
-      <section className="panel integration-queue-panel integration-submission-panel" role="dialog" aria-modal="true" aria-label={tr("Yeni gönderim", "New submission")}>
+      {draftOpen && <>
+      <section ref={draftDialog} tabIndex={-1} className="panel integration-queue-panel integration-submission-panel" role="dialog" aria-modal="true" aria-label={tr("Yeni gönderim", "New submission")}>
         <RecordFormPage
           variant="dialog"
           className="prf-flush prf-edoc"
@@ -742,7 +933,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           busy={submitting}
           saveLabel={tr("Onay için taslak oluştur", "Create draft for approval")}
           onSubmit={(event) => void prepareSubmission(event)}
-          onCancel={() => setNewSubmissionOpen(false)}
+          onCancel={closeDraft}
           asideMode="always"
           aside={selectedSourceDocument ? <RecordDetailPanel
             ariaLabel={tr("Gönderilecek belge özeti", "Source document summary")}
@@ -760,8 +951,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           /> : undefined}
           footerHints={[tr("Ctrl+S taslak oluştur · Esc kapat", "Ctrl+S create draft · Esc close")]}
           onReset={() => {
+            if (draftInFlight.current) return;
             setDocumentId("");
-            setSourcePreview(null);
+            clearSourcePreview();
           }}
           status={
             sourceDocumentsError ? (
@@ -797,7 +989,14 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
                 {tr("Belge türü", "Document type")}
                 <select
                   value={documentType}
-                  onChange={(event) => setDocumentType(event.target.value)}
+                  disabled={submitting}
+                  onChange={(event) => {
+                    clearSourcePreview();
+                    setDocumentId("");
+                    setSourceDocumentResponse(null);
+                    setSourceDocumentsLoading(true);
+                    setDocumentType(event.target.value);
+                  }}
                 >
                   <option value="e-invoice">e-Fatura</option>
                   <option value="e-dispatch" disabled>
@@ -818,11 +1017,11 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
                   required
                   value={documentId}
                   disabled={
-                    sourceDocumentsLoading || Boolean(sourceDocumentsError)
+                    submitting || sourceDocumentsLoading || Boolean(sourceDocumentsError)
                   }
                   onChange={(event) => {
+                    clearSourcePreview();
                     setDocumentId(event.target.value);
-                    setSourcePreview(null);
                   }}
                 >
                   <option value="" hidden disabled>{sourceDocumentsLoading
@@ -844,7 +1043,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
               <button
                 type="button"
                 className="secondary prf-inline-btn"
-                disabled={!documentId || previewing}
+                disabled={!documentId || previewing || submitting}
                 onClick={() => void previewSourceDocument()}
               >
                 {previewing
@@ -903,7 +1102,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         </div>
       </section>
       </>}
-      <section className="panel integration-queue-panel">
+      {canManageEDocuments && <section className="panel integration-queue-panel">
         <div className="integration-queue-toolbar">
           <div>
             <h2>
@@ -1032,8 +1231,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
               <button
                 className="secondary"
                 onClick={() => {
-                  setReviewItem(null);
-                  setReviewDetail(null);
+                  clearReview();
                 }}
               >
                 {tr("Kapat", "Close")}
@@ -1053,7 +1251,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
             </div>
           </div>
         )}
-      </section>
+      </section>}
       <section className="panel integration-queue-panel list-v2-list">
         <IntegrationOperationsList
           status={status}
@@ -1064,9 +1262,10 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           totalPages={totalPages}
           selectedOperation={selectedOperation}
           busyId={busyId}
-          reconciliationOutcome={reconciliationOutcome}
-          reconciliationReference={reconciliationReference}
-          reconciliationEvidence={reconciliationEvidence}
+          reconciliationOutcome={reconciliationDraft.outcome}
+          reconciliationReference={reconciliationDraft.reference}
+          reconciliationEvidence={reconciliationDraft.evidence}
+          providerLookupId={providerLookupId}
           providerStatus={providerStatus}
           onStatusChange={(value) => {
             setPage(1);
@@ -1074,9 +1273,15 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           }}
           onSelectOperation={setSelectedOperationId}
           onCancel={(operation) => void cancel(operation)}
-          onReconciliationOutcomeChange={setReconciliationOutcome}
-          onReconciliationReferenceChange={setReconciliationReference}
-          onReconciliationEvidenceChange={setReconciliationEvidence}
+          onReconciliationOutcomeChange={outcome => {
+            if (operationId) editReconciliationDraft(operationId, draft => ({ ...draft, outcome }));
+          }}
+          onReconciliationReferenceChange={reference => {
+            if (operationId) editReconciliationDraft(operationId, draft => ({ ...draft, reference, referenceEdited: true }));
+          }}
+          onReconciliationEvidenceChange={evidence => {
+            if (operationId) editReconciliationDraft(operationId, draft => ({ ...draft, evidence }));
+          }}
           onReconcile={(operation) => void reconcileIndeterminate(operation)}
           onCheckProviderStatus={(operation) => void checkProviderStatus(operation)}
           onPageChange={(delta) => setPage((value) => value + delta)}

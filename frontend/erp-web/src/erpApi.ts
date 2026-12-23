@@ -27,7 +27,7 @@ export function problemDetail(body: unknown): string | undefined {
 export async function api<T>(url: string, token?: string, init?: RequestInit, acceptsToken?: (token: string | undefined) => boolean): Promise<T> {
   const response = acceptsToken ? await authenticatedFetch(url, token, init, acceptsToken) : await authenticatedFetch(url, token, init)
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { error?: string; code?: string; title?: string; traceId?: string; errors?: Record<string, string[]> } | null
+    const payload = await response.json().catch(() => null) as { error?: string; code?: string; errorCode?: string; title?: string; traceId?: string; errors?: Record<string, string[]> } | null
     const validation = Object.values(payload?.errors ?? {}).flat().join(' ')
     const message = payload?.error === 'tenant_context_required'
       ? 'Aktif firma oturumu bulunamadı. Çıkış yapıp doğru firmayı yeniden seçin.'
@@ -37,6 +37,7 @@ export async function api<T>(url: string, token?: string, init?: RequestInit, ac
     failure.status = response.status
     if (payload?.error) failure.serverError = payload.error
     if (typeof payload?.code === "string") failure.serverCode = payload.code
+    else if (typeof payload?.errorCode === "string") failure.serverCode = payload.errorCode
     if (payload?.errors && typeof payload.errors === 'object' && !Array.isArray(payload.errors)) failure.fieldErrors = payload.errors
     throw failure
   }

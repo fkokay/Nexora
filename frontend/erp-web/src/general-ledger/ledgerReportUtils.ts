@@ -156,8 +156,9 @@ export function safeSheetName(name: string): string {
   return cleaned || "Liste";
 }
 
-export async function downloadXlsx(fileName: string, sheetName: string, rows: ExportCell[][]) {
+export async function downloadXlsx(fileName: string, sheetName: string, rows: ExportCell[][], signal?: AbortSignal) {
   const XLSX = await import("xlsx");
+  if (signal?.aborted) return;
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(
     workbook,

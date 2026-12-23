@@ -104,6 +104,12 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("customers", {})).toBe(true);
   });
 
+  it("removes widgets from the read-only supplier payment document only", () => {
+    expect(workspacePageUsesWidgets("supplier-payment-view", {})).toBe(false);
+    expect(workspacePageUsesWidgets("supplier-payment-view", { id }, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("customer-ledger", {})).toBe(true);
+  });
+
   it("hides widgets in a native purchase invoice detail, but not in its list", () => {
     const detail = { kind: "purchase-invoice-detail", id } as const;
     expect(workspacePageUsesWidgets("sales-purchase-invoices", {})).toBe(true);

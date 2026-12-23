@@ -43,7 +43,7 @@ public static class LedgerAccountStatementEndpoints
                 return Results.NotFound();
 
             var journalLines =
-                from entry in db.JournalEntries.AsNoTracking().Where(x => x.TenantId == tenantId)
+                from entry in db.JournalEntries.AsNoTracking().WithoutGeneratedOpening().Where(x => x.TenantId == tenantId)
                 join line in db.JournalEntryLines.AsNoTracking()
                     on new { entry.TenantId, JournalEntryId = entry.Id }
                     equals new { line.TenantId, line.JournalEntryId }

@@ -1,5 +1,5 @@
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
 import { X } from "lucide-react";
 import { localDateString } from "./dateUtils";
@@ -13,6 +13,7 @@ import {
   type Contract,
   type ContractStatus,
   type ContractType,
+  type ContractSort,
   type Detail,
   type Page,
   type Transition,
@@ -25,9 +26,18 @@ import "./commercial-contracts.css";
 import "./commercial-contracts/commercial-contracts.css";
 import { problemDetail } from "./erpApi";
 
-/** The list endpoint pages at most 100 rows; the register loads every contract of the company. */
-const LIST_PAGE_SIZE = 100;
-const MAX_LIST_PAGES = 100;
+const EXPORT_PAGE_SIZE = 100;
+const MAX_EXPORT_ROWS = 10_000;
+const INITIAL_SORT = { field: "createdAt", direction: "desc" } as const;
+
+function contractUrl(search: string, type: ContractType | "", status: ContractStatus | "",
+  sort: ContractSort, page: number, pageSize: number) {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), sortBy: sort.field, sortDirection: sort.direction });
+  if (search.trim()) params.set("search", search.trim());
+  if (type) params.set("type", type);
+  if (status) params.set("status", status);
+  return "/api/commercial-contracts?" + params;
+}
 
 async function request<T>(
   url: string,
@@ -228,12 +238,10 @@ export default function CommercialContractsPage({
   const en = locale === "en";
   const labels = en ? statusLabelsEn : statusLabel;
   const tx = (value: string) => translateUi(value, en);
-  const [contracts, setContracts] = useState<Contract[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null),
-    [detail, setDetail] = useState<Detail | null>(null),
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null),
     [detailLoading, setDetailLoading] = useState(false),
     [tab, setTab] = useState<ContractTab>("summary"),
-    [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -242,61 +250,51 @@ export default function CommercialContractsPage({
     [search, setSearch] = useState("");
   const canEdit = role === "TenantAdmin";
   const today = localDateString();
-  // Keep the existing newest-first register load; the shared grid pages the filtered rows locally.
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const items: Contract[] = [];
-      for (let pageNumber = 1; pageNumber <= MAX_LIST_PAGES; pageNumber += 1) {
-        const params = new URLSearchParams({
-          page: String(pageNumber),
-          pageSize: String(LIST_PAGE_SIZE),
-          sortBy: "createdAt",
-          sortDirection: "desc",
-        });
-        const result = await request<Page>(
-          `/api/commercial-contracts?${params}`,
-          token,
-          undefined,
-          locale,
-        );
-        items.push(...result.items);
-        if (result.items.length < LIST_PAGE_SIZE || items.length >= result.total) break;
-      }
-      setContracts(items);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, locale]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [sort, setSort] = useState<ContractSort>(INITIAL_SORT);
+  const [revision, setRevision] = useState(0);
+  const query = contractUrl(search, typeFilter, statusFilter, sort, page, pageSize);
+  const [listing, setListing] = useState<{ query: string; token: string; revision: number; data?: Page; error?: string } | null>(null);
+  const current = listing?.query === query && listing.token === token && listing.revision === revision ? listing : null;
+  const loading = current == null;
+  const exportAbort = useRef<AbortController | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
   useEffect(() => {
-    void load();
-  }, [load]);
+    const controller = new AbortController();
+    const base = { query, token, revision };
+    const timer = window.setTimeout(() => {
+      void request<Page>(query, token, { signal: controller.signal }, locale).then(data => {
+        if (!controller.signal.aborted) {
+          setListing({ ...base, data });
+          setSelectedContract(selected => {
+            const refreshed = data.items.find(item => item.id === selected?.id);
+            return selected && refreshed && refreshed.revision >= selected.revision ? refreshed : selected;
+          });
+        }
+      }).catch(error => {
+        if (!controller.signal.aborted) setListing({ ...base, error: (error as Error).message });
+      });
+    }, search.trim() ? 180 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query, token, revision, locale, search]);
+  useEffect(() => () => { exportAbort.current?.abort(); }, [query, token, revision, locale]);
+
   useEffect(() => {
     function created(event: Event) {
       const { kind } = (event as CustomEvent<{ kind: string; recordId?: string }>).detail;
       if (kind !== "contract") return;
+      exportAbort.current?.abort(); exportAbort.current = null; setExporting(false);
       setSearch(""); setTypeFilter(""); setStatusFilter(""); setTab("summary");
-      setSelectedId(null);
-      void load();
+      setSelectedContract(null);
+      setPage(1);
+      setRevision(value => value + 1);
     }
     window.addEventListener(REQUEST_CREATED_EVENT, created);
     return () => window.removeEventListener(REQUEST_CREATED_EVENT, created);
-  }, [load]);
-  const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
-  const visibleContracts = contracts.filter(
-    (item) =>
-      (!typeFilter || item.type === typeFilter) &&
-      (!statusFilter || item.status === statusFilter) &&
-      `${item.code} ${item.counterpartyName}`
-        .toLocaleLowerCase("tr-TR")
-        .includes(normalizedSearch),
-  );
-  const selectedContract = contracts.find((item) => item.id === selectedId) ?? null;
+  }, []);
   const selectedContractId = selectedContract?.id ?? "";
-  // The list row's revision changes after every status change, so it also refreshes the detail.
   const selectedRevision = selectedContract?.revision ?? 0;
   useEffect(() => {
     if (!selectedContractId) {
@@ -358,21 +356,21 @@ export default function CommercialContractsPage({
           : current,
       );
       // Keep the changed contract selected even when it leaves the active status filter.
-      setSelectedId(result.contract.id);
-      if (statusFilter && statusFilter !== result.contract.status) setStatusFilter("");
+      setSelectedContract(result.contract);
+      if (statusFilter && statusFilter !== result.contract.status) { setStatusFilter(""); setPage(1); }
       setNotice(
         en
           ? `Contract status updated to “${labels[status]}”.`
           : `Sözleşme durumu “${labels[status]}” olarak güncellendi.`,
       );
-      await load();
+      setRevision(value => value + 1);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  function exportRows() {
+  function exportRows(contracts: Contract[]) {
     return [
       [
         tx("Sözleşme kodu"),
@@ -384,7 +382,7 @@ export default function CommercialContractsPage({
         tx("Durum"),
         tx("Sürüm"),
       ],
-      ...visibleContracts.map((item) => [
+      ...contracts.map((item) => [
         item.code,
         item.type === "Sales" ? tx("Satış") : tx("Satın alma"),
         item.counterpartyName,
@@ -397,17 +395,64 @@ export default function CommercialContractsPage({
     ];
   }
   const exportName = `${en ? "commercial-contracts" : "ticari-sozlesmeler"}-${today}`;
+  async function exportListing(format: "xlsx" | "csv") {
+    if (!current?.data || exportAbort.current) return;
+    const controller = new AbortController();
+    exportAbort.current = controller;
+    setError(""); setExporting(true); setExportProgress(0);
+    const expected = current.data.total;
+    const tooMany = en ? "Export is limited to 10,000 contracts. Narrow the filters and try again."
+      : "Dışa aktarma 10.000 sözleşmeyle sınırlıdır. Filtreleri daraltıp yeniden deneyin.";
+    const changed = en ? "The matching contracts changed during export. Refresh and try again."
+      : "Dışa aktarma sırasında sonuçlar değişti. Listeyi yenileyip yeniden deneyin.";
+    try {
+      if (expected > MAX_EXPORT_ROWS) throw new Error(tooMany);
+      const records: Contract[] = [];
+      const ids = new Set<string>();
+      for (let number = 1; records.length < expected; number++) {
+        const batch = await request<Page>(contractUrl(search, typeFilter, statusFilter, sort, number, EXPORT_PAGE_SIZE),
+          token, { signal: controller.signal }, locale);
+        if (controller.signal.aborted) return;
+        if (batch.total > MAX_EXPORT_ROWS) throw new Error(tooMany);
+        if (batch.total !== expected || batch.page !== number || batch.pageSize !== EXPORT_PAGE_SIZE
+          || batch.items.length !== Math.min(EXPORT_PAGE_SIZE, expected - records.length)
+          || batch.items.some(item => ids.has(item.id))) throw new Error(changed);
+        for (const item of batch.items) ids.add(item.id);
+        if (ids.size !== records.length + batch.items.length) throw new Error(changed);
+        records.push(...batch.items);
+        setExportProgress(records.length);
+      }
+      if (controller.signal.aborted) return;
+      if (format === "xlsx") await downloadXlsx(exportName + ".xlsx", tx("Sözleşmeler"), exportRows(records), controller.signal);
+      else downloadCsv(exportName + ".csv", exportRows(records));
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : tx("Dışa aktarma dosyası oluşturulamadı."));
+    } finally {
+      if (exportAbort.current === controller) {
+        exportAbort.current = null;
+        setExporting(false);
+      }
+    }
+  }
+  function resetExport() {
+    exportAbort.current?.abort();
+    exportAbort.current = null;
+    setExporting(false);
+  }
   return (
     <main className="contracts-page commercial-contracts-page list-v2 fh-page cf-page">
       <ContractRegister
         settingsOwner={sessionPreferenceOwner(token)}
-        onExportXlsx={() =>
-          void downloadXlsx(`${exportName}.xlsx`, tx("Sözleşmeler"), exportRows()).catch(
-            () => setError(tx("Dışa aktarma dosyası oluşturulamadı.")),
-          )
-        }
-        onExportCsv={() => downloadCsv(`${exportName}.csv`, exportRows())}
+        onExportXlsx={() => void exportListing("xlsx")}
+        onExportCsv={() => void exportListing("csv")}
+        exporting={exporting}
         notices={<>
+          {exporting && current?.data && <div className="contracts-notice" role="status">
+            {en ? "Preparing export: " : "Dışa aktarma hazırlanıyor: "}
+            {exportProgress.toLocaleString(en ? "en-US" : "tr-TR")} / {current.data.total.toLocaleString(en ? "en-US" : "tr-TR")}
+            <button type="button" onClick={resetExport} aria-label={en ? "Cancel export" : "Dışa aktarmayı iptal et"}><X size={15} /></button>
+          </div>}
+          {current?.error && <div className="contracts-alert" role="alert">{current.error}</div>}
           {error && <div className="contracts-alert" role="alert">{error}
             <button type="button" onClick={() => setError("")} aria-label={tx("Hatayı kapat")}><X size={15} /></button>
           </div>}
@@ -415,8 +460,13 @@ export default function CommercialContractsPage({
             <button type="button" onClick={() => setNotice("")} aria-label={tx("Bildirimi kapat")}><X size={15} /></button>
           </div>}
         </>}
-        contracts={contracts}
-        visibleContracts={visibleContracts}
+        result={current?.data ?? null}
+        page={page}
+        pageSize={pageSize}
+        sort={sort}
+        onPage={(value) => { resetExport(); setPage(value); }}
+        onPageSize={(value) => { resetExport(); setPageSize(value); setPage(1); }}
+        onSort={(value) => { resetExport(); setSort(value); setPage(1); }}
         selected={selectedContract}
         detail={detail}
         detailLoading={detailLoading}
@@ -431,17 +481,20 @@ export default function CommercialContractsPage({
         canEdit={canEdit}
         busy={busy}
         tx={tx}
-        onSearchChange={setSearch}
-        onTypeFilterChange={setTypeFilter}
-        onStatusFilterChange={setStatusFilter}
+        onSearchChange={(value) => { resetExport(); setSearch(value.slice(0, 100)); setPage(1); }}
+        onTypeFilterChange={(value) => { resetExport(); setTypeFilter(value); setPage(1); }}
+        onStatusFilterChange={(value) => { resetExport(); setStatusFilter(value); setPage(1); }}
         onRefresh={() => {
-          if (!loading) void load();
+          if (!loading) { resetExport(); setRevision(value => value + 1); }
         }}
-        onSelect={(contract) => { setTab("summary"); setSelectedId(contract.id); }}
-        onClearSelection={() => setSelectedId(null)}
+        onSelect={(contract) => { setTab("summary"); setSelectedContract(contract); }}
+        onClearSelection={() => setSelectedContract(null)}
         onTabChange={setTab}
         onTransition={(status) => void transition(status)}
         onClearFilters={() => {
+          resetExport();
+          setPage(1);
+          setSort(INITIAL_SORT);
           setSearch("");
           setTypeFilter("");
           setStatusFilter("");

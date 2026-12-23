@@ -640,7 +640,7 @@ export function WorkspaceShellPage(props: Props) {
             tabs={moduleTabs.filter((tab) => tab.id !== page).map((tab) => ({ id: tab.id, label: tab.label, dirty: dirtyTabs.has(tab.id), lastUsed: tabLastUsed[tab.id] ?? 0 }))}
             onCloseTab={onCloseTabForOpen} openTabCount={moduleTabs.length} />
           {/* Standalone forms can own the visible actions while keeping their scoped shortcuts. */}
-          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "customer-account-closing" && !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && page !== PRINT_DESIGN_PAGE && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
+          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "supplier-payment-view" && page !== "customer-account-closing" && !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && page !== PRINT_DESIGN_PAGE && <ActionBar locale={locale} hideSave={["ai-settings", "audit", "integrations"].includes(page)} />}
           <WorkspaceWidgetSignalContext.Provider value={registerWidgetSignal}>
           <PrintDesignWorkspaceProvider key={tenant.id} openPages={moduleTabs.map(tab => tab.id)} atLimit={moduleTabs.length >= TAB_LIMIT}
             token={token} onCloseTab={onCloseTab} onFormDirty={onFormDirty}>
