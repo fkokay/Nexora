@@ -17,6 +17,15 @@ public sealed class TenantDatabaseProvisionerTests
     }
 
     [Fact]
+    public void Worker_mapping_checks_certified_sid_without_server_metadata_and_before_any_grant()
+    {
+        var sql = TenantDatabaseProvisioner.BuildDatabaseAccessSql(TenantSqlDatabaseComponent.ErpQueryRead, "aierp_tr_x", useCertifiedLoginSid: true);
+        Assert.Contains("DATALENGTH(@canonicalLoginSid) <> 16", sql);
+        Assert.Contains("[name] = N'aierp_tr_x' AND [type] = 'S' AND [sid] = @canonicalLoginSid", sql);
+        Assert.DoesNotContain("sys.server_principals", sql);
+        Assert.True(sql.LastIndexOf("THROW 51001", StringComparison.Ordinal) < sql.IndexOf("ALTER ROLE", StringComparison.Ordinal));
+    }
+    [Fact]
     public void Query_read_access_sql_grants_only_datareader()
     {
         var sql = TenantDatabaseProvisioner.BuildDatabaseAccessSql(TenantSqlDatabaseComponent.ErpQueryRead, "aierp_tr_x");

@@ -142,7 +142,8 @@ public sealed class TenantSqlVaultIsolationAcceptanceTests
 
             var workerConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Provisioning"] = platformConnection
+                ["ConnectionStrings:Provisioning"] = new SqlConnectionStringBuilder(platformConnection)
+                { UserID = provisioningWorkerLogin, Password = provisioningWorkerPassword, IntegratedSecurity = false }.ConnectionString
             }).Build();
         var retryWriter = new FailOnceTenantSqlCredentialWriter(writer);
         var worker = new TenantProvisioningWorker(workerConfiguration, reader, retryWriter,

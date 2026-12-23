@@ -8,7 +8,7 @@ namespace AIERP.Platform.Infrastructure;
 
 public sealed class TenantDatabaseProvisioner(string platformConnection, string? separationBackupPath = null,
     ITenantSqlCredentialWriter? credentialWriter = null, ITenantSqlCredentialReader? credentialReader = null,
-    ILogger? logger = null)
+    ILogger? logger = null, Guid? provisioningJobId = null, string? leaseOwner = null)
 {
     private bool _sourceBackupVerified;
 
@@ -317,6 +317,7 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
         if (!string.Equals(credential.DatabaseName, TenantSqlCredentialPath.DatabaseName(tenantId, component), StringComparison.Ordinal)
             || !TenantSqlCredentialPath.IsValidUserName(tenantId, component, credential.UserName))
             throw new InvalidOperationException("Tenant SQL principal does not match the tenant identity.");
+        byte[]? canonicalLoginSid = null;
         var masterBuilder = new SqlConnectionStringBuilder(platformConnection) { InitialCatalog = "master" };
         await using (var master = new SqlConnection(masterBuilder.ConnectionString))
         {
@@ -326,7 +327,21 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
             command.Parameters.Add("@tenantId", System.Data.SqlDbType.UniqueIdentifier).Value = tenantId;
             command.Parameters.Add("@component", System.Data.SqlDbType.TinyInt).Value = ComponentCode(component);
             command.Parameters.Add("@password", System.Data.SqlDbType.NVarChar, 512).Value = credential.Password;
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            if (configureDatabaseAccess)
+            {
+                // An old procedure rejects this unknown parameter before changing the password.
+                command.CommandText = "EXEC dbo.NexoraEnsureTenantSqlLogin @TenantId=@tenantId, @Component=@component, @Password=@password, @ReturnCanonicalSid=@returnSid, @ProvisioningJobId=@jobId, @LeaseOwner=@leaseOwner;";
+                command.Parameters.Add("@returnSid", System.Data.SqlDbType.Bit).Value = true;
+                command.Parameters.Add("@jobId", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)provisioningJobId ?? DBNull.Value;
+                command.Parameters.Add("@leaseOwner", System.Data.SqlDbType.NVarChar, 100).Value = (object?)leaseOwner ?? DBNull.Value;
+                canonicalLoginSid = await command.ExecuteScalarAsync(cancellationToken) as byte[];
+                if (canonicalLoginSid is not { Length: 16 })
+                    throw new InvalidOperationException("The signed provisioning boundary did not attest the canonical tenant SQL login SID.");
+            }
+            else
+            {
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
         }
 
         // Ready tenant databases already have their canonical SQL user and role
@@ -340,16 +355,21 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
         await using var target = new SqlConnection(targetBuilder.ConnectionString);
         await target.OpenAsync(cancellationToken);
         await using var grant = target.CreateCommand();
-        grant.CommandText = BuildDatabaseAccessSql(component, credential.UserName);
+        grant.CommandText = BuildDatabaseAccessSql(component, credential.UserName, useCertifiedLoginSid: true);
+        grant.Parameters.Add("@canonicalLoginSid", System.Data.SqlDbType.VarBinary, 85).Value = canonicalLoginSid!;
+        await using var accessTransaction = (SqlTransaction)await target.BeginTransactionAsync(cancellationToken);
+        grant.Transaction = accessTransaction;
         await grant.ExecuteNonQueryAsync(cancellationToken);
+        await accessTransaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>
     /// Builds the idempotent tenant-database user mapping and role membership SQL for a
     /// runtime principal. deploy/sql/Grant-TenantQueryPrincipals.sql carries the same
-    /// statements for the query components; a unit test keeps both in sync.
+    /// statements for the privileged DBA path; the scoped Worker uses a signed SID instead of
+    /// looking up a different server principal through its intentionally limited metadata view.
     /// </summary>
-    internal static string BuildDatabaseAccessSql(TenantSqlDatabaseComponent component, string userName)
+    internal static string BuildDatabaseAccessSql(TenantSqlDatabaseComponent component, string userName, bool useCertifiedLoginSid = false)
     {
         if (string.IsNullOrEmpty(userName)
             || !System.Text.RegularExpressions.Regex.IsMatch(userName, "^[A-Za-z0-9_]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant))
@@ -375,17 +395,28 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
             $"    WHERE {roleCondition} AND [member].[name] = {login}\n" +
             ")";
         var sql = new System.Text.StringBuilder();
-        sql.Append($"IF DATABASE_PRINCIPAL_ID({login}) IS NULL CREATE USER {user} FOR LOGIN {user};\n")
-            .Append("ELSE IF NOT EXISTS\n")
-            .Append("(\n")
-            .Append("    SELECT 1\n")
-            .Append("    FROM sys.database_principals AS [databasePrincipal]\n")
-            .Append("    INNER JOIN sys.server_principals AS [serverPrincipal]\n")
-            .Append("        ON [serverPrincipal].[sid] = [databasePrincipal].[sid]\n")
-            .Append($"    WHERE [databasePrincipal].[name] = {login}\n")
-            .Append($"      AND [serverPrincipal].[name] = {login}\n")
-            .Append(")\n")
-            .Append("    THROW 51001, 'Tenant database principal is not mapped to the tenant login.', 1;\n");
+        if (useCertifiedLoginSid)
+        {
+            sql.Append("IF @canonicalLoginSid IS NULL OR DATALENGTH(@canonicalLoginSid) <> 16\n")
+                .Append("    THROW 51001, 'Tenant SQL login attestation is missing or invalid.', 1;\n")
+                .Append($"IF DATABASE_PRINCIPAL_ID({login}) IS NULL CREATE USER {user} FOR LOGIN {user};\n")
+                .Append($"IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE [name] = {login} AND [type] = 'S' AND [sid] = @canonicalLoginSid)\n")
+                .Append("    THROW 51001, 'Tenant database principal is not mapped to the certified tenant login.', 1;\n");
+        }
+        else
+        {
+            sql.Append($"IF DATABASE_PRINCIPAL_ID({login}) IS NULL CREATE USER {user} FOR LOGIN {user};\n")
+                .Append("ELSE IF NOT EXISTS\n")
+                .Append("(\n")
+                .Append("    SELECT 1\n")
+                .Append("    FROM sys.database_principals AS [databasePrincipal]\n")
+                .Append("    INNER JOIN sys.server_principals AS [serverPrincipal]\n")
+                .Append("        ON [serverPrincipal].[sid] = [databasePrincipal].[sid]\n")
+                .Append($"    WHERE [databasePrincipal].[name] = {login}\n")
+                .Append($"      AND [serverPrincipal].[name] = {login}\n")
+                .Append(")\n")
+                .Append("    THROW 51001, 'Tenant database principal is not mapped to the tenant login.', 1;\n");
+        }
         if (reader)
             sql.Append($"IF NOT EXISTS\n{Membership("db_datareader")} ALTER ROLE [db_datareader] ADD MEMBER {user};\n");
         if (writer)
