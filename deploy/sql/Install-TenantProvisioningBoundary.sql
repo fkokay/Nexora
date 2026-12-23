@@ -169,13 +169,16 @@ GO
 CREATE OR ALTER PROCEDURE dbo.NexoraEnsureTenantSqlLogin
     @TenantId uniqueidentifier,
     @Component tinyint,
-    @Password nvarchar(512)
+    @Password nvarchar(512),
+    @ReturnCanonicalSid bit = 0,
+    @ProvisioningJobId uniqueidentifier = NULL,
+    @LeaseOwner nvarchar(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     IF @TenantId IS NULL OR @TenantId = '00000000-0000-0000-0000-000000000000' OR @Component IS NULL OR @Component NOT IN (1,2,3,4)
-       OR @Password IS NULL OR LEN(@Password) < 16
+       OR @Password IS NULL OR LEN(@Password) < 16 OR @ReturnCanonicalSid IS NULL
         THROW 51020, 'Invalid tenant SQL credential request.', 1;
 
     DECLARE @DatabaseName sysname = CASE @Component
@@ -210,7 +213,8 @@ BEGIN
       IF @Active=0
       BEGIN
         IF NOT EXISTS (SELECT 1 FROM [AIERPPlatform].[dbo].[TenantProvisioningJobs]
-            WHERE [TenantId]=@Tid AND [Status]=2 AND [LeaseExpiresAt] > TODATETIMEOFFSET(SYSUTCDATETIME(), ''+00:00''))
+            WHERE [TenantId]=@Tid AND [Status]=2 AND [LeaseExpiresAt] > TODATETIMEOFFSET(SYSUTCDATETIME(), ''+00:00'')
+              AND (@Attest=0 OR ([Id]=@Job AND [LeaseOwner]=@Owner COLLATE Latin1_General_100_BIN2)))
             THROW 51024, ''A running, unexpired provisioning job is required.'', 1;
         IF @Comp IN (1,3,4) AND NOT EXISTS (SELECT 1 FROM [AIERPPlatform].[dbo].[TenantDatabaseCatalog]
             WHERE [TenantId]=@Tid AND [DatabaseName]=@Db AND ([State]=2 OR ([State]=3 AND DB_ID(@Db) IS NOT NULL)))
@@ -221,8 +225,8 @@ BEGIN
                 WHERE [Component]=@Key AND [DatabaseName]=@Db AND ([State]=2 OR ([State]=3 AND DB_ID(@Db) IS NOT NULL))))
             THROW 51026, ''ERP must be Ready and AI Studio must be Copying, or Ready with its database already present.'', 1;
       END;';
-    EXEC sys.sp_executesql @Sql,N'@Tid uniqueidentifier,@Comp tinyint,@Db sysname,@Key nvarchar(64)',
-        @Tid=@TenantId,@Comp=@Component,@Db=@DatabaseName,@Key=@ComponentKey;
+    EXEC sys.sp_executesql @Sql,N'@Tid uniqueidentifier,@Comp tinyint,@Db sysname,@Key nvarchar(64),@Attest bit,@Job uniqueidentifier,@Owner nvarchar(100)',
+        @Tid=@TenantId,@Comp=@Component,@Db=@DatabaseName,@Key=@ComponentKey,@Attest=@ReturnCanonicalSid,@Job=@ProvisioningJobId,@Owner=@LeaseOwner;
 
     DECLARE @EscapedPassword nvarchar(1024)=REPLACE(@Password,N'''',N'''''');
     DECLARE @LoginSql nvarchar(max)=CASE WHEN SUSER_ID(@LoginName) IS NULL
@@ -253,6 +257,16 @@ BEGIN
             DECLARE @MasterRoleSql nvarchar(max)=N'ALTER ROLE [NexoraTenantQueryUsers] ADD MEMBER '+QUOTENAME(@LoginName)+N';';
             EXEC sys.sp_executesql @MasterRoleSql;
         END;
+    END;
+    IF @ReturnCanonicalSid=1
+    BEGIN
+        -- Only the canonical SQL login already authorized for this tenant/component and lease
+        -- is attested. The least-privilege Worker cannot browse all server-principal metadata.
+        DECLARE @CanonicalLoginSid varbinary(85);
+        SELECT @CanonicalLoginSid = sid FROM sys.sql_logins WHERE name=@LoginName;
+        IF @CanonicalLoginSid IS NULL OR DATALENGTH(@CanonicalLoginSid)<>16
+            THROW 51028, 'The canonical tenant SQL login SID could not be certified.', 1;
+        SELECT @CanonicalLoginSid AS [CanonicalLoginSid];
     END;
 END;
 GO
@@ -359,14 +373,19 @@ ELSE IF USER_SID(USER_ID(@WorkerDbUser)) <> SUSER_SID(@Worker)
 IF EXISTS (SELECT 1 FROM sys.database_permissions
            WHERE grantee_principal_id=USER_ID(@WorkerDbUser) AND state IN ('G','W')
              AND NOT (permission_name=N'CONNECT'
-                      OR (permission_name=N'EXECUTE' AND major_id IN
+                      OR (class=25 AND permission_name=N'VIEW DEFINITION' AND major_id=CERT_ID(N'NexoraTenantProvisioningSigner') AND state=N'G')
+                      OR (class=1 AND permission_name=N'EXECUTE' AND major_id IN
                           (OBJECT_ID(N'dbo.NexoraEnsureTenantDatabase'),OBJECT_ID(N'dbo.NexoraEnsureTenantSqlLogin'),OBJECT_ID(N'dbo.NexoraTenantDatabaseExists')))))
-    THROW 51040, 'Worker has database grants in master beyond CONNECT and the three provisioning procedure EXECUTE grants.', 1;
+    THROW 51040, 'Worker has database grants in master beyond CONNECT, the signer certificate metadata, and the three procedure EXECUTE grants.', 1;
 IF EXISTS (SELECT 1 FROM sys.database_role_members
            WHERE member_principal_id=USER_ID(@WorkerDbUser))
     THROW 51041, 'Worker has existing database-role memberships in master; remove them before installing the EXECUTE-only boundary.', 1;
 DECLARE @GrantExec nvarchar(max)=N'GRANT EXECUTE ON dbo.NexoraEnsureTenantDatabase TO '+QUOTENAME(@WorkerDbUser)+N'; GRANT EXECUTE ON dbo.NexoraEnsureTenantSqlLogin TO '+QUOTENAME(@WorkerDbUser)+N'; GRANT EXECUTE ON dbo.NexoraTenantDatabaseExists TO '+QUOTENAME(@WorkerDbUser)+N';';
 EXEC sys.sp_executesql @GrantExec;
+/* The Worker startup guard cryptographically verifies the fixed certificate signatures.
+   VIEW DEFINITION on this single certificate exposes metadata, not a private key or signing rights. */
+DECLARE @GrantSignerMetadata nvarchar(max)=N'GRANT VIEW DEFINITION ON CERTIFICATE::[NexoraTenantProvisioningSigner] TO '+QUOTENAME(@WorkerDbUser)+N';';
+EXEC sys.sp_executesql @GrantSignerMetadata;
 GO
 
 /* The Worker also needs narrowly scoped Platform job/catalog persistence.

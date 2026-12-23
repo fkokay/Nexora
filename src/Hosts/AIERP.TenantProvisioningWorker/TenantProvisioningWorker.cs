@@ -33,6 +33,7 @@ public sealed class TenantProvisioningWorker : BackgroundService
         {
             try
             {
+                await TenantProvisioningBoundaryGuard.AssertReadyAsync(_platformConnection, stoppingToken);
                 var job = await ClaimNextAsync(stoppingToken);
                 if (job is null)
                 {
@@ -43,6 +44,12 @@ public sealed class TenantProvisioningWorker : BackgroundService
                 await ProcessAsync(job, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+            catch (TenantProvisioningBoundaryNotReadyException)
+            {
+                _logger.LogWarning("Tenant provisioning signed SQL boundary is not ready; no job was claimed. Install and re-sign the matching DBA boundary before retry.");
+                try { await Task.Delay(IdleDelay, stoppingToken); }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+            }
             catch (Exception exception)
             {
                 _logger.LogError("Tenant provisioning queue iteration failed ({ErrorType}).", exception.GetType().Name);
@@ -138,7 +145,7 @@ public sealed class TenantProvisioningWorker : BackgroundService
         try
         {
             var provisioner = new TenantDatabaseProvisioner(_platformConnection, _separationBackupPath,
-                _credentialWriter, _credentialReader);
+                _credentialWriter, _credentialReader, provisioningJobId: job.Id, leaseOwner: _workerId);
             // Queued jobs create a brand-new company; this Platform row contains
             // no operational tenant payload to copy from the shared source DB.
             // Legacy cutover/copy uses its separately guarded migration workflow.
