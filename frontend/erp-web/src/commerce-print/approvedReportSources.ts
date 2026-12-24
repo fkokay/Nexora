@@ -1,27 +1,28 @@
 import { api } from "../erpApi";
 
 export const approvedReportSources = [
-  { id: "salesOrders", label: "Satış siparişi", key: "code", parent: "order", fields: [
+  { id: "salesOrders", label: "Satış siparişi", key: "code", parent: "order", relation: { path: "Açık sipariş", cardinality: "one", verifyCustomer: false }, fields: [
     ["customerCode", "Cari kodu"], ["customerName", "Cari adı"], ["orderDate", "Sipariş tarihi"], ["currencyCode", "Para birimi"], ["status", "Durum"], ["grandTotal", "Genel toplam"],
   ] },
-  { id: "salesOrderFulfillment", label: "Sipariş satırları ve karşılama", key: "orderCode", parent: "order", fields: [
+  { id: "salesOrderFulfillment", label: "Sipariş satırları ve karşılama", key: "orderCode", parent: "order", relation: { path: "Sipariş numarası → sipariş bağlantısı", cardinality: "many", verifyCustomer: false }, fields: [
     ["lineNumber", "Satır"], ["stockCode", "Stok kodu"], ["stockName", "Stok adı"], ["unitCode", "Birim"], ["orderedQuantity", "Sipariş miktarı"], ["reservedQuantity", "Rezerve"], ["fulfilledQuantity", "Sevk edilen"], ["remainingQuantity", "Kalan"],
   ] },
-  { id: "salesDeliveries", label: "Sipariş sevk irsaliyeleri", key: "orderCode", parent: "order", fields: [
+  { id: "salesDeliveries", label: "Sipariş sevk irsaliyeleri", key: "orderCode", parent: "order", relation: { path: "Sipariş numarası → sipariş bağlantısı", cardinality: "many", verifyCustomer: false }, fields: [
     ["code", "İrsaliye numarası"], ["deliveryDate", "Sevk tarihi"], ["warehouseCode", "Depo kodu"], ["warehouseName", "Depo adı"], ["status", "Durum"], ["totalQuantity", "Sevk miktarı"], ["invoiceCode", "Fatura numarası"],
   ] },
-  { id: "customers", label: "Siparişin cari hesabı", key: "code", parent: "customer", fields: [
+  { id: "customers", label: "Siparişin cari hesabı", key: "code", parent: "customer", relation: { path: "Sipariş cari kodu → cari kartı", cardinality: "optionalOne", verifyCustomer: false }, fields: [
     ["name", "Cari adı"], ["type", "Tür"], ["currencyCode", "Para birimi"], ["paymentTermDays", "Vade (gün)"],
   ] },
-  { id: "salesQuotes", label: "Siparişin satış teklifi", key: "orderCode", parent: "order", fields: [
+  { id: "salesQuotes", label: "Siparişin satış teklifi", key: "orderCode", parent: "order", relation: { path: "Sipariş numarası → siparişe dönüşen teklif", cardinality: "optionalOne", verifyCustomer: true }, fields: [
     ["code", "Teklif numarası"], ["quoteDate", "Teklif tarihi"], ["validUntil", "Geçerlilik tarihi"], ["currencyCode", "Teklif para birimi"],
     ["status", "Teklif durumu"], ["subtotal", "Teklif ara toplamı"], ["discountTotal", "Teklif iskonto toplamı"], ["taxTotal", "Teklif vergi toplamı"], ["grandTotal", "Teklif genel toplamı"],
   ] },
-  { id: "salesInvoices", label: "Siparişin satış faturaları", key: "orderCode", parent: "order", fields: [
+  { id: "salesInvoices", label: "Siparişin satış faturaları", key: "orderCode", parent: "order", relation: { path: "Sipariş numarası → doğrudan fatura belge bağlantısı", cardinality: "many", verifyCustomer: true }, fields: [
     ["code", "Fatura numarası"], ["invoiceDate", "Fatura tarihi"], ["currencyCode", "Fatura para birimi"], ["status", "Fatura durumu"],
     ["subtotal", "Fatura ara toplamı"], ["taxTotal", "Fatura vergi toplamı"], ["grandTotal", "Fatura genel toplamı"],
   ] },
 ] as const;
+export const relationCardinalityLabels = { one: "1 kayıt", optionalOne: "0–1 kayıt", many: "0–çok kayıt" } as const;
 export type ApprovedReportId = typeof approvedReportSources[number]["id"];
 export type SourceSelection = Partial<Record<ApprovedReportId, string[]>>;
 export type ReportSourceResult = { source: string; columns: { code: string }[]; rows: Record<string, unknown>[]; page: number; pageSize: number; totalCount: number; truncated?: boolean };
@@ -64,12 +65,11 @@ export async function previewApprovedSources(orderCode: string, selection: Sourc
     if (!fields) continue;
     const key = source.parent === "customer" ? order.rows[0].customerCode : orderCode;
     if (typeof key !== "string") throw new Error("Cari ilişkisi doğrulanamadı.");
-    const requiresCustomer = source.id === "salesQuotes" || source.id === "salesInvoices";
+    const requiresCustomer = source.relation.verifyCustomer;
     const relatedCustomer = requiresCustomer ? order.rows[0].customerCode : undefined;
     if (requiresCustomer && (typeof relatedCustomer !== "string" || !relatedCustomer)) throw new Error("Belgenin cari ilişkisi doğrulanamadı.");
     const preview = await readSource(run, source, fields, key, signal, typeof relatedCustomer === "string" ? relatedCustomer : undefined);
-    if (source.id === "salesQuotes" && preview.totalCount > 1) throw new Error("Teklif ilişkisi tekil değil.");
-    if (source.parent === "customer" && preview.totalCount > 1) throw new Error("Cari ilişkisi tekil değil.");
+    if (source.relation.cardinality === "optionalOne" && preview.totalCount > 1) throw new Error(`${source.label}: ilişki tekil değil.`);
     previews.push(preview);
   }
   return previews;

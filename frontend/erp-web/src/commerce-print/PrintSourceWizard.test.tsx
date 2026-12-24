@@ -102,3 +102,41 @@ it.each(["orderCode","customerCode"])("rejects invoice with mismatched %s", asyn
   });
   await expect(previewApprovedSources("SO-QA", {salesInvoices:["code"]}, run, new AbortController().signal)).rejects.toThrow();
 });
+
+it("scopes searchable fields to the selected relation yet retains selections from other relations", async () => {
+  const run = vi.fn(async (request: ReportRequest) => response(request));
+  const bind = vi.fn();
+  render(<PrintSourceWizard token="synthetic" orderCode="SO-QA" disabled={false} run={run} onBind={bind} />);
+  fireEvent.click(screen.getByText("Veri kaynağı sihirbazı"));
+  fireEvent.change(screen.getByLabelText("Kaynak kapsamı"), { target: { value: "salesInvoices" } });
+  expect(screen.getByText("İlişki: Sipariş numarası → doğrudan fatura belge bağlantısı")).toBeTruthy();
+  expect(screen.getByText("0–çok kayıt · Cari eşleşmesi doğrulanır")).toBeTruthy();
+  expect(screen.queryByText("Siparişin satış teklifi (0)")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Alan ara"), { target: { value: "FATURA NUMARASI" } });
+  expect(screen.queryByRole("checkbox", { name: "Fatura genel toplamı" })).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Fatura numarası" }));
+  fireEvent.change(screen.getByLabelText("Kaynak kapsamı"), { target: { value: "salesQuotes" } });
+  expect(screen.getByText("Bu kaynak kapsamında eşleşen alan bulunamadı.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Alan ara"), { target: { value: "" } });
+  expect(screen.getByText("0–1 kayıt · Cari eşleşmesi doğrulanır")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Teklif numarası" }));
+  expect(screen.getByText(/2 alan seçili/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Veri önizlemesi" }));
+  await waitFor(() => expect(screen.getByText("INV-2")).toBeTruthy());
+  expect(screen.getByText("QUOTE-QA")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Rapor sonuna bağla" }));
+  expect(bind).toHaveBeenCalledWith({ salesInvoices: ["code"], salesQuotes: ["code"] });
+  expect(run.mock.calls.map(([request]) => request.source)).toEqual(["salesOrders", "salesQuotes", "salesInvoices"]);
+});
+
+it("rejects nonunique optional customer relation using declared cardinality", async () => {
+  const run = vi.fn(async (request: ReportRequest) => {
+    const result = response(request);
+    if (request.source === "customers") {
+      result.rows.push({ ...result.rows[0] });
+      result.totalCount = 2;
+    }
+    return result;
+  });
+  await expect(previewApprovedSources("SO-QA", { customers: ["name"] }, run, new AbortController().signal)).rejects.toThrow("ilişki tekil değil");
+});
