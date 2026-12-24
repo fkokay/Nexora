@@ -1,4 +1,5 @@
 import { api } from "../erpApi";
+import { applySourceRules, validSourceRules, type SourceRules } from "./approvedSourceRules";
 
 export const approvedReportSources = [
   { id: "salesOrders", label: "Satış siparişi", key: "code", parent: "order", relation: { path: "Açık sipariş", cardinality: "one", verifyCustomer: false }, fields: [
@@ -108,15 +109,20 @@ export function completeApprovedSourceData(documentCode: string, selection: Sour
 const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, character =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
 
-export function renderApprovedSources(documentCode: string, selection: SourceSelection | undefined, data: SourcePrintData | undefined, editor: boolean): string {
+export function renderApprovedSources(documentCode: string, selection: SourceSelection | undefined, data: SourcePrintData | undefined, editor: boolean, rules?: SourceRules): string {
   if (!selection) return "";
   const selected = approvedReportSources.filter(source => selection[source.id]);
   if (editor) return selected.map(source => `<table data-nx-approved-source><thead><tr><th colspan="${selection[source.id]!.length}">${escapeHtml(source.label)}</th></tr><tr>${selection[source.id]!.map(field => `<th>${escapeHtml(source.fields.find(([key]) => key === field)?.[1])}</th>`).join("")}</tr></thead><tbody><tr>${selection[source.id]!.map(field => `<td>[${escapeHtml(source.fields.find(([key]) => key === field)?.[1])}]</td>`).join("")}</tr></tbody></table>`).join("");
   if (!data || data.documentCode !== documentCode || !sameApprovedSources(selection, data.selection))
     return '<p data-nx-approved-source-unavailable>Onaylı veri kaynağı doğrulanamadı. Baskı engellendi.</p>';
-  try { completeApprovedSourceData(documentCode, selection, data.sources); }
+  let sources: SourcePreview[];
+  try {
+    completeApprovedSourceData(documentCode, selection, data.sources);
+    if (rules && !validSourceRules(rules, selection)) throw new Error("Geçersiz kaynak filtresi veya sıralaması.");
+    sources = data.sources.map(source => applySourceRules(source, rules?.[source.source]));
+  }
   catch { return '<p data-nx-approved-source-unavailable>Onaylı veri kaynağı doğrulanamadı. Baskı engellendi.</p>'; }
-  return data.sources.map(result => {
+  return sources.map(result => {
     const source = approvedReportSources.find(candidate => candidate.id === result.source)!;
     const header = result.columns.map(field => `<th>${escapeHtml(source.fields.find(([key]) => key === field)?.[1])}</th>`).join("");
     const rows = result.rows.map(row => `<tr>${result.columns.map(column => `<td>${escapeHtml(row[column])}</td>`).join("")}</tr>`).join("");

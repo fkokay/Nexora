@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { authorizedReportRunner, completeApprovedSourceData, previewApprovedSources, sourceSelectionKey, type SourcePrintData, type SourceSelection } from "./approvedReportSources";
 
-export function useApprovedSourceData(token: string, orderCode: string, selection?: SourceSelection) {
-  const key = sourceSelectionKey(selection);
+import { applySourceRules, validSourceRules, sourceRulesKey, type SourceRules } from "./approvedSourceRules";
+
+export function useApprovedSourceData(token: string, orderCode: string, selection?: SourceSelection, rules?: SourceRules) {
+  const key = sourceSelectionKey(selection) + sourceRulesKey(rules);
   const identity = useMemo(() => ({ token, orderCode, key }), [token, orderCode, key]);
   const [state, setState] = useState<{ identity: typeof identity; data?: SourcePrintData; error?: string }>();
   useEffect(() => {
     if (!selection) return;
     const controller = new AbortController();
     void previewApprovedSources(orderCode, selection, authorizedReportRunner(token), controller.signal)
-      .then(sources => completeApprovedSourceData(orderCode, selection, sources))
+      .then(sources => {
+        if (rules && !validSourceRules(rules, selection)) throw new Error("Geçersiz kaynak filtresi veya sıralaması.");
+        const data = completeApprovedSourceData(orderCode, selection, sources);
+        sources.forEach(source => applySourceRules(source, rules?.[source.source]));
+        return data;
+      })
       .then(data => { if (!controller.signal.aborted) setState({ identity, data }); })
       .catch(error => { if (!controller.signal.aborted) setState({ identity, error: error instanceof Error ? error.message : "Kaynak alınamadı." }); });
     return () => controller.abort();

@@ -19,6 +19,7 @@ import { samePrintShapes } from "./printShapes";
 import { useContext, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { useApprovedSourceData } from "./useApprovedSourceData";
 import { sameApprovedSources } from "./approvedReportSources";
+import { sameSourceRules } from "./approvedSourceRules";
 import { ArrowLeft, Printer, Save, SaveAll, X } from "lucide-react";
 import { api } from "../erpApi";
 import { buildCommercePrintHtml, preparePrintableDocument, printableCompanyTitle, printLabels, printTemplatePath, standardPrintTemplate, type PrintableDocument, type PrintKind, type PrintTemplate, type TemplateCollection } from "./commercePrint";
@@ -158,7 +159,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
   const sources = useMemo(() => listTemplateAppendixSources(templates?.templates ?? [], outputTemplate.id), [templates, outputTemplate.id]);
   const templateAppendix = outputTemplate.salesOrderDesign?.templateAppendix;
   const availableAppendix = findTemplateAppendixSource(templateAppendix, sources, outputTemplate.id);
-  const approvedData = useApprovedSourceData(token, record.code, record.kind === "sales-order" ? outputTemplate.salesOrderDesign?.approvedSources : undefined);
+  const approvedData = useApprovedSourceData(token, record.code, record.kind === "sales-order" ? outputTemplate.salesOrderDesign?.approvedSources : undefined, record.kind === "sales-order" ? outputTemplate.salesOrderDesign?.approvedSourceRules : undefined);
   const printableRecord = { ...record, company: companyName, approvedSourceData: approvedData.data };
   const html = buildCommercePrintHtml(printableRecord, outputTemplate, layoutDesigner, false, false, sources);
   // A new template/record preview replaces the old frame; never print an in-flight or stale document.
@@ -265,6 +266,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
           || !sameReportBands(current.reportBands, requested.reportBands)
           || !sameTemplateAppendix(current.templateAppendix, requested.templateAppendix)
           || !sameApprovedSources(current.approvedSources, requested.approvedSources)
+          || !sameSourceRules(current.approvedSourceRules, requested.approvedSourceRules)
           || !sameNamedPrintStyles(current, requested)
           || !samePrintToolbox(current.toolbox, requested.toolbox)
           || !samePrintShapes(current.shapes, requested.shapes) || current.hideDefaultTotalRules !== requested.hideDefaultTotalRules

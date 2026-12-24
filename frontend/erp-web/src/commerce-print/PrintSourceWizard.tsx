@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { approvedReportSources, relationCardinalityLabels, authorizedReportRunner, previewApprovedSources, sourceSelectionKey, type ApprovedReportId, type RunReport, type SourcePreview, type SourceSelection } from "./approvedReportSources";
+import { applySourceRules, validSourceRules, sourceRulesKey, type SourceRule, type SourceRules } from "./approvedSourceRules";
+import { SourceRuleEditor } from "./SourceRuleEditor";
 import "./print-source-wizard.css";
 
-export function PrintSourceWizard({ token, orderCode, disabled, run, value, onBind }: { token: string; orderCode: string; disabled: boolean; run?: RunReport; value?: SourceSelection; onBind?: (value?: SourceSelection) => void }) {
+export function PrintSourceWizard({ token, orderCode, disabled, run, value, ruleValue, onBind }: { token: string; orderCode: string; disabled: boolean; run?: RunReport; value?: SourceSelection; ruleValue?: SourceRules; onBind?: (value?: SourceSelection, rules?: SourceRules) => void }) {
   const [selection, setSelection] = useState<SourceSelection>({});
+  const [rules, setRules] = useState<SourceRules>({});
   const [results, setResults] = useState<SourcePreview[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -11,16 +14,27 @@ export function PrintSourceWizard({ token, orderCode, disabled, run, value, onBi
   const [fieldSearch, setFieldSearch] = useState("");
   const current = useRef<AbortController | null>(null);
   useEffect(() => {
-    setSelection(value ?? {}); setResults([]); setError(""); setBusy(false);
+    setSelection(value ?? {}); setRules(ruleValue ?? {}); setResults([]); setError(""); setBusy(false);
     setScope("all"); setFieldSearch("");
     return () => { current.current?.abort(); current.current = null; };
-  }, [token, orderCode, sourceSelectionKey(value)]);
+  }, [token, orderCode, sourceSelectionKey(value), sourceRulesKey(ruleValue)]);
   function changeSource(id: ApprovedReportId, fields: string[]) {
     current.current?.abort(); current.current = null;
     setBusy(false); setResults([]); setError("");
+    const rule = rules[id];
+    if (rule) changeRule(id, { filter: rule.filter && fields.includes(rule.filter.field) ? rule.filter : undefined, sort: rule.sort && fields.includes(rule.sort.field) ? rule.sort : undefined });
     setSelection(previous => {
       const next = { ...previous };
       if (fields.length) next[id] = fields; else delete next[id];
+      return next;
+    });
+  }
+  function changeRule(id: ApprovedReportId, rule: SourceRule) {
+    current.current?.abort(); current.current = null; setBusy(false); setResults([]); setError("");
+    setRules(previous => {
+      const next = { ...previous };
+      if (rule.filter || rule.sort) next[id] = { ...(rule.filter ? { filter: rule.filter } : {}), ...(rule.sort ? { sort: rule.sort } : {}) };
+      else delete next[id];
       return next;
     });
   }
@@ -29,8 +43,9 @@ export function PrintSourceWizard({ token, orderCode, disabled, run, value, onBi
     const controller = new AbortController(); current.current = controller;
     setBusy(true); setResults([]); setError("");
     try {
+      if (Object.keys(rules).length && !validSourceRules(rules, selection)) throw new Error("Geçersiz kaynak filtresi veya sıralaması.");
       const data = await previewApprovedSources(orderCode, selection, run ?? authorizedReportRunner(token), controller.signal);
-      if (!controller.signal.aborted) setResults(data);
+      if (!controller.signal.aborted) setResults(data.map(result => applySourceRules(result, rules[result.source])));
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Önizleme alınamadı.");
     } finally {
@@ -58,10 +73,11 @@ export function PrintSourceWizard({ token, orderCode, disabled, run, value, onBi
       <div className="nx-print-source-relation"><span>İlişki: {source.relation.path}</span><span>{relationCardinalityLabels[source.relation.cardinality]}{source.relation.verifyCustomer && " · Cari eşleşmesi doğrulanır"}</span></div>
       {source.fields.map(([key, label]) => <label key={key}><input type="checkbox" checked={selection[source.id]?.includes(key) ?? false} disabled={disabled || busy}
         onChange={event => changeSource(source.id, event.currentTarget.checked ? [...(selection[source.id] ?? []), key] : (selection[source.id] ?? []).filter(field => field !== key))} />{label}</label>)}
+      {!!selection[source.id]?.length && <SourceRuleEditor fields={approvedReportSources.find(item => item.id === source.id)!.fields.filter(([key]) => selection[source.id]!.includes(key))} rule={rules[source.id]} disabled={disabled || busy} onChange={rule => changeRule(source.id, rule)} />}
     </details>)}
     <button type="button" className="secondary" disabled={disabled || busy || !Object.keys(selection).length} onClick={() => void preview()}>{busy ? "Yükleniyor…" : "Veri önizlemesi"}</button>
     {error && <p role="alert">{error}</p>}
-    {onBind && results.length > 0 && <button type="button" className="secondary" disabled={disabled || busy || results.some(result => result.truncated)} onClick={() => onBind(selection)}>Rapor sonuna bağla</button>}
+    {onBind && results.length > 0 && <button type="button" className="secondary" disabled={disabled || busy || results.some(result => result.truncated)} onClick={() => Object.keys(rules).length ? onBind(selection, rules) : onBind(selection)}>Rapor sonuna bağla</button>}
     {onBind && value && <button type="button" className="secondary" disabled={disabled || busy} onClick={() => onBind(undefined)}>Kaynak bağını kaldır</button>}
     {results.some(result => result.truncated) && <p role="status">50 kayıttan fazla veri var; kısmi kaynak baskıya bağlanamaz.</p>}
     {results.map(result => <section key={result.source} aria-label={approvedReportSources.find(source => source.id === result.source)!.label}>

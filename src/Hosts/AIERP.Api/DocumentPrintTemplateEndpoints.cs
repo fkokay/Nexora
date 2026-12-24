@@ -265,6 +265,7 @@ internal static class DocumentPrintTemplateEndpoints
         SalesOrderContentsPage? contentsPage = null;
         SalesOrderTemplateAppendix? templateAppendix = null;
         Dictionary<string, string[]>? approvedSources = null;
+        JsonElement? approvedSourceRules = null;
         SalesOrderFulfillmentDetail? fulfillmentDetail = null, reservationDetail = null;
         string[]? layerOrder = null, lockedComponents = null, invisibleComponents = null;
         string[][]? componentGroups = null;
@@ -398,6 +399,9 @@ internal static class DocumentPrintTemplateEndpoints
                     break;
                 case "contentsPage" when contentsPage is null && TryReadContentsPage(field, out contentsPage):
                     break;
+                case "approvedSourceRules" when approvedSourceRules is null && field.ValueKind == JsonValueKind.Object:
+                    approvedSourceRules = field.Clone();
+                    break;
                 case "approvedSources" when approvedSources is null && ApprovedPrintSources.TryRead(field, out approvedSources):
                     break;
                 case "templateAppendix" when templateAppendix is null && TryReadTemplateAppendix(field, out templateAppendix):
@@ -422,7 +426,7 @@ internal static class DocumentPrintTemplateEndpoints
         }
         if (header is null || footer is null || columns is null) return false;
         var candidate = new SalesOrderDesign(version, header, footer, columns, positions, paper, companyTitle, pagePositions, hiddenFields, valueOnlyFields, textBoxes, rowsLayout, fieldStyles) { SectionHeightsMm = sectionHeightsMm, NamedStyles = namedStyles, StyleLinks = styleLinks, PageBands = pageBands, ReportBands = reportBands, VatDetail = vatDetail, FulfillmentDetail = fulfillmentDetail, ReservationDetail = reservationDetail, VerticalRows = verticalRows, MeasureUnit = measureUnit };
-        candidate = candidate with { ApprovedSources = approvedSources, SharedFormulas = sharedFormulas, Toolbox = toolbox, Shapes = shapes, CrossBands = crossBands, ContentsPage = contentsPage, TemplateAppendix = templateAppendix, HideDefaultTotalRules = hideDefaultTotalRules, LayerOrder = layerOrder, LockedComponents = lockedComponents, InvisibleComponents = invisibleComponents, ComponentGroups = componentGroups, PageNumbering = pageNumbering, RepeatDocumentNumber = repeatDocumentNumber, PageBreaks = pageBreaks, VisibilityRules = visibilityRules, RowGrouping = rowGrouping, InnerRowGrouping = innerRowGrouping, GroupSummary = groupSummary, RepeatGroupHeader = repeatGroupHeader, StartGroupsOnNewPage = startGroupsOnNewPage, KeepGroupsTogether = keepGroupsTogether, RepeatGroupFooter = repeatGroupFooter, GroupFooterHidden = groupFooterHidden, RunningFooter = runningFooter, ContinuationHeader = continuationHeader, AllowSubtitleParameter = allowSubtitleParameter };
+        candidate = candidate with { ApprovedSources = approvedSources, ApprovedSourceRules = approvedSourceRules, SharedFormulas = sharedFormulas, Toolbox = toolbox, Shapes = shapes, CrossBands = crossBands, ContentsPage = contentsPage, TemplateAppendix = templateAppendix, HideDefaultTotalRules = hideDefaultTotalRules, LayerOrder = layerOrder, LockedComponents = lockedComponents, InvisibleComponents = invisibleComponents, ComponentGroups = componentGroups, PageNumbering = pageNumbering, RepeatDocumentNumber = repeatDocumentNumber, PageBreaks = pageBreaks, VisibilityRules = visibilityRules, RowGrouping = rowGrouping, InnerRowGrouping = innerRowGrouping, GroupSummary = groupSummary, RepeatGroupHeader = repeatGroupHeader, StartGroupsOnNewPage = startGroupsOnNewPage, KeepGroupsTogether = keepGroupsTogether, RepeatGroupFooter = repeatGroupFooter, GroupFooterHidden = groupFooterHidden, RunningFooter = runningFooter, ContinuationHeader = continuationHeader, AllowSubtitleParameter = allowSubtitleParameter };
         if (!ValidSalesOrderDesign(candidate)) return false;
         design = candidate;
         return true;
@@ -1569,6 +1573,7 @@ internal static class DocumentPrintTemplateEndpoints
             || !uniqueColumns.IsSubsetOf(SalesOrderDesignColumns))
             return false;
         if (design.ApprovedSources is { } approvedSources && !ApprovedPrintSources.Valid(approvedSources)) return false;
+        if (design.ApprovedSourceRules is { } rules && !ApprovedPrintSources.ValidRules(rules, design.ApprovedSources)) return false;
         if (design.Positions is { } positions && positions.Any(entry => !fields.Contains(entry.Key) || !ValidPosition(entry.Value)))
             return false;
         if (design.SectionHeightsMm is { } heights && !PrintSectionHeightValidation.Valid(heights)) return false;
@@ -1942,6 +1947,8 @@ internal static class DocumentPrintTemplateEndpoints
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyDictionary<string, string[]>? ApprovedSources { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? ApprovedSourceRules { get; init; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SalesOrderToolboxItem[]? Toolbox { get; init; }

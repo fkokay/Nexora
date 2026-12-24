@@ -140,3 +140,27 @@ it("rejects nonunique optional customer relation using declared cardinality", as
   });
   await expect(previewApprovedSources("SO-QA", { customers: ["name"] }, run, new AbortController().signal)).rejects.toThrow("ilişki tekil değil");
 });
+
+it("previews, binds and invalidates source-specific filter and sorting", async () => {
+  const run = vi.fn(async (request: ReportRequest) => response(request));
+  const bind = vi.fn();
+  render(<PrintSourceWizard token="synthetic" orderCode="SO-QA" disabled={false} run={run} onBind={bind} />);
+  fireEvent.click(screen.getByText("Veri kaynağı sihirbazı"));
+  fireEvent.change(screen.getByLabelText("Kaynak kapsamı"), { target: { value: "salesInvoices" } });
+  fireEvent.click(screen.getByRole("checkbox", { name:"Fatura numarası" }));
+  fireEvent.click(screen.getByRole("checkbox", { name:"Fatura genel toplamı" }));
+  fireEvent.change(screen.getByLabelText("Filtre alanı"), { target: { value:"grandTotal" } });
+  fireEvent.change(screen.getByLabelText("Karşılaştırma"), { target: { value:"greaterThan" } });
+  fireEvent.change(screen.getByLabelText("Filtre değeri"), { target: { value:"20" } });
+  fireEvent.change(screen.getByLabelText("Sıralama alanı"), { target: { value:"code" } });
+  fireEvent.change(screen.getByLabelText("Sıralama yönü"), { target: { value:"desc" } });
+  fireEvent.click(screen.getByRole("button", { name:"Veri önizlemesi" }));
+  await waitFor(() => expect(screen.getByText("INV-1")).toBeTruthy());
+  expect(screen.queryByText("INV-2")).toBeNull();
+  expect(run.mock.calls[1][0].filters).toEqual([{field:"orderCode",operator:"equals",value:"SO-QA"}]);
+  fireEvent.click(screen.getByRole("button", { name:"Rapor sonuna bağla" }));
+  expect(bind).toHaveBeenCalledWith({salesInvoices:["code","grandTotal"]}, {salesInvoices:{filter:{field:"grandTotal",operator:"greaterThan",value:20},sort:{field:"code",direction:"desc"}}});
+  fireEvent.click(screen.getByRole("checkbox", { name:"Fatura genel toplamı" }));
+  expect(screen.getByLabelText("Filtre alanı")).toHaveProperty("value", "");
+  expect(screen.queryByRole("button", { name:"Rapor sonuna bağla" })).toBeNull();
+});
