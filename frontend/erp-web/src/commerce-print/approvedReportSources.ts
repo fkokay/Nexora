@@ -48,7 +48,7 @@ export async function previewApprovedSources(orderCode: string, selection: Sourc
   validateSourceSelection(selection);
   const anchorFields = [...new Set(["customerCode", ...(selection.salesOrders ?? [])])];
   const order = await readSource(run, approvedReportSources[0], anchorFields, orderCode, signal);
-  if (order.totalCount !== 1 || order.rows.length !== 1) throw new Error("Açık sipariş yetkisi veya tekil ilişkisi doğrulanamadı.");
+  if (order.truncated || order.totalCount !== 1 || order.rows.length !== 1) throw new Error("Açık sipariş yetkisi veya tekil ilişkisi doğrulanamadı.");
   const previews: SourcePreview[] = [];
   if (selection.salesOrders) previews.push({ ...order, columns: selection.salesOrders, rows: order.rows.map(row => Object.fromEntries(selection.salesOrders!.map(field => [field, row[field]]))) });
   for (const source of approvedReportSources.slice(1)) {
@@ -65,3 +65,49 @@ export async function previewApprovedSources(orderCode: string, selection: Sourc
 
 export const authorizedReportRunner = (token: string): RunReport => (request, signal) =>
   api<ReportSourceResult>("/api/reports/run", token, { method: "POST", body: JSON.stringify(request), signal });
+
+export function isApprovedSourceSelection(value: unknown): value is SourceSelection {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  try { validateSourceSelection(value as SourceSelection); return true; }
+  catch { return false; }
+}
+
+export function sourceSelectionKey(selection?: SourceSelection) {
+  return JSON.stringify(approvedReportSources.flatMap(source =>
+    selection?.[source.id] ? [[source.id, selection[source.id]]] : []));
+}
+export const sameApprovedSources = (left?: SourceSelection, right?: SourceSelection) =>
+  sourceSelectionKey(left) === sourceSelectionKey(right);
+
+export type SourcePrintData = { documentCode: string; selection: SourceSelection; sources: SourcePreview[] };
+
+export function completeApprovedSourceData(documentCode: string, selection: SourceSelection, sources: SourcePreview[]): SourcePrintData {
+  validateSourceSelection(selection);
+  const ids = approvedReportSources.filter(source => selection[source.id]).map(source => source.id);
+  if (sources.length !== ids.length || sources.some((source, index) =>
+    source.source !== ids[index] || source.truncated || source.totalCount !== source.rows.length ||
+    JSON.stringify(source.columns) !== JSON.stringify(selection[source.source]) ||
+    source.rows.some(row => source.columns.some(column => !Object.hasOwn(row, column) ||
+      !(row[column] === null || ["string", "number", "boolean"].includes(typeof row[column]))))))
+    throw new Error("Kaynak verisinin tamamı doğrulanamadı. Baskı engellendi.");
+  return { documentCode, selection, sources };
+}
+
+const escapeHtml = (value: unknown) => String(value ?? "—").replace(/[&<>"']/g, character =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
+
+export function renderApprovedSources(documentCode: string, selection: SourceSelection | undefined, data: SourcePrintData | undefined, editor: boolean): string {
+  if (!selection) return "";
+  const selected = approvedReportSources.filter(source => selection[source.id]);
+  if (editor) return selected.map(source => `<table data-nx-approved-source><thead><tr><th colspan="${selection[source.id]!.length}">${escapeHtml(source.label)}</th></tr><tr>${selection[source.id]!.map(field => `<th>${escapeHtml(source.fields.find(([key]) => key === field)?.[1])}</th>`).join("")}</tr></thead><tbody><tr>${selection[source.id]!.map(field => `<td>[${escapeHtml(source.fields.find(([key]) => key === field)?.[1])}]</td>`).join("")}</tr></tbody></table>`).join("");
+  if (!data || data.documentCode !== documentCode || !sameApprovedSources(selection, data.selection))
+    return '<p data-nx-approved-source-unavailable>Onaylı veri kaynağı doğrulanamadı. Baskı engellendi.</p>';
+  try { completeApprovedSourceData(documentCode, selection, data.sources); }
+  catch { return '<p data-nx-approved-source-unavailable>Onaylı veri kaynağı doğrulanamadı. Baskı engellendi.</p>'; }
+  return data.sources.map(result => {
+    const source = approvedReportSources.find(candidate => candidate.id === result.source)!;
+    const header = result.columns.map(field => `<th>${escapeHtml(source.fields.find(([key]) => key === field)?.[1])}</th>`).join("");
+    const rows = result.rows.map(row => `<tr>${result.columns.map(column => `<td>${escapeHtml(row[column])}</td>`).join("")}</tr>`).join("");
+    return `<table data-nx-approved-source><thead><tr><th colspan="${result.columns.length}">${escapeHtml(source.label)}</th></tr><tr>${header}</tr></thead><tbody>${rows || `<tr><td colspan="${result.columns.length}">Kayıt yok</td></tr>`}</tbody></table>`;
+  }).join("");
+}

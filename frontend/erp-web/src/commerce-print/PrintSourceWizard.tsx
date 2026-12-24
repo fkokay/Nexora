@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { approvedReportSources, authorizedReportRunner, previewApprovedSources, type ApprovedReportId, type RunReport, type SourcePreview, type SourceSelection } from "./approvedReportSources";
+import { approvedReportSources, authorizedReportRunner, previewApprovedSources, sourceSelectionKey, type ApprovedReportId, type RunReport, type SourcePreview, type SourceSelection } from "./approvedReportSources";
 import "./print-source-wizard.css";
 
-export function PrintSourceWizard({ token, orderCode, disabled, run }: { token: string; orderCode: string; disabled: boolean; run?: RunReport }) {
+export function PrintSourceWizard({ token, orderCode, disabled, run, value, onBind }: { token: string; orderCode: string; disabled: boolean; run?: RunReport; value?: SourceSelection; onBind?: (value?: SourceSelection) => void }) {
   const [selection, setSelection] = useState<SourceSelection>({});
   const [results, setResults] = useState<SourcePreview[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const current = useRef<AbortController | null>(null);
   useEffect(() => {
-    setSelection({}); setResults([]); setError(""); setBusy(false);
+    setSelection(value ?? {}); setResults([]); setError(""); setBusy(false);
     return () => { current.current?.abort(); current.current = null; };
-  }, [token, orderCode]);
+  }, [token, orderCode, sourceSelectionKey(value)]);
   function changeSource(id: ApprovedReportId, fields: string[]) {
     current.current?.abort(); current.current = null;
     setBusy(false); setResults([]); setError("");
@@ -36,13 +36,16 @@ export function PrintSourceWizard({ token, orderCode, disabled, run }: { token: 
   }
   return <details className="nx-print-source-wizard">
     <summary>Veri kaynağı sihirbazı</summary>
-    <p>Açık sipariş: {orderCode}. Kaynaklar belgeye göre ilişkili ve ayrı tablolar olarak önizlenir. Tasarıma henüz kaydedilmez.</p>
+    <p>Açık sipariş: {orderCode}. Kaynaklar açık belgeye göre ilişkilendirilir. Onaylı seçim rapor sonuna ayrı tablolar olarak eklenir.</p>
     {approvedReportSources.map(source => <details className="nx-print-source-choice" key={source.id}><summary>{source.label} ({selection[source.id]?.length ?? 0})</summary>
       {source.fields.map(([key, label]) => <label key={key}><input type="checkbox" checked={selection[source.id]?.includes(key) ?? false} disabled={disabled || busy}
         onChange={event => changeSource(source.id, event.currentTarget.checked ? [...(selection[source.id] ?? []), key] : (selection[source.id] ?? []).filter(field => field !== key))} />{label}</label>)}
     </details>)}
     <button type="button" className="secondary" disabled={disabled || busy || !Object.keys(selection).length} onClick={() => void preview()}>{busy ? "Yükleniyor…" : "Veri önizlemesi"}</button>
     {error && <p role="alert">{error}</p>}
+    {onBind && results.length > 0 && <button type="button" className="secondary" disabled={disabled || busy || results.some(result => result.truncated)} onClick={() => onBind(selection)}>Rapor sonuna bağla</button>}
+    {onBind && value && <button type="button" className="secondary" disabled={disabled || busy} onClick={() => onBind(undefined)}>Kaynak bağını kaldır</button>}
+    {results.some(result => result.truncated) && <p role="status">50 kayıttan fazla veri var; kısmi kaynak baskıya bağlanamaz.</p>}
     {results.map(result => <section key={result.source} aria-label={approvedReportSources.find(source => source.id === result.source)!.label}>
       <h4>{approvedReportSources.find(source => source.id === result.source)!.label}</h4>
       <p>{result.totalCount} kayıt{result.truncated ? " · İlk 50 kayıt gösteriliyor" : ""}</p>

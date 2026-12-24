@@ -1954,7 +1954,11 @@ export function PrintStudio({ template, record, sourceToken, appendixSources = n
           </div>)}
         {!field && <PrintFieldPicker dataOnly fields={printDataFieldIds} selected={null} disabled={disabled}
           headingRef={fieldListHeading}
-          sourceWizard={sourceToken && record.kind === "sales-order" ? <PrintSourceWizard key={record.code} token={sourceToken} orderCode={record.code} disabled={disabled} /> : undefined}
+          sourceWizard={sourceToken && record.kind === "sales-order" ? <PrintSourceWizard key={record.code} token={sourceToken} orderCode={record.code} disabled={disabled} value={design.approvedSources} onBind={value => {
+            const next = { ...design };
+            if (value) next.approvedSources = value; else delete next.approvedSources;
+            patch(next, value ? "Veri kaynakları rapor sonuna bağlandı." : "Veri kaynakları kaldırıldı.");
+          }} /> : undefined}
           datasets={{ configured: { vat: !!design.vatDetail, fulfillment: !!design.fulfillmentDetail, reservation: !!design.reservationDetail },
             onChoose: source => chooseOrderDataset(source) }}
           drag={id => isPrintDataField(id) ? dragProps({ kind: "data", id }) : {}}
@@ -3707,6 +3711,7 @@ export function PrintStudio({ template, record, sourceToken, appendixSources = n
           if (design.pageBands) next.pageBands = design.pageBands;
           if (design.reportBands) next.reportBands = design.reportBands;
           if (design.templateAppendix) next.templateAppendix = design.templateAppendix;
+          if (design.approvedSources) next.approvedSources = design.approvedSources;
           if (design.vatDetail) next.vatDetail = design.vatDetail;
           if (design.fulfillmentDetail) next.fulfillmentDetail = design.fulfillmentDetail;
           if (design.reservationDetail) next.reservationDetail = design.reservationDetail;
@@ -3723,7 +3728,7 @@ export function PrintStudio({ template, record, sourceToken, appendixSources = n
           if (design.repeatGroupFooter) next.repeatGroupFooter = true;
           if (design.repeatGroupHeader) next.repeatGroupHeader = true;
           if (design.groupFooterHidden) next.groupFooterHidden = true;
-          onChange(next.measureUnit || next.paper || next.companyTitle || next.pageNumbering || next.repeatDocumentNumber || next.continuationHeader || next.runningFooter || next.pageBands || next.reportBands || next.templateAppendix || next.vatDetail || next.fulfillmentDetail || next.reservationDetail || next.verticalRows || next.allowSubtitleParameter || next.pageBreaks || next.crossBands || next.contentsPage || next.rowGrouping ? prunePrintBookmarks(next) : null);
+          onChange(next.measureUnit || next.paper || next.companyTitle || next.pageNumbering || next.repeatDocumentNumber || next.continuationHeader || next.runningFooter || next.pageBands || next.reportBands || next.templateAppendix || next.approvedSources || next.vatDetail || next.fulfillmentDetail || next.reservationDetail || next.verticalRows || next.allowSubtitleParameter || next.pageBreaks || next.crossBands || next.contentsPage || next.rowGrouping ? prunePrintBookmarks(next) : null);
           setColumn("item"); setStatus("Alanlar ve sütunlar standart düzene döndü.");
         }}>Alan ve sütunları sıfırla</button>
       </details>}
