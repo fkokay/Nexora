@@ -1954,9 +1954,10 @@ export function PrintStudio({ template, record, sourceToken, appendixSources = n
           </div>)}
         {!field && <PrintFieldPicker dataOnly fields={printDataFieldIds} selected={null} disabled={disabled}
           headingRef={fieldListHeading}
-          sourceWizard={sourceToken && record.kind === "sales-order" ? <PrintSourceWizard key={record.code} token={sourceToken} orderCode={record.code} disabled={disabled} value={design.approvedSources} onBind={value => {
+          sourceWizard={sourceToken && record.kind === "sales-order" ? <PrintSourceWizard key={record.code} token={sourceToken} orderCode={record.code} disabled={disabled} value={design.approvedSources} ruleValue={design.approvedSourceRules} onBind={(value, rules) => {
             const next = { ...design };
             if (value) next.approvedSources = value; else delete next.approvedSources;
+            if (rules) next.approvedSourceRules = rules; else delete next.approvedSourceRules;
             patch(next, value ? "Veri kaynakları rapor sonuna bağlandı." : "Veri kaynakları kaldırıldı.");
           }} /> : undefined}
           datasets={{ configured: { vat: !!design.vatDetail, fulfillment: !!design.fulfillmentDetail, reservation: !!design.reservationDetail },
@@ -3712,6 +3713,7 @@ export function PrintStudio({ template, record, sourceToken, appendixSources = n
           if (design.reportBands) next.reportBands = design.reportBands;
           if (design.templateAppendix) next.templateAppendix = design.templateAppendix;
           if (design.approvedSources) next.approvedSources = design.approvedSources;
+          if (design.approvedSourceRules) next.approvedSourceRules = design.approvedSourceRules;
           if (design.vatDetail) next.vatDetail = design.vatDetail;
           if (design.fulfillmentDetail) next.fulfillmentDetail = design.fulfillmentDetail;
           if (design.reservationDetail) next.reservationDetail = design.reservationDetail;

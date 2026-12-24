@@ -482,7 +482,7 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
   const vatDetail = renderVatPrintDetail(salesOrderDesign?.vatDetail, record.vatRows, record.currency);
   const fulfillmentDetail = renderFulfillmentDetail(salesOrderDesign?.fulfillmentDetail, record.fulfillmentRows, pageEditor);
   const reservationDetail = renderReservationDetail(salesOrderDesign?.reservationDetail, record.reservationRows, pageEditor);
-  const approvedSourceTables = renderApprovedSources(record.code, salesOrderDesign?.approvedSources, record.approvedSourceData, pageEditor);
+  const approvedSourceTables = renderApprovedSources(record.code, salesOrderDesign?.approvedSources, record.approvedSourceData, pageEditor, salesOrderDesign?.approvedSourceRules);
   const breakRows = !!record.lines.length && !!salesOrderDesign?.pageBreaks?.includes("rows");
   const breakTotals = !!printedTotals.length && !!salesOrderDesign?.pageBreaks?.includes("totals");
   let measuredTable = tableHtml;

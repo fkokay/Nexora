@@ -46,9 +46,42 @@ public sealed class DocumentPrintTemplateEndpointsTests
         Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates);
     }
 
-    private static DocumentPrintTemplateEndpoints.TemplateInput ApprovedSourceInput(string selection)
+    [Fact]
+    public async Task Approved_source_rules_roundtrip_and_remain_tenant_scoped()
     {
-        var json = """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"],"approvedSources":""" + selection + "}";
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        using var foreign = Client(app, OtherTenant, "TenantAdmin");
+        const string rules = """{"salesInvoices":{"filter":{"field":"grandTotal","operator":"greaterThan","value":25},"sort":{"field":"code","direction":"desc"}}}""";
+        var input = ApprovedSourceInput("""{"salesInvoices":["code","grandTotal"]}""", rules);
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync(SalesOrder, input)).StatusCode);
+        var saved = Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates);
+        Assert.Equal(rules, saved.SalesOrderDesign!.ApprovedSourceRules!.Value.GetRawText());
+        Assert.Empty((await CollectionAsync(foreign, SalesOrder)).Templates);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(SalesOrder, input)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{"salesInvoices":{"filter":{"field":"customerCode","operator":"equals","value":"X"}}}""")]
+    [InlineData("""{"salesInvoices":{"filter":{"field":"grandTotal","operator":"equals","value":"25"}}}""")]
+    [InlineData("""{"salesInvoices":{"filter":{"field":"code","operator":"greaterThan","value":"X"}}}""")]
+    [InlineData("""{"salesInvoices":{"sort":{"field":"customerCode","direction":"asc"}}}""")]
+    [InlineData("""{"customers":{"sort":{"field":"name","direction":"asc"}}}""")]
+    [InlineData("""{"salesInvoices":{"sort":{"field":"code","direction":"desc","direction":"asc"}}}""")]
+    [InlineData("""{"salesInvoices":{"sort":{"field":"code","direction":"asc"},"query":"SELECT *"}}""")]
+    public async Task Approved_source_rules_reject_unselected_or_untyped_fields(string rules)
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        var input = ApprovedSourceInput("""{"salesInvoices":["code","grandTotal"]}""", rules);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(SalesOrder, input)).StatusCode);
+        Assert.Empty((await CollectionAsync(admin, SalesOrder)).Templates);
+    }
+
+    private static DocumentPrintTemplateEndpoints.TemplateInput ApprovedSourceInput(string selection, string? rules = null)
+    {
+        var json = """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"],"approvedSources":""" + selection + (rules is null ? "" : ",\"approvedSourceRules\":" + rules) + "}";
         return new("Source binding QA", "Siparis", SalesOrderDesign: JsonSerializer.Deserialize<JsonElement>(json));
     }
 
