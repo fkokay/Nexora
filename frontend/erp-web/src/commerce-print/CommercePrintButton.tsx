@@ -468,7 +468,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
     {!layoutDesigner && templateAppendix && !availableAppendix && <p className="notice" role="status">Şablon ekinin kaynağı veya seçilen bantları bulunamadı. Ek basılmaz.</p>}
     <div className={`nx-commerce-print-body${layoutDesigner ? " is-layout-design" : ""}`}>
       {layoutDesigner && editable ? <>
-        <PrintStudio template={editable} appendixSources={sources} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy}
+        <PrintStudio template={editable} sourceToken={admin ? token : undefined} appendixSources={sources} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy}
           onChange={changeSalesOrderDesign} onTemplateChange={patch} onTextEditEnd={endTextEdit}
           fullscreen={designSession ? { active: fullscreen.mode !== null, toggle: fullscreen.toggle } : undefined}
           canUndo={past.length > 0} onUndo={() => dispatch({ type: "undo" })}

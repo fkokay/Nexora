@@ -25,6 +25,36 @@ public sealed class ReportEndpointsIntegrationTests
     private static readonly Guid TenantA = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid TenantB = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
+    [Theory]
+    [InlineData("salesOrders", "code", "O-A", "customerCode")]
+    [InlineData("salesOrderFulfillment", "orderCode", "O-A", "stockCode")]
+    [InlineData("salesDeliveries", "orderCode", "O-A", "warehouseName")]
+    [InlineData("customers", "code", "CUST-A", "name")]
+    public async Task Designer_sources_accept_exact_relation_and_reject_foreign_company(
+        string source, string key, string value, string field)
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        var request = new ReportRunRequest(source, [key, field], [new ReportFilter(key, "equals", value)], key, false, 1, 50);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/reports/run", request)).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        await AssertDesignerSourceAsync(client, request, key, value, true);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        await AssertDesignerSourceAsync(client, request, key, value, false);
+    }
+
+    private static async Task AssertDesignerSourceAsync(HttpClient client, ReportRunRequest request, string key, string value, bool hasRows)
+    {
+        var response = await client.PostAsJsonAsync("/api/reports/run", request);
+        response.EnsureSuccessStatusCode();
+        using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(request.Source, result.RootElement.GetProperty("source").GetString());
+        var rows = result.RootElement.GetProperty("rows").EnumerateArray().ToArray();
+        if (hasRows) Assert.NotEmpty(rows); else Assert.Empty(rows);
+        Assert.All(rows, row => Assert.Equal(value, row.GetProperty(key).GetString()));
+    }
+
     [Fact]
     public async Task Catalog_requires_authenticated_tenant_context()
     {

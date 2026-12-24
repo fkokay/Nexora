@@ -37,6 +37,7 @@ import { characterCombValue, isPrintCharacterCombSource, printCharacterCombBound
 import { PrintFormulaThresholdControls } from "./PrintFormulaThresholdControls";
 import { PrintSharedFormulaControls } from "./PrintSharedFormulaControls";
 import { PrintFieldPicker } from "./PrintFieldPicker";
+import { PrintSourceWizard } from "./PrintSourceWizard";
 import { orderDatasetCatalog, type PrintOrderDataset } from "./printOrderDatasetCatalog";
 import { canMovePrintComponents, movePrintComponentsToSection, printMoveTargets, translateFreePrintComponents } from "./printSectionMove";
 import { exactPrintGroup, groupPrintComponents, prunePrintGroups, ungroupPrintComponents } from "./printComponentGroups";
@@ -123,8 +124,8 @@ type TableCell = { row: number; column: number };
 type CanvasMenu = { id?: string; band?: string; x: number; y: number; at?: Pick<PrintRectangle, "x" | "y">; cell?: TableCell };
 type DragItem = { kind: "data"; id: PrintDataField | SharedPrintFormulaId } | { kind: "tool"; id: ToolboxPick } | { kind: "column"; id: SalesOrderColumn };
 
-export function PrintStudio({ template, record, appendixSources = noTemplateAppendixSources, disabled, onChange, onTemplateChange, onTextEditEnd, canUndo, onUndo, canRedo, onRedo, properties, actions, children, fullscreen }: {
-  template: PrintTemplate; record: PrintableDocument; appendixSources?: readonly TemplateAppendixSource[]; disabled: boolean; onChange: (design: SalesOrderDesign | null, group?: string) => void;
+export function PrintStudio({ template, record, sourceToken, appendixSources = noTemplateAppendixSources, disabled, onChange, onTemplateChange, onTextEditEnd, canUndo, onUndo, canRedo, onRedo, properties, actions, children, fullscreen }: {
+  template: PrintTemplate; record: PrintableDocument; sourceToken?: string; appendixSources?: readonly TemplateAppendixSource[]; disabled: boolean; onChange: (design: SalesOrderDesign | null, group?: string) => void;
   onTemplateChange?: (value: Partial<PrintTemplate>, group?: string) => void;
   fullscreen?: { active: boolean; toggle: () => void };
   onTextEditEnd: () => void; canUndo: boolean; onUndo: () => void; canRedo: boolean; onRedo: () => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
@@ -1953,6 +1954,7 @@ export function PrintStudio({ template, record, appendixSources = noTemplateAppe
           </div>)}
         {!field && <PrintFieldPicker dataOnly fields={printDataFieldIds} selected={null} disabled={disabled}
           headingRef={fieldListHeading}
+          sourceWizard={sourceToken && record.kind === "sales-order" ? <PrintSourceWizard key={record.code} token={sourceToken} orderCode={record.code} disabled={disabled} /> : undefined}
           datasets={{ configured: { vat: !!design.vatDetail, fulfillment: !!design.fulfillmentDetail, reservation: !!design.reservationDetail },
             onChoose: source => chooseOrderDataset(source) }}
           drag={id => isPrintDataField(id) ? dragProps({ kind: "data", id }) : {}}
