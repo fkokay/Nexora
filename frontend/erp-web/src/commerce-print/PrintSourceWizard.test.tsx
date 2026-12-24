@@ -9,6 +9,7 @@ const data: Record<string, Record<string, unknown>[]> = {
   salesOrderFulfillment: [{ orderCode: "SO-QA", stockCode: "ITEM-01", remainingQuantity: 2 }, { orderCode: "SO-QA", stockCode: "ITEM-02", remainingQuantity: 4 }],
   salesDeliveries: [{ orderCode: "SO-QA", warehouseName: "Sentetik Depo" }],
   customers: [{ code: "C-QA", name: "Sentetik Cari", paymentTermDays: 30 }],
+  salesQuotes: [{ orderCode: "SO-QA", customerCode: "C-QA", code: "QUOTE-QA", grandTotal: 48 }],
 };
 function response(request: ReportRequest) {
   const rows = data[request.source].map(row => Object.fromEntries(request.columns.map(key => [key, row[key]])));
@@ -16,14 +17,16 @@ function response(request: ReportRequest) {
 }
 it("previews selected sources via exact document and customer relations without multiplying detail rows", async () => {
   const run = vi.fn(async (request: ReportRequest) => response(request));
-  const result = await previewApprovedSources("SO-QA", { salesOrders: ["customerName"], salesOrderFulfillment: ["stockCode"], salesDeliveries: ["warehouseName"], customers: ["name"] }, run, new AbortController().signal);
-  expect(result.map(item => item.rows.length)).toEqual([1, 2, 1, 1]);
+  const result = await previewApprovedSources("SO-QA", { salesOrders: ["customerName"], salesOrderFulfillment: ["stockCode"], salesDeliveries: ["warehouseName"], customers: ["name"], salesQuotes: ["code", "grandTotal"] }, run, new AbortController().signal);
+  expect(result.map(item => item.rows.length)).toEqual([1, 2, 1, 1, 1]);
+  expect(result[4].rows).toEqual([{ code: "QUOTE-QA", grandTotal: 48 }]);
   expect(result[0].rows).toEqual([{ customerName: "Sentetik Cari" }]);
   expect(run.mock.calls.map(([request]) => [request.source, request.filters])).toEqual([
     ["salesOrders", [{field:"code",operator:"equals",value:"SO-QA"}]],
     ["salesOrderFulfillment", [{field:"orderCode",operator:"equals",value:"SO-QA"}]],
     ["salesDeliveries", [{field:"orderCode",operator:"equals",value:"SO-QA"}]],
     ["customers", [{field:"code",operator:"equals",value:"C-QA"}]],
+    ["salesQuotes", [{field:"orderCode",operator:"equals",value:"SO-QA"}]],
   ]);
 });
 it("rejects unapproved source and columns before making any request", async () => {
@@ -60,4 +63,26 @@ it("renders actual selectable wizard and removes stale data on field change", as
   fireEvent.click(screen.getByRole("checkbox", { name:"Depo adı" }));
   expect(screen.queryByText("Sentetik Depo")).toBeNull();
   expect(screen.queryByText("ITEM-01")).toBeNull();
+});
+
+it.each(["order", "customer", "multiple"])("blocks quote source when %s relation is inconsistent", async reason => {
+  const run = vi.fn(async (request: ReportRequest) => {
+    const result = response(request);
+    if (request.source === "salesQuotes") {
+      if (reason === "order") result.rows[0].orderCode = "OTHER";
+      if (reason === "customer") result.rows[0].customerCode = "OTHER";
+      if (reason === "multiple") { result.rows.push({ ...result.rows[0], code: "OTHER-QUOTE" }); result.totalCount = 2; }
+    }
+    return result;
+  });
+  await expect(previewApprovedSources("SO-QA", {salesQuotes:["code"]}, run, new AbortController().signal)).rejects.toThrow();
+});
+it("allows a genuinely absent linked quote but never reads a broad customer quote list", async () => {
+  const run = vi.fn(async (request: ReportRequest) => request.source === "salesQuotes"
+    ? {...response(request), rows: [], totalCount: 0}
+    : response(request));
+  const result = await previewApprovedSources("SO-QA", {salesQuotes:["code"]}, run, new AbortController().signal);
+  expect(result[0]).toEqual({source:"salesQuotes", columns:["code"], rows:[], totalCount:0, truncated:false});
+  expect(run.mock.calls[1][0].filters).toEqual([{field:"orderCode",operator:"equals",value:"SO-QA"}]);
+  expect(run.mock.calls[1][0].columns).toEqual(["orderCode","code","customerCode"]);
 });

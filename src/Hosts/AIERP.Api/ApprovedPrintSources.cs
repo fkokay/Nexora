@@ -8,11 +8,12 @@ internal static class ApprovedPrintSources
             ["salesOrders"] = new(["customerCode", "customerName", "orderDate", "currencyCode", "status", "grandTotal"], StringComparer.Ordinal),
             ["salesOrderFulfillment"] = new(["lineNumber", "stockCode", "stockName", "unitCode", "orderedQuantity", "reservedQuantity", "fulfilledQuantity", "remainingQuantity"], StringComparer.Ordinal),
             ["salesDeliveries"] = new(["code", "deliveryDate", "warehouseCode", "warehouseName", "status", "totalQuantity", "invoiceCode"], StringComparer.Ordinal),
-            ["customers"] = new(["name", "type", "currencyCode", "paymentTermDays"], StringComparer.Ordinal)
+            ["customers"] = new(["name", "type", "currencyCode", "paymentTermDays"], StringComparer.Ordinal),
+            ["salesQuotes"] = new(["code", "quoteDate", "validUntil", "currencyCode", "status", "subtotal", "discountTotal", "taxTotal", "grandTotal"], StringComparer.Ordinal)
         };
 
     internal static bool Valid(IReadOnlyDictionary<string, string[]> sources) =>
-        sources.Count is >= 1 and <= 4 && sources.All(source => ValidSource(source.Key, source.Value));
+        sources.Count >= 1 && sources.Count <= Fields.Count && sources.All(source => ValidSource(source.Key, source.Value));
 
     private static bool ValidSource(string source, string[]? fields) =>
         Fields.TryGetValue(source, out var allowed) && fields is { Length: > 0 } &&

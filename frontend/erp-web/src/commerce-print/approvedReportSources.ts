@@ -13,6 +13,10 @@ export const approvedReportSources = [
   { id: "customers", label: "Siparişin cari hesabı", key: "code", parent: "customer", fields: [
     ["name", "Cari adı"], ["type", "Tür"], ["currencyCode", "Para birimi"], ["paymentTermDays", "Vade (gün)"],
   ] },
+  { id: "salesQuotes", label: "Siparişin satış teklifi", key: "orderCode", parent: "order", fields: [
+    ["code", "Teklif numarası"], ["quoteDate", "Teklif tarihi"], ["validUntil", "Geçerlilik tarihi"], ["currencyCode", "Teklif para birimi"],
+    ["status", "Teklif durumu"], ["subtotal", "Teklif ara toplamı"], ["discountTotal", "Teklif iskonto toplamı"], ["taxTotal", "Teklif vergi toplamı"], ["grandTotal", "Teklif genel toplamı"],
+  ] },
 ] as const;
 export type ApprovedReportId = typeof approvedReportSources[number]["id"];
 export type SourceSelection = Partial<Record<ApprovedReportId, string[]>>;
@@ -32,13 +36,13 @@ export function validateSourceSelection(selection: SourceSelection) {
   }
 }
 
-async function readSource(run: RunReport, source: typeof approvedReportSources[number], fields: string[], key: string, signal: AbortSignal): Promise<SourcePreview> {
+async function readSource(run: RunReport, source: typeof approvedReportSources[number], fields: string[], key: string, signal: AbortSignal, relatedCustomer?: string): Promise<SourcePreview> {
   if (!key || key.length > 128) throw new Error("Belge ilişkisi doğrulanamadı.");
-  const columns = [...new Set([source.key, ...fields])];
+  const columns = [...new Set([source.key, ...fields, ...(relatedCustomer === undefined ? [] : ["customerCode"])])];
   const result = await run({ source: source.id, columns, filters: [{ field: source.key, operator: "equals", value: key }], sortBy: source.key, descending: false, page: 1, pageSize }, signal);
   if (result.source !== source.id || result.page !== 1 || result.pageSize !== pageSize || !Array.isArray(result.rows) ||
       result.rows.length > pageSize || !Number.isSafeInteger(result.totalCount) || result.totalCount < result.rows.length ||
-      result.rows.some(row => row[source.key] !== key || columns.some(column => !Object.hasOwn(row, column))))
+      result.rows.some(row => row[source.key] !== key || (relatedCustomer !== undefined && row.customerCode !== relatedCustomer) || columns.some(column => !Object.hasOwn(row, column))))
     throw new Error("Kaynak ilişkisi doğrulanamadı. Önizleme gösterilmedi.");
   return { source: source.id, columns: fields, rows: result.rows.map(row => Object.fromEntries(fields.map(field => [field, row[field]]))),
     totalCount: result.totalCount, truncated: !!result.truncated || result.totalCount > result.rows.length };
@@ -56,7 +60,10 @@ export async function previewApprovedSources(orderCode: string, selection: Sourc
     if (!fields) continue;
     const key = source.parent === "customer" ? order.rows[0].customerCode : orderCode;
     if (typeof key !== "string") throw new Error("Cari ilişkisi doğrulanamadı.");
-    const preview = await readSource(run, source, fields, key, signal);
+    const relatedCustomer = source.id === "salesQuotes" ? order.rows[0].customerCode : undefined;
+    if (source.id === "salesQuotes" && (typeof relatedCustomer !== "string" || !relatedCustomer)) throw new Error("Teklifin cari ilişkisi doğrulanamadı.");
+    const preview = await readSource(run, source, fields, key, signal, typeof relatedCustomer === "string" ? relatedCustomer : undefined);
+    if (source.id === "salesQuotes" && preview.totalCount > 1) throw new Error("Teklif ilişkisi tekil değil.");
     if (source.parent === "customer" && preview.totalCount > 1) throw new Error("Cari ilişkisi tekil değil.");
     previews.push(preview);
   }

@@ -30,6 +30,7 @@ public sealed class ReportEndpointsIntegrationTests
     [InlineData("salesOrderFulfillment", "orderCode", "O-A", "stockCode")]
     [InlineData("salesDeliveries", "orderCode", "O-A", "warehouseName")]
     [InlineData("customers", "code", "CUST-A", "name")]
+    [InlineData("salesQuotes", "orderCode", "O-A", "code")]
     public async Task Designer_sources_accept_exact_relation_and_reject_foreign_company(
         string source, string key, string value, string field)
     {
@@ -44,6 +45,24 @@ public sealed class ReportEndpointsIntegrationTests
         await AssertDesignerSourceAsync(client, request, key, value, false);
     }
 
+    [Fact]
+    public async Task Designer_linked_quote_requires_source_permission_and_returns_exact_customer_relation()
+    {
+        await using var app = await StartApplicationAsync(new SourceDenyingPermissionAuthorizer("erp.sales-quotes"));
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var request = new ReportRunRequest("salesQuotes", ["orderCode", "code", "grandTotal", "customerCode"],
+            [new ReportFilter("orderCode", "equals", "O-A")], "orderCode", false, 1, 50);
+        var response = await client.PostAsJsonAsync("/api/reports/run", request);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var row = Assert.Single(json.RootElement.GetProperty("rows").EnumerateArray());
+        Assert.Equal("O-A", row.GetProperty("orderCode").GetString());
+        Assert.Equal("Q-A", row.GetProperty("code").GetString());
+        Assert.Equal("CUST-A", row.GetProperty("customerCode").GetString());
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/reports/run", request)).StatusCode);
+    }
     private static async Task AssertDesignerSourceAsync(HttpClient client, ReportRunRequest request, string key, string value, bool hasRows)
     {
         var response = await client.PostAsJsonAsync("/api/reports/run", request);
