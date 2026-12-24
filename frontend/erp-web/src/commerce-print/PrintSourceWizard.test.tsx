@@ -9,6 +9,7 @@ const data: Record<string, Record<string, unknown>[]> = {
   salesOrderFulfillment: [{ orderCode: "SO-QA", stockCode: "ITEM-01", remainingQuantity: 2 }, { orderCode: "SO-QA", stockCode: "ITEM-02", remainingQuantity: 4 }],
   salesDeliveries: [{ orderCode: "SO-QA", warehouseName: "Sentetik Depo" }],
   customers: [{ code: "C-QA", name: "Sentetik Cari", paymentTermDays: 30 }],
+  salesInvoices: [{ orderCode: "SO-QA", customerCode: "C-QA", code: "INV-1", grandTotal: 30 }, { orderCode: "SO-QA", customerCode: "C-QA", code: "INV-2", grandTotal: 18 }],
   salesQuotes: [{ orderCode: "SO-QA", customerCode: "C-QA", code: "QUOTE-QA", grandTotal: 48 }],
 };
 function response(request: ReportRequest) {
@@ -85,4 +86,19 @@ it("allows a genuinely absent linked quote but never reads a broad customer quot
   expect(result[0]).toEqual({source:"salesQuotes", columns:["code"], rows:[], totalCount:0, truncated:false});
   expect(run.mock.calls[1][0].filters).toEqual([{field:"orderCode",operator:"equals",value:"SO-QA"}]);
   expect(run.mock.calls[1][0].columns).toEqual(["orderCode","code","customerCode"]);
+});
+
+it("binds multiple directly linked invoices without exposing relation keys", async () => {
+  const run = vi.fn(async (request: ReportRequest) => response(request));
+  const result = await previewApprovedSources("SO-QA", {salesInvoices:["code","grandTotal"]}, run, new AbortController().signal);
+  expect(result[0].rows).toEqual([{code:"INV-1",grandTotal:30},{code:"INV-2",grandTotal:18}]);
+  expect(run.mock.calls[1][0].columns).toEqual(["orderCode","code","grandTotal","customerCode"]);
+});
+it.each(["orderCode","customerCode"])("rejects invoice with mismatched %s", async key => {
+  const run = vi.fn(async (request: ReportRequest) => {
+    const result = response(request);
+    if(request.source === "salesInvoices") result.rows[1][key] = "OTHER";
+    return result;
+  });
+  await expect(previewApprovedSources("SO-QA", {salesInvoices:["code"]}, run, new AbortController().signal)).rejects.toThrow();
 });

@@ -764,6 +764,8 @@ public static class ReportEndpoints
         if (!TryTenantContext(user, out var tenantId, out var userId, out var role)) return Results.Forbid();
         // SQL raporları yalnız yöneticiye açıktır; yetkisiz kullanıcı doğrulayıcı geri bildirimi de almaz.
         if (request?.Source == "customSql" && role != "TenantAdmin") return Results.Forbid();
+        if (request?.Source == "salesInvoices" && request.Filters?.Any(filter => filter?.Field == "orderCode") == true)
+            return await RunApprovedOrderInvoicesAsync(request, user, db, context, ct);
         if (!Validate(request, out var normalized, out var errors)) return Results.ValidationProblem(errors!);
         if (normalized!.Source == "customSql") return await RunCustomSqlAsync(normalized, tenantId, userId, db, context, export: false, ct);
         if (normalized!.Source == "workflowInstances" && role != "TenantAdmin") return Results.Forbid();
@@ -3830,6 +3832,63 @@ public static class ReportEndpoints
     };
 
     private static ReportColumn FxRevaluationLineColumnByCode(string code) => FxRevaluationLineColumns.First(x => x.Code == code);
+
+    private static bool ValidApprovedInvoiceRequest(ReportRunRequest request)
+    {
+        if (request.Filters is not [{ Field: "orderCode", Operator: "equals", Value: { Length: > 0 and <= 128 } orderCode }] ||
+            orderCode != orderCode.Trim() || request.Columns is null || !request.Columns.Contains("orderCode") ||
+            !request.Columns.Contains("customerCode") || request.Columns.Distinct(StringComparer.Ordinal).Count() != request.Columns.Count ||
+            request.SortBy != "orderCode" || request.Descending || request.Page != 1 || request.PageSize != 50 ||
+            request.GroupBy is not null || request.Aggregate is not null || request.GroupByFields is { Count: > 0 } ||
+            request.SqlQuery is not null || request.CompanyIds is { Count: > 0 }) return false;
+        var visible = request.Columns.Where(column => column != "orderCode" && column != "customerCode").ToArray();
+        return ApprovedPrintSources.Valid(new Dictionary<string, string[]> { ["salesInvoices"] = visible });
+    }
+
+    private static async Task<IResult> RunApprovedOrderInvoicesAsync(ReportRunRequest request, ClaimsPrincipal user,
+        TenantDbContext db, HttpContext context, CancellationToken ct)
+    {
+        if (!TryTenantContext(user, out var tenantId, out var userId, out var role)) return Results.Forbid();
+        if (!await CanReadReportSourceAsync("salesOrders", tenantId, userId, role, context, ct) ||
+            !await CanReadReportSourceAsync("salesInvoices", tenantId, userId, role, context, ct)) return Results.Forbid();
+        if (!ValidApprovedInvoiceRequest(request)) return Results.BadRequest();
+        var platformDb = context.RequestServices.GetRequiredService<PlatformDbContext>();
+        var orderCode = request.Filters![0].Value!;
+        var order = await FindApprovedInvoiceOrderAsync(db, platformDb, tenantId, userId, role, orderCode, ct);
+        if (order is null) return Results.NotFound();
+        IQueryable<SalesInvoice> invoices = db.SalesInvoices.AsNoTracking()
+            .Where(invoice => invoice.TenantId == tenantId && invoice.OrderId == order.Id);
+        invoices = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, role,
+            "erp.sales-invoices.read", "erp.sales-invoices", invoices, invoice => invoice.Status, invoice => invoice.CustomerId, cancellationToken: ct) ?? invoices;
+        return await ReadApprovedOrderInvoicesAsync(request, db, invoices, order, tenantId, userId, ct);
+    }
+
+    private static async Task<SalesOrder?> FindApprovedInvoiceOrderAsync(TenantDbContext db, PlatformDbContext platformDb,
+        Guid tenantId, Guid userId, string role, string orderCode, CancellationToken ct)
+    {
+        var orders = db.SalesOrders.AsNoTracking().Where(order => order.TenantId == tenantId && order.Code == orderCode);
+        orders = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, role,
+            "erp.sales-orders.read", "erp.sales-orders", orders, order => order.Status, order => order.CustomerId, cancellationToken: ct) ?? orders;
+        var matches = await orders.Take(2).ToListAsync(ct);
+        return matches.Count == 1 && matches[0].Code == orderCode ? matches[0] : null;
+    }
+
+    private static async Task<IResult> ReadApprovedOrderInvoicesAsync(ReportRunRequest request, TenantDbContext db,
+        IQueryable<SalesInvoice> invoices, SalesOrder order, Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        if (await invoices.AnyAsync(invoice => invoice.CustomerId != order.CustomerId, ct)) return Results.Conflict();
+        var totalCount = await invoices.CountAsync(ct);
+        var rows = await invoices.Include(invoice => invoice.Customer).OrderBy(invoice => invoice.Code)
+            .ThenBy(invoice => invoice.Id).Take(50).ToListAsync(ct);
+        var result = rows.Select(invoice => (IReadOnlyDictionary<string, object?>)request.Columns!.ToDictionary(
+            column => column, column => column == "orderCode" ? order.Code : ReadInvoiceValue(invoice, column, 0m, 0m),
+            StringComparer.Ordinal)).ToArray();
+        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "erp.report.executed", Resource = "salesInvoices:approvedOrder" });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new ReportResult("salesInvoices", request.Columns!.Select(column => column == "orderCode"
+            ? new ReportColumn("orderCode", "Sipariş kodu", "text") : InvoiceColumnByCode(column)).ToArray(),
+            result, 1, 50, totalCount, Truncated: totalCount > result.Length));
+    }
 
     private static async Task<IResult> RunSalesInvoicesAsync(NormalizedReport report, ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
     {

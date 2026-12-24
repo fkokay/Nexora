@@ -31,13 +31,14 @@ public sealed class DocumentPrintTemplateEndpointsTests
         using var admin = Client(app, Tenant, "TenantAdmin");
         using var reader = Client(app, Tenant, "TenantUser");
         using var foreign = Client(app, OtherTenant, "TenantAdmin");
-        var input = ApprovedSourceInput("""{"salesOrders":["grandTotal"],"salesOrderFulfillment":["stockCode"],"salesDeliveries":["warehouseName","code"],"customers":["name"],"salesQuotes":["code","validUntil","grandTotal"]}""");
+        var input = ApprovedSourceInput("""{"salesOrders":["grandTotal"],"salesOrderFulfillment":["stockCode"],"salesDeliveries":["warehouseName","code"],"customers":["name"],"salesQuotes":["code","validUntil","grandTotal"],"salesInvoices":["code","grandTotal"]}""");
         Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync(SalesOrder, input)).StatusCode);
         var saved = Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates);
         Assert.Equal(new[] { "warehouseName", "code" }, saved.SalesOrderDesign!.ApprovedSources!["salesDeliveries"]);
         Assert.Equal(new[] { "name" }, saved.SalesOrderDesign.ApprovedSources["customers"]);
         Assert.Equal(new[] { "code", "validUntil", "grandTotal" }, saved.SalesOrderDesign.ApprovedSources["salesQuotes"]);
-        Assert.Equal(5, saved.SalesOrderDesign.ApprovedSources.Count);
+        Assert.Equal(new[] { "code", "grandTotal" }, saved.SalesOrderDesign.ApprovedSources["salesInvoices"]);
+        Assert.Equal(6, saved.SalesOrderDesign.ApprovedSources.Count);
         Assert.Empty((await CollectionAsync(foreign, SalesOrder)).Templates);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(SalesOrder, input)).StatusCode);
         foreach (var invalid in new[] { """{"customSql":["query"]}""", """{"customers":["password"]}""", """{"customers":["name","name"]}""", """{"customers":["name"],"customers":["type"]}""", """{"customers":{"name":"actual value"}}""", """{"salesQuotes":["customerCode"]}""", """{"salesQuotes":["Q-A"]}""" })

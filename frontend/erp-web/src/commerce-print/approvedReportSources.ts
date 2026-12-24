@@ -17,6 +17,10 @@ export const approvedReportSources = [
     ["code", "Teklif numarası"], ["quoteDate", "Teklif tarihi"], ["validUntil", "Geçerlilik tarihi"], ["currencyCode", "Teklif para birimi"],
     ["status", "Teklif durumu"], ["subtotal", "Teklif ara toplamı"], ["discountTotal", "Teklif iskonto toplamı"], ["taxTotal", "Teklif vergi toplamı"], ["grandTotal", "Teklif genel toplamı"],
   ] },
+  { id: "salesInvoices", label: "Siparişin satış faturaları", key: "orderCode", parent: "order", fields: [
+    ["code", "Fatura numarası"], ["invoiceDate", "Fatura tarihi"], ["currencyCode", "Fatura para birimi"], ["status", "Fatura durumu"],
+    ["subtotal", "Fatura ara toplamı"], ["taxTotal", "Fatura vergi toplamı"], ["grandTotal", "Fatura genel toplamı"],
+  ] },
 ] as const;
 export type ApprovedReportId = typeof approvedReportSources[number]["id"];
 export type SourceSelection = Partial<Record<ApprovedReportId, string[]>>;
@@ -60,8 +64,9 @@ export async function previewApprovedSources(orderCode: string, selection: Sourc
     if (!fields) continue;
     const key = source.parent === "customer" ? order.rows[0].customerCode : orderCode;
     if (typeof key !== "string") throw new Error("Cari ilişkisi doğrulanamadı.");
-    const relatedCustomer = source.id === "salesQuotes" ? order.rows[0].customerCode : undefined;
-    if (source.id === "salesQuotes" && (typeof relatedCustomer !== "string" || !relatedCustomer)) throw new Error("Teklifin cari ilişkisi doğrulanamadı.");
+    const requiresCustomer = source.id === "salesQuotes" || source.id === "salesInvoices";
+    const relatedCustomer = requiresCustomer ? order.rows[0].customerCode : undefined;
+    if (requiresCustomer && (typeof relatedCustomer !== "string" || !relatedCustomer)) throw new Error("Belgenin cari ilişkisi doğrulanamadı.");
     const preview = await readSource(run, source, fields, key, signal, typeof relatedCustomer === "string" ? relatedCustomer : undefined);
     if (source.id === "salesQuotes" && preview.totalCount > 1) throw new Error("Teklif ilişkisi tekil değil.");
     if (source.parent === "customer" && preview.totalCount > 1) throw new Error("Cari ilişkisi tekil değil.");

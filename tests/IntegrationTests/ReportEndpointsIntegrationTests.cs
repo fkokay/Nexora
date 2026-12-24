@@ -63,6 +63,81 @@ public sealed class ReportEndpointsIntegrationTests
         client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/reports/run", request)).StatusCode);
     }
+    [Fact]
+    public async Task Approved_invoice_source_uses_direct_order_key_and_excludes_unlinked_invoices()
+    {
+        await using var app = await StartApplicationAsync();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var seed = await db.SalesInvoices.SingleAsync(invoice => invoice.Code == "INV-A");
+            db.SalesInvoices.AddRange(
+                new SalesInvoice { TenantId = TenantA, OrderId = seed.OrderId, CustomerId = seed.CustomerId, Code = "INV-PART", GrandTotal = 12m },
+                new SalesInvoice { TenantId = TenantA, CustomerId = seed.CustomerId, Code = "INV-UNLINKED", GrandTotal = 900m });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.GetTestClient();
+        var request = ApprovedInvoiceRequest();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/reports/run", request)).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var response = await client.PostAsJsonAsync("/api/reports/run", request);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var rows = json.RootElement.GetProperty("rows").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "INV-A", "INV-PART" }, rows.Select(row => row.GetProperty("code").GetString()));
+        Assert.All(rows, row => Assert.Equal("CUST-A", row.GetProperty("customerCode").GetString()));
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/reports/run", request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Approved_invoice_source_rejects_inconsistent_order_customer()
+    {
+        await using var app = await StartApplicationAsync();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var invoice = await db.SalesInvoices.SingleAsync(row => row.Code == "INV-A");
+            invoice.CustomerId = Guid.NewGuid();
+            await db.SaveChangesAsync();
+        }
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/reports/run", ApprovedInvoiceRequest())).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("erp.sales-invoices")]
+    [InlineData("erp.sales-orders")]
+    public async Task Approved_invoice_source_requires_both_permissions(string deniedSource)
+    {
+        await using var app = await StartApplicationAsync(new SourceDenyingPermissionAuthorizer(deniedSource));
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/reports/run", ApprovedInvoiceRequest())).StatusCode);
+    }
+
+    [Fact]
+    public async Task Approved_invoice_source_refuses_broad_filters_and_hidden_fields()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var request = ApprovedInvoiceRequest();
+        foreach (var invalid in new[] {
+            request with { Filters = [new ReportFilter("orderCode", "contains", "O")] },
+            request with { Columns = ["orderCode", "customerCode", "outstandingAmount"] },
+            request with { PageSize = 100 }, request with { GroupBy = "code" },
+            request with { CompanyIds = [TenantB] } })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/reports/run", invalid)).StatusCode);
+    }
+
+    private static ReportRunRequest ApprovedInvoiceRequest() =>
+        new("salesInvoices", ["orderCode", "code", "grandTotal", "customerCode"],
+            [new ReportFilter("orderCode", "equals", "O-A")], "orderCode", false, 1, 50);
+
     private static async Task AssertDesignerSourceAsync(HttpClient client, ReportRunRequest request, string key, string value, bool hasRows)
     {
         var response = await client.PostAsJsonAsync("/api/reports/run", request);

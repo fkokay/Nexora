@@ -9,6 +9,7 @@ internal static class ApprovedPrintSources
             ["salesOrderFulfillment"] = new(["lineNumber", "stockCode", "stockName", "unitCode", "orderedQuantity", "reservedQuantity", "fulfilledQuantity", "remainingQuantity"], StringComparer.Ordinal),
             ["salesDeliveries"] = new(["code", "deliveryDate", "warehouseCode", "warehouseName", "status", "totalQuantity", "invoiceCode"], StringComparer.Ordinal),
             ["customers"] = new(["name", "type", "currencyCode", "paymentTermDays"], StringComparer.Ordinal),
+            ["salesInvoices"] = new(["code", "invoiceDate", "currencyCode", "status", "subtotal", "taxTotal", "grandTotal"], StringComparer.Ordinal),
             ["salesQuotes"] = new(["code", "quoteDate", "validUntil", "currencyCode", "status", "subtotal", "discountTotal", "taxTotal", "grandTotal"], StringComparer.Ordinal)
         };
 
