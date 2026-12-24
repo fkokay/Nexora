@@ -1,4 +1,5 @@
 import { validPrintPanelMembers } from "./printPanel";
+import { isApprovedSourceSelection, type SourceSelection } from "./approvedReportSources";
 import { roundPrintPercent, type PrintMeasureUnit } from "./printMeasure";
 import { isPrintDataField, type PrintDataField } from "./printDataFields";
 import { validVerticalPrint, type VerticalPrint } from "./printVerticalRows";
@@ -139,6 +140,7 @@ export type SalesOrderDesign = {
   contentsPage?: PrintContentsPage;
   reportBands?: PrintReportBands;
   templateAppendix?: TemplateAppendix;
+  approvedSources?: SourceSelection;
   sectionHeightsMm?: PrintSectionHeights;
 };
 export const defaultPrintPaper: PrintPaper = { widthMm: 210, heightMm: 297 };
@@ -276,7 +278,7 @@ export const printRectangleStyle = ({x, y, width, height}: PrintRectangle) => ({
 export const salesOrderFieldIds = Object.keys(salesOrderFields) as SalesOrderField[];
 export const salesOrderColumnIds = Object.keys(baseSalesOrderColumns) as SalesOrderColumn[];
 const designKeys = ["version", "headerFields", "footerFields", "lineColumns"];
-const optionalKeys = ["measureUnit", "positions", "pagePositions", "paper", "companyTitle", "hiddenFields", "valueOnlyFields", "textBoxes", "sharedFormulas", "rowsLayout", "fieldStyles", "namedStyles", "styleLinks", "sectionHeightsMm", "shapes", "toolbox", "hideDefaultTotalRules", "layerOrder", "lockedComponents", "componentGroups", "pageNumbering", "repeatDocumentNumber", "continuationHeader", "runningFooter", "pageBands", "vatDetail", "fulfillmentDetail", "reservationDetail", "verticalRows", "allowSubtitleParameter", "pageBreaks", "crossBands", "contentsPage", "reportBands", "templateAppendix", "visibilityRules", "rowGrouping", "innerRowGrouping", "groupSummary", "repeatGroupHeader", "startGroupsOnNewPage", "keepGroupsTogether", "repeatGroupFooter", "groupFooterHidden", "invisibleComponents"];
+const optionalKeys = ["measureUnit", "positions", "pagePositions", "paper", "companyTitle", "hiddenFields", "valueOnlyFields", "textBoxes", "sharedFormulas", "rowsLayout", "fieldStyles", "namedStyles", "styleLinks", "sectionHeightsMm", "shapes", "toolbox", "hideDefaultTotalRules", "layerOrder", "lockedComponents", "componentGroups", "pageNumbering", "repeatDocumentNumber", "continuationHeader", "runningFooter", "pageBands", "vatDetail", "fulfillmentDetail", "reservationDetail", "verticalRows", "allowSubtitleParameter", "pageBreaks", "crossBands", "contentsPage", "reportBands", "templateAppendix", "approvedSources", "visibilityRules", "rowGrouping", "innerRowGrouping", "groupSummary", "repeatGroupHeader", "startGroupsOnNewPage", "keepGroupsTogether", "repeatGroupFooter", "groupFooterHidden", "invisibleComponents"];
 export const newSalesOrderDesign = (): SalesOrderDesign => ({ version: 1, headerFields: [], footerFields: [], lineColumns: [...salesOrderColumnIds] });
 
 export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
@@ -363,6 +365,7 @@ export function isSalesOrderDesign(value: unknown): value is SalesOrderDesign {
   }
   if (keys.includes("visibilityRules") && !validPrintVisibility(design as SalesOrderDesign, design.visibilityRules)) return false;
   if (keys.includes("templateAppendix") && !validTemplateAppendix(design.templateAppendix)) return false;
+  if (keys.includes("approvedSources") && !isApprovedSourceSelection(design.approvedSources)) return false;
   if (keys.includes("reportBands") && !validReportBands(design.reportBands)) return false;
   if (keys.includes("contentsPage") && !validPrintContentsPage(design.contentsPage)) return false;
   if (keys.includes("crossBands") && !validCrossBands(design.crossBands)) return false;

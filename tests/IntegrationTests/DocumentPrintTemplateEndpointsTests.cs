@@ -25,6 +25,34 @@ public sealed class DocumentPrintTemplateEndpointsTests
     private const string ToolboxJpeg = "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQgKBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8rZ55LmaSaaRpZZGLvI7EszE5JJPUmiiis6fwL0OvF/7xU/xP8z//2Q==";
 
     [Fact]
+    public async Task Approved_sources_roundtrip_only_identifiers_and_remain_tenant_scoped()
+    {
+        await using var app = await StartAsync();
+        using var admin = Client(app, Tenant, "TenantAdmin");
+        using var reader = Client(app, Tenant, "TenantUser");
+        using var foreign = Client(app, OtherTenant, "TenantAdmin");
+        var input = ApprovedSourceInput("""{"salesOrders":["grandTotal"],"salesOrderFulfillment":["stockCode"],"salesDeliveries":["warehouseName","code"],"customers":["name"],"salesQuotes":["code","validUntil","grandTotal"],"salesInvoices":["code","grandTotal"]}""");
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync(SalesOrder, input)).StatusCode);
+        var saved = Assert.Single((await CollectionAsync(reader, SalesOrder)).Templates);
+        Assert.Equal(new[] { "warehouseName", "code" }, saved.SalesOrderDesign!.ApprovedSources!["salesDeliveries"]);
+        Assert.Equal(new[] { "name" }, saved.SalesOrderDesign.ApprovedSources["customers"]);
+        Assert.Equal(new[] { "code", "validUntil", "grandTotal" }, saved.SalesOrderDesign.ApprovedSources["salesQuotes"]);
+        Assert.Equal(new[] { "code", "grandTotal" }, saved.SalesOrderDesign.ApprovedSources["salesInvoices"]);
+        Assert.Equal(6, saved.SalesOrderDesign.ApprovedSources.Count);
+        Assert.Empty((await CollectionAsync(foreign, SalesOrder)).Templates);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(SalesOrder, input)).StatusCode);
+        foreach (var invalid in new[] { """{"customSql":["query"]}""", """{"customers":["password"]}""", """{"customers":["name","name"]}""", """{"customers":["name"],"customers":["type"]}""", """{"customers":{"name":"actual value"}}""", """{"salesQuotes":["customerCode"]}""", """{"salesQuotes":["Q-A"]}""" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(SalesOrder, ApprovedSourceInput(invalid))).StatusCode);
+        Assert.Single((await CollectionAsync(admin, SalesOrder)).Templates);
+    }
+
+    private static DocumentPrintTemplateEndpoints.TemplateInput ApprovedSourceInput(string selection)
+    {
+        var json = """{"version":1,"headerFields":[],"footerFields":[],"lineColumns":["item","quantity","price","total"],"approvedSources":""" + selection + "}";
+        return new("Source binding QA", "Siparis", SalesOrderDesign: JsonSerializer.Deserialize<JsonElement>(json));
+    }
+
+    [Fact]
     public async Task Free_column_header_roundtrips_independent_of_line_values_and_respects_header_height()
     {
         await using var app = await StartAsync();

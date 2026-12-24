@@ -17,9 +17,9 @@ export function normalizePrintFieldSearch(text: string) {
   return text.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i").trim();
 }
 
-export function PrintFieldPicker({ fields, selected, hidden, disabled, onSelect, drag, dataOnly = false, headingRef, calculatedFields, datasets }: {
+export function PrintFieldPicker({ fields, selected, hidden, disabled, onSelect, drag, dataOnly = false, headingRef, calculatedFields, datasets, sourceWizard }: {
   fields: readonly SalesOrderPageField[]; selected: SalesOrderPageField | null; hidden?: readonly string[];
-  dataOnly?: boolean; headingRef?: Ref<HTMLHeadingElement>; calculatedFields?: ReactNode; disabled: boolean; onSelect: (id: SalesOrderPageField) => void;
+  dataOnly?: boolean; headingRef?: Ref<HTMLHeadingElement>; calculatedFields?: ReactNode; sourceWizard?: ReactNode; disabled: boolean; onSelect: (id: SalesOrderPageField) => void;
   drag: (id: SalesOrderPageField) => HTMLAttributes<HTMLButtonElement>;
   datasets?: { onChoose: (id: PrintOrderDataset) => void; configured: Readonly<Record<PrintOrderDataset, boolean>> };
 }) {
@@ -82,6 +82,7 @@ export function PrintFieldPicker({ fields, selected, hidden, disabled, onSelect,
           </button>
         </details>)}
       </details>}
+      {!words.length && sourceWizard}
       {!words.length && calculatedFields && <details className="nx-print-data-calculations">
         <summary><ChevronRight size={12} aria-hidden="true" /><Sigma size={14} aria-hidden="true" /> Hesaplanan alanlar</summary>
         {calculatedFields}

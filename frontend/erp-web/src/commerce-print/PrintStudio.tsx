@@ -37,6 +37,7 @@ import { characterCombValue, isPrintCharacterCombSource, printCharacterCombBound
 import { PrintFormulaThresholdControls } from "./PrintFormulaThresholdControls";
 import { PrintSharedFormulaControls } from "./PrintSharedFormulaControls";
 import { PrintFieldPicker } from "./PrintFieldPicker";
+import { PrintSourceWizard } from "./PrintSourceWizard";
 import { orderDatasetCatalog, type PrintOrderDataset } from "./printOrderDatasetCatalog";
 import { canMovePrintComponents, movePrintComponentsToSection, printMoveTargets, translateFreePrintComponents } from "./printSectionMove";
 import { exactPrintGroup, groupPrintComponents, prunePrintGroups, ungroupPrintComponents } from "./printComponentGroups";
@@ -123,8 +124,8 @@ type TableCell = { row: number; column: number };
 type CanvasMenu = { id?: string; band?: string; x: number; y: number; at?: Pick<PrintRectangle, "x" | "y">; cell?: TableCell };
 type DragItem = { kind: "data"; id: PrintDataField | SharedPrintFormulaId } | { kind: "tool"; id: ToolboxPick } | { kind: "column"; id: SalesOrderColumn };
 
-export function PrintStudio({ template, record, appendixSources = noTemplateAppendixSources, disabled, onChange, onTemplateChange, onTextEditEnd, canUndo, onUndo, canRedo, onRedo, properties, actions, children, fullscreen }: {
-  template: PrintTemplate; record: PrintableDocument; appendixSources?: readonly TemplateAppendixSource[]; disabled: boolean; onChange: (design: SalesOrderDesign | null, group?: string) => void;
+export function PrintStudio({ template, record, sourceToken, appendixSources = noTemplateAppendixSources, disabled, onChange, onTemplateChange, onTextEditEnd, canUndo, onUndo, canRedo, onRedo, properties, actions, children, fullscreen }: {
+  template: PrintTemplate; record: PrintableDocument; sourceToken?: string; appendixSources?: readonly TemplateAppendixSource[]; disabled: boolean; onChange: (design: SalesOrderDesign | null, group?: string) => void;
   onTemplateChange?: (value: Partial<PrintTemplate>, group?: string) => void;
   fullscreen?: { active: boolean; toggle: () => void };
   onTextEditEnd: () => void; canUndo: boolean; onUndo: () => void; canRedo: boolean; onRedo: () => void; properties: ReactNode; actions: ReactNode; children: ReactNode;
@@ -1953,6 +1954,11 @@ export function PrintStudio({ template, record, appendixSources = noTemplateAppe
           </div>)}
         {!field && <PrintFieldPicker dataOnly fields={printDataFieldIds} selected={null} disabled={disabled}
           headingRef={fieldListHeading}
+          sourceWizard={sourceToken && record.kind === "sales-order" ? <PrintSourceWizard key={record.code} token={sourceToken} orderCode={record.code} disabled={disabled} value={design.approvedSources} onBind={value => {
+            const next = { ...design };
+            if (value) next.approvedSources = value; else delete next.approvedSources;
+            patch(next, value ? "Veri kaynakları rapor sonuna bağlandı." : "Veri kaynakları kaldırıldı.");
+          }} /> : undefined}
           datasets={{ configured: { vat: !!design.vatDetail, fulfillment: !!design.fulfillmentDetail, reservation: !!design.reservationDetail },
             onChoose: source => chooseOrderDataset(source) }}
           drag={id => isPrintDataField(id) ? dragProps({ kind: "data", id }) : {}}
@@ -3705,6 +3711,7 @@ export function PrintStudio({ template, record, appendixSources = noTemplateAppe
           if (design.pageBands) next.pageBands = design.pageBands;
           if (design.reportBands) next.reportBands = design.reportBands;
           if (design.templateAppendix) next.templateAppendix = design.templateAppendix;
+          if (design.approvedSources) next.approvedSources = design.approvedSources;
           if (design.vatDetail) next.vatDetail = design.vatDetail;
           if (design.fulfillmentDetail) next.fulfillmentDetail = design.fulfillmentDetail;
           if (design.reservationDetail) next.reservationDetail = design.reservationDetail;
@@ -3721,7 +3728,7 @@ export function PrintStudio({ template, record, appendixSources = noTemplateAppe
           if (design.repeatGroupFooter) next.repeatGroupFooter = true;
           if (design.repeatGroupHeader) next.repeatGroupHeader = true;
           if (design.groupFooterHidden) next.groupFooterHidden = true;
-          onChange(next.measureUnit || next.paper || next.companyTitle || next.pageNumbering || next.repeatDocumentNumber || next.continuationHeader || next.runningFooter || next.pageBands || next.reportBands || next.templateAppendix || next.vatDetail || next.fulfillmentDetail || next.reservationDetail || next.verticalRows || next.allowSubtitleParameter || next.pageBreaks || next.crossBands || next.contentsPage || next.rowGrouping ? prunePrintBookmarks(next) : null);
+          onChange(next.measureUnit || next.paper || next.companyTitle || next.pageNumbering || next.repeatDocumentNumber || next.continuationHeader || next.runningFooter || next.pageBands || next.reportBands || next.templateAppendix || next.approvedSources || next.vatDetail || next.fulfillmentDetail || next.reservationDetail || next.verticalRows || next.allowSubtitleParameter || next.pageBreaks || next.crossBands || next.contentsPage || next.rowGrouping ? prunePrintBookmarks(next) : null);
           setColumn("item"); setStatus("Alanlar ve sütunlar standart düzene döndü.");
         }}>Alan ve sütunları sıfırla</button>
       </details>}

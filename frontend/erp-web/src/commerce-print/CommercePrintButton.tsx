@@ -17,6 +17,8 @@ import { sameCrossBands } from "./printCrossBands";
 import { samePrintLayers } from "./printLayerOrder";
 import { samePrintShapes } from "./printShapes";
 import { useContext, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
+import { useApprovedSourceData } from "./useApprovedSourceData";
+import { sameApprovedSources } from "./approvedReportSources";
 import { ArrowLeft, Printer, Save, SaveAll, X } from "lucide-react";
 import { api } from "../erpApi";
 import { buildCommercePrintHtml, preparePrintableDocument, printableCompanyTitle, printLabels, printTemplatePath, standardPrintTemplate, type PrintableDocument, type PrintKind, type PrintTemplate, type TemplateCollection } from "./commercePrint";
@@ -138,7 +140,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
   const standard = standardPrintTemplate(record.kind);
   const chosen = templates?.templates.find(({ id }) => id === selected) ?? standard;
   const layoutDesigner = !!draft && admin && record.kind === "sales-order";
-  const printableRecord = { ...record, company: companyName };
+
   const dirty = !!designSession && draft !== designSession.draft;
   useEffect(() => { onDirty?.(dirty); }, [onDirty, dirty]);
   const editable = draft;
@@ -156,11 +158,13 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
   const sources = useMemo(() => listTemplateAppendixSources(templates?.templates ?? [], outputTemplate.id), [templates, outputTemplate.id]);
   const templateAppendix = outputTemplate.salesOrderDesign?.templateAppendix;
   const availableAppendix = findTemplateAppendixSource(templateAppendix, sources, outputTemplate.id);
+  const approvedData = useApprovedSourceData(token, record.code, record.kind === "sales-order" ? outputTemplate.salesOrderDesign?.approvedSources : undefined);
+  const printableRecord = { ...record, company: companyName, approvedSourceData: approvedData.data };
   const html = buildCommercePrintHtml(printableRecord, outputTemplate, layoutDesigner, false, false, sources);
   // A new template/record preview replaces the old frame; never print an in-flight or stale document.
   const frameKey = useMemo(() => crypto.randomUUID(), [html]);
   const [loadedFrame, setLoadedFrame] = useState("");
-  const canPrint = loaded && !draft && !busy && !invalidThreshold && loadedFrame === frameKey;
+  const canPrint = loaded && !draft && !busy && !invalidThreshold && approvedData.ready && loadedFrame === frameKey;
 
   useEffect(() => {
     const node = dialog.current;
@@ -260,6 +264,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
           || !samePageBands(current.pageBands, requested.pageBands)
           || !sameReportBands(current.reportBands, requested.reportBands)
           || !sameTemplateAppendix(current.templateAppendix, requested.templateAppendix)
+          || !sameApprovedSources(current.approvedSources, requested.approvedSources)
           || !sameNamedPrintStyles(current, requested)
           || !samePrintToolbox(current.toolbox, requested.toolbox)
           || !samePrintShapes(current.shapes, requested.shapes) || current.hideDefaultTotalRules !== requested.hideDefaultTotalRules
@@ -306,6 +311,7 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
     || outputTemplate.salesOrderDesign.crossBands?.length
     || outputTemplate.salesOrderDesign.reportBands
     || availableAppendix
+    || outputTemplate.salesOrderDesign.approvedSources
     || (outputTemplate.salesOrderDesign.keepGroupsTogether || outputTemplate.salesOrderDesign.repeatGroupFooter) && !outputTemplate.salesOrderDesign.verticalRows?.enabled
     || outputTemplate.salesOrderDesign.textBoxes?.some(box => box.fitText || box.autoHeight)
     || outputTemplate.salesOrderDesign.innerRowGrouping
@@ -465,10 +471,11 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
       </form>
     </dialog>}
     {notice && <p className="notice" role="status">{notice}</p>}
+    {!approvedData.ready && <p className="alert inline-alert" role={approvedData.error ? "alert" : "status"}>{approvedData.error ?? "Onaylı veri kaynakları yükleniyor; baskı bekletiliyor."}</p>}
     {!layoutDesigner && templateAppendix && !availableAppendix && <p className="notice" role="status">Şablon ekinin kaynağı veya seçilen bantları bulunamadı. Ek basılmaz.</p>}
     <div className={`nx-commerce-print-body${layoutDesigner ? " is-layout-design" : ""}`}>
       {layoutDesigner && editable ? <>
-        <PrintStudio template={editable} appendixSources={sources} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy}
+        <PrintStudio template={editable} sourceToken={admin ? token : undefined} appendixSources={sources} record={{ ...printableRecord, company: printableCompanyTitle(printableRecord, editable) }} disabled={busy}
           onChange={changeSalesOrderDesign} onTemplateChange={patch} onTextEditEnd={endTextEdit}
           fullscreen={designSession ? { active: fullscreen.mode !== null, toggle: fullscreen.toggle } : undefined}
           canUndo={past.length > 0} onUndo={() => dispatch({ type: "undo" })}

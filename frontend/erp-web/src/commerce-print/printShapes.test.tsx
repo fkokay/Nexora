@@ -59,7 +59,21 @@ describe("sales-order shapes", () => {
       expect(buildCommercePrintHtml({ ...record, kind: "sales-invoice" }, selected)).toMatch(/header\{border-(?:left|top):3px/);
     }
     expect(noShapes).toContain(".identity{border-block:0}");
-    expect(noShapes).toContain("main>table:not([data-nx-vat-detail])>tbody>tr:not([data-print-group-row])>td{border-bottom:0}");
+    const orderTable = "main>table:not([data-nx-approved-source],[data-nx-vat-detail])";
+    const rowSelector = orderTable + ">tbody>tr:not([data-print-group-row])>td";
+    expect(noShapes).toContain(orderTable + ">thead>tr>th," + rowSelector + "{border-bottom:0}");
+    const selection = { customers: ["name"] };
+    const approvedSourceData = { documentCode: record.code, selection, sources: [
+      { source: "customers" as const, columns: ["name"], rows: [{ name: "QA customer" }], totalCount: 1, truncated: false }
+    ] };
+    const bound = buildCommercePrintHtml({ ...record, approvedSourceData }, {
+      ...plain, salesOrderDesign: { ...newSalesOrderDesign(), approvedSources: selection }
+    });
+    const boundDoc = new DOMParser().parseFromString(bound, "text/html");
+    expect(boundDoc.querySelectorAll("main>table[data-nx-approved-source]")).toHaveLength(1);
+    const ordinaryCells = [...boundDoc.querySelectorAll(rowSelector)];
+    expect(ordinaryCells.length).toBeGreaterThan(0);
+    expect(ordinaryCells.every(cell => !cell.closest("[data-nx-approved-source]"))).toBe(true);
     expect(new DOMParser().parseFromString(noShapes, "text/html").querySelectorAll("[data-print-shape]")).toHaveLength(0);
     const custom = buildCommercePrintHtml(record, { ...plain, salesOrderDesign: { ...newSalesOrderDesign(), shapes: [line] } });
     expect(new DOMParser().parseFromString(custom, "text/html").querySelector("[data-print-shape='shape-1'] i")?.getAttribute("style"))
