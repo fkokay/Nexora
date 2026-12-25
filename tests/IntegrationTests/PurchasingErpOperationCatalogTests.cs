@@ -455,6 +455,8 @@ public sealed class PurchasingErpOperationCatalogTests
     {
         { "satinalma.talep.olustur", "POST", "/api/purchasing/requests",
             "code:body:text,requestDate:body:date*,neededByDate:body:date,description:body:text*,projectId:body:guid,preferredSupplierId:body:guid,lines:body:list[stockItemId:guid*|quantity:decimal*|unitCode:text|estimatedUnitPrice:decimal],customFields:body:map", "record", null },
+        { "satinalma.talep.guncelle", "PUT", "/api/purchasing/requests/{id}",
+            "id:route:guid*,code:body:text*,requestDate:body:date*,neededByDate:body:date,description:body:text*,projectId:body:guid,preferredSupplierId:body:guid,expectedRevision:body:text*,lines:body:list[stockItemId:guid*|quantity:decimal*|unitCode:text|estimatedUnitPrice:decimal],customFields:body:map", "record", null },
         { "satinalma.talep.teklifKaydet", "POST", "/api/purchasing/requests/{id}/supplier-quotes",
             "id:route:guid*,code:body:text*,supplierId:body:guid*,quoteDate:body:date*,validUntil:body:date,notes:body:text,lines:body:list[requestLineNumber:int*|unitPrice:decimal*|discountPercent:decimal*|vatPercent:decimal],customFields:body:map", "record", null },
         { "satinalma.talep.siparisOlustur", "POST", "/api/purchasing/requests/{id}/order",
@@ -514,7 +516,7 @@ public sealed class PurchasingErpOperationCatalogTests
         Assert.Equal(name is "satinalma.talep.teklifKaydet" or "satinalma.talep.siparisOlustur", op.RequiresTenantAdmin);
         if (op.Kind == "write")
             Assert.Equal(name is "satinalma.irsaliye.malKabulBagla" or "satinalma.irsaliye.malKabulBaglantisiKaldir" or "satinalma.faturaTaslagi.guncelle"
-                or "satinalma.faturaTaslagi.muhasebelestir" or "satinalma.malKabul.siparissizKaydet" ? "update" : "insert", op.PageKind);
+                or "satinalma.faturaTaslagi.muhasebelestir" or "satinalma.malKabul.siparissizKaydet" or "satinalma.talep.guncelle" ? "update" : "insert", op.PageKind);
         Assert.Equal(name is "satinalma.faturaTaslagi.listele" or "satinalma.faturaTaslagi.tedarikciler" ? "page,pageSize,totalCount" : "",
             string.Join(",", op.Result.MetaPaths));
         Assert.Equal(op.Result.Columns.Count, op.Result.Columns.Select(x => x.Code).Distinct(StringComparer.Ordinal).Count());

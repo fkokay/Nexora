@@ -660,7 +660,9 @@ public sealed class ErpOperationCatalogTests
         // + satis.talep (olustur, guncelle lines).
         // + disTicaret.dosya.taslaklariSil files. The endpoint still rejects an empty selection.
         // + uretim.kalite.kapat rejectedTracking. Tracked final rejections require quantities per lot/serial.
-        Assert.Equal(57, collections.Length);
+        Assert.Equal(59, collections.Length);
+        Assert.Contains(collections, x => x.op.Name == "satinalma.talep.guncelle" && x.p.Name == "lines" && x.p.Type == "list");
+        Assert.Contains(collections, x => x.op.Name == "satinalma.talep.guncelle" && x.p.Name == "customFields" && x.p.Type == "map");
         Assert.Contains(collections, x => x.op.Name == "disTicaret.dosya.taslaklariSil" && x.p.Name == "files" && x.p.Type == "list");
         foreach (var (op, parameter) in collections)
         {
