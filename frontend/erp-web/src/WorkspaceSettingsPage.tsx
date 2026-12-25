@@ -275,7 +275,7 @@ export function WorkspaceSettingsPage({
         ) : category === "company-settings" ? (
           <CompanyInformationSettings token={token} tenant={tenant} english={english} />
         ) : category === "access-members" || category === "access-roles" ? (
-          <div className="settings-embedded-screen settings-access-screen"><AccessControlPage token={token} section={category === "access-members" ? "members" : "policies"} /></div>
+          <div className="settings-embedded-screen settings-access-screen"><AccessControlPage embedded token={token} section={category === "access-members" ? "members" : "policies"} /></div>
         ) : category === "custom-lists" ? (
           <div className="settings-embedded-screen"><CustomListsPage token={token} role={tenant.role} /></div>
         ) : category === "license" ? (

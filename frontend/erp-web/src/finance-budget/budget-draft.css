@@ -25,7 +25,7 @@ html[data-theme="dark"] #root .budget-draft-form {
   padding: 5px 0 12px; background: transparent !important;
 }
 #root .app-shell .budget-draft-form .budget-draft-heading h1 {
-  font-size: 32px !important; font-weight: 700 !important; line-height: 1.15; letter-spacing: -.035em;
+  font-family: var(--nx-font) !important; font-size: var(--nx-list-heading-size) !important; font-weight: var(--nx-list-heading-weight) !important; line-height: var(--nx-list-heading-line-height); letter-spacing: normal;
 }
 #root .budget-draft-form .budget-draft-heading p { margin-top: 6px; color: var(--bd-muted); font-size: 13px; }
 #root .budget-draft-form .budget-draft-actions { display: flex; gap: 10px; align-items: center; }
@@ -83,7 +83,6 @@ html[data-theme="dark"] #root .budget-draft-form .budget-draft-grid-head { backg
 @media (max-width: 760px) {
   #root .budget-draft-form { padding: 12px 8px 20px; gap: 11px; }
   #root .budget-draft-form .budget-draft-heading { flex-wrap: wrap; gap: 9px; }
-  #root .app-shell .budget-draft-form .budget-draft-heading h1 { font-size: 25px !important; }
   #root .budget-draft-form .budget-draft-actions { margin-inline-start: auto; }
   #root .budget-draft-form .budget-draft-box { padding: 13px 12px; }
   #root .budget-draft-form .budget-draft-identity { grid-template-columns: minmax(0, 1fr); gap: 8px; }

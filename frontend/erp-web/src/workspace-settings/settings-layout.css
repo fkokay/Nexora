@@ -285,3 +285,22 @@
   #root .app-shell .nx-settings-layout .settings-ai-field > label { min-block-size: 0; }
   #root .app-shell .nx-settings-layout .settings-page-footer { flex-wrap: wrap; }
 }
+
+/* Access settings need the available content width, not a second narrow sidebar. */
+@media (min-width: 761px) and (max-width: 959px) {
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) {
+    --settings-gutter: 12px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-block-size: 0;
+  }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .settings-sidebar {
+    padding: 0 var(--settings-gutter); border-inline-end: 0; border-bottom: 1px solid var(--settings-divider);
+  }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .nx-settings-disclosure {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0;
+    border: 0; background: transparent; color: var(--settings-ink); font: inherit; text-align: start;
+  }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .nx-settings-disclosure svg:last-child { margin-inline-start: auto; }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .nx-settings-disclosure[aria-expanded="true"] svg:last-child { rotate: 180deg; }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .nx-settings-nav-content[data-open="false"] { display: none; }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .nx-settings-nav-content { padding: 5px 0 10px; }
+  #root .app-shell .nx-settings-layout:has(.settings-access-screen) .settings-main { padding-block: 14px 16px; }
+}

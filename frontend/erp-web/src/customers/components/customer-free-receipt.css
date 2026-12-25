@@ -9,7 +9,6 @@
   padding: 0;
 }
 #root .nx-free-receipt-screen .nx-create-title { gap: 8px; }
-#root .nx-free-receipt-screen .nx-create-title h1 { font-size: clamp(19px, 1.6vw, 23px) !important; }
 #root .nx-free-receipt-screen .nx-create-back { width: 34px; height: 34px; }
 #root .nx-free-receipt-screen .nx-create-back svg { width: 18px; height: 18px; }
 #root .nx-free-receipt-screen .nx-create-actions { gap: 7px; }
@@ -55,7 +54,6 @@
   #root .nx-free-receipt-screen .nx-page-heading__identity { grid-column: 1; }
   #root .nx-free-receipt-screen .nx-page-heading__actions { grid-column: 2; justify-content: flex-end; }
   #root .nx-free-receipt-screen .nx-create-title { gap: 4px; }
-  #root .nx-free-receipt-screen .nx-create-title h1 { font-size: 17px !important; }
   #root .nx-free-receipt-screen .nx-create-actions button { padding-inline: 8px; }
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
+import { ActionBarSlot } from "./action-bar/ActionBarSlot";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { AccessMembersPanel } from "./access-control/components/AccessMembersPanel";
@@ -15,9 +16,11 @@ type PermissionRule = AppTypes.PermissionRule;
 export function AccessControlPage({
   token,
   section = "all",
+  embedded = false,
 }: {
   token: string;
   section?: "all" | "members" | "policies";
+  embedded?: boolean;
 }) {
   const attributes = [
     "subject.userId",
@@ -331,17 +334,17 @@ export function AccessControlPage({
       members[0] ??
       null;
   return (
-    <div className="access-control-page">
+    <div className={`access-control-page${embedded ? " is-embedded" : ""}`}>
       <PageCommandsSlot commands={{ refresh: {
         run: refreshAccessLists,
         disabledReason: refreshing || busy ? "İşlem sürüyor…" : undefined,
       } }} />
-      <ListPageHeader
+      {embedded ? section === "members" ? null : <div className="access-embedded-actions"><ActionBarSlot /></div> : <ListPageHeader
         title={section === "members" ? "Kullanıcılar ve yetkiler" : "İzin politikaları"}
         count={section === "members" ? members.length : rules.length}
         countLabel={section === "members" ? "üye" : "politika"}
         titleAside={<span className="access-page-scope"><ShieldCheck size={14} /> Firma erişim yönetimi</span>}
-      />
+      />}
       {error && (
         <div className="alert" role="alert">
           {error}
@@ -353,6 +356,7 @@ export function AccessControlPage({
         </div>
       )}
       {(section === "all" || section === "members") && <AccessMembersPanel
+        embeddedActions={embedded && section === "members" ? <ActionBarSlot /> : undefined}
         members={members}
         selectedMember={selectedMember}
         candidate={candidate}

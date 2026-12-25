@@ -13,6 +13,11 @@ const rows={'customers':customer,'sales-quotes':quote,'hr-leave-requests':leave,
 const employee={id:e1,personnelCode:'QA-1',fullName:'QA Personel',department:'QA',status:'Active',rowVersion:'qa'};
 export function mockApi(key,url){
  const u=new URL(url),p=u.pathname;
+ if(p==="/api/access-control/members")return [{userId:"qa-admin",email:"qa-admin@example.invalid",displayName:"QA Admin",role:"TenantAdmin"},{userId:"qa-user",email:"qa-user@example.invalid",displayName:"QA User",role:"TenantUser"}];
+ if(p==="/api/access-control/members/candidate")return {userId:"qa-candidate",email:"qa-candidate@example.invalid",displayName:"QA Candidate",role:"TenantUser"};
+ if(p==="/api/access-control/permissions")return [{code:"qa.read",resourceType:"qa",action:"read",description:"QA Permission"}];
+ if(p==="/api/access-control/rules")return [{id:"qa-rule",subjectType:"Role",subjectRole:"TenantUser",subjectUserId:null,subjectDisplayName:null,permissionCode:"qa.read",resourceType:"qa",action:"read",effect:"Allow",resourceConditionType:null,attributeName:null,attributeOperator:null,attributeValue:null,isActive:true,createdAt:"2026-12-25T00:00:00Z"}];
+
  if(p==="/api/customers/reports/balances")return {rows:[{customerId:customer.id,code:"QA-1001",name:"QA Cari",type:"Both",currencyCode:"TRY",debit:150,credit:50,balance:100,balanceDirection:"B"}],total:1,page:1,pageSize:50,totals:{debit:{TRY:150},credit:{TRY:50},net:{TRY:100}}};
  if(p==="/api/customers/reports/aging")return {rows:[{customerId:customer.id,code:"QA-1001",name:"QA Cari",currencyCode:"TRY",notDue:50,days1To30:50,days31To60:0,days61To90:0,over90:0,total:100}],total:1,page:1,pageSize:50,totals:{TRY:{notDue:50,days1To30:50,total:100}},invoices:[]};
  if(p==="/api/customers/currency-options")return [{code:"TRY",label:"TRY"},{code:"EUR",label:"EUR"}];
