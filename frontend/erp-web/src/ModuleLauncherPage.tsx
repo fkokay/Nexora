@@ -1060,7 +1060,10 @@ export function ModuleLauncher({
         quickMenuPageIds={quickMenuPageIds}
         onQueryChange={onQueryChange}
         onMoveActiveIndex={onMoveActiveIndex}
-        onOpenResult={onOpenResult}
+        onOpenResult={(result) => {
+          setAllModulesOpen(false);
+          onOpenResult(result);
+        }}
         onClose={() => setAllModulesOpen(false)}
         onToggleEditMode={onToggleEditMode}
         onToggleQuickLink={onToggleQuickLink}

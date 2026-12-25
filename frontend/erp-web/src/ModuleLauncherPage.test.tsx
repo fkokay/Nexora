@@ -104,3 +104,15 @@ it("uses rounded browser coordinates only in this session when location is avail
   expect(getCurrentPosition.mock.calls).toHaveLength(1);
   expect(saveWeatherLocation).not.toHaveBeenCalled();
 });
+
+
+it("closes the all-modules dialog when Home is selected on the launcher itself", async () => {
+  const home = { page: "launcher" as const, label: "Ana Sayfa", description: "Çalışma alanı" };
+  const onOpenResult = vi.fn();
+  render(<ModuleLauncher {...props} allItems={[home]} onOpenResult={onOpenResult} />);
+  fireEvent.click(screen.getByRole("button", { name: "Tüm modülleri görüntüle" }));
+  const dialog = await screen.findByRole("dialog", { name: "Modül ve ekran arama" });
+  fireEvent.click(within(dialog).getByRole("option", { name: /Ana Sayfa/ }));
+  expect(onOpenResult).toHaveBeenCalledWith(home);
+  expect(screen.queryByRole("dialog", { name: "Modül ve ekran arama" })).toBeNull();
+});

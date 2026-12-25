@@ -55,7 +55,7 @@ export function LauncherAssistantWidget({ token, selected, style }: { token: str
       </div>
       <form className="launcher-assistant-composer" onSubmit={sendQuestion}>
         <div>
-          <input type="text" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="ERP verileriniz hakkında sorun…" maxLength={2000} disabled={busy} />
+          <input type="text" aria-label="ERP asistanına soru sor" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="ERP verileriniz hakkında sorun…" maxLength={2000} disabled={busy} />
           <button type="submit" aria-label="Soruyu gönder" disabled={busy || !question.trim()}>
             {busy ? <LoaderCircle size={16} className="launcher-assistant-spin" /> : <Send size={16} />}
           </button>

@@ -170,3 +170,8 @@ describe('Reference settings layout', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 });
+
+it.each([["tr", ["Varsayılan dil", "Varsayılan tema", "Varsayılan kayıt sayısı"]], ["en", ["Default language", "Default theme", "Default rows per page"]]] as const)("labels the application selects in %s", (locale, labels) => {
+  settings(locale)
+  for (const label of labels) expect(screen.getByRole("combobox", { name: label })).toBeTruthy()
+})
