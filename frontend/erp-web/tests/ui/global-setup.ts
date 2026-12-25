@@ -19,7 +19,7 @@ export default async function globalSetup(config: FullConfig) {
   const email = process.env.NEXORA_UI_EMAIL
   const password = process.env.NEXORA_UI_PASSWORD
   if (savedStateExists) {
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(process.env.NEXORA_UI_BROWSER ? { channel: process.env.NEXORA_UI_BROWSER } : undefined)
     try {
       const context = await browser.newContext({ baseURL, storageState: statePath })
       const page = await context.newPage()
@@ -47,7 +47,7 @@ export default async function globalSetup(config: FullConfig) {
     )
   }
 
-  const browser = await chromium.launch()
+  const browser = await chromium.launch(process.env.NEXORA_UI_BROWSER ? { channel: process.env.NEXORA_UI_BROWSER } : undefined)
   try {
     const context = await browser.newContext({ baseURL })
     const page = await context.newPage()
