@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
@@ -55,7 +56,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   const [warehouse, setWarehouse] = useState(""), [source, setSource] = useState(""), [target, setTarget] = useState("");
   const [category, setCategory] = useState(""), [search, setSearch] = useState(""), [hideZero, setHideZero] = useState(true);
   const [response, setResponse] = useState<{ key: string; token: string; data: Result; error?: string } | null>(null);
-  const [reload, setReload] = useState(0), [filtersOpen, setFiltersOpen] = useState(true), [exportError, setExportError] = useState("");
+  const [reload, setReload] = useState(0), [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen), [exportError, setExportError] = useState("");
   const [lookups, setLookups] = useState<{ token: string; warehouses: Warehouse[]; categories: Category[] }>();
   const filtersId = useId();
   const [resetRevision, setResetRevision] = useState(0);
@@ -166,7 +167,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   const notice = error || exportError || (!requiredDatesPresent ? t("Rapor için tarih alanlarını doldurun.", "Enter the dates for the report.") : "");
   return <main className="inventory-reports-page inventory-reports-page--workspace">
     <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !current || !!error ? t("Excel hazır değil", "Excel is not ready") : undefined } }} />
-    <NativeListWorkspace title={title} description={description}
+    <NativeListWorkspace compactToolbarFirst title={title} description={description}
       search={kind !== "location" && <NativeListSearch label={searchLabel} placeholder={kind === "balance" ? t("Rapor satırlarında ara", "Search report rows") : kind === "transfer" ? t("Stok kodu, stok adı, transfer no veya depo", "Stock code, stock name, transfer number or warehouse") : t("Stok kodu veya adıyla ara", "Search by stock code or name")} value={search} onChange={setSearch} />}
       notices={notice && <div role="alert" className="alert inline-alert">{notice}</div>}
       footer={(kind === "balance" || kind === "location") && stockValue != null && <dl className="list-workspace-report-totals" aria-live="polite">

@@ -9,7 +9,7 @@ import { useFillHeight } from "./useFillHeight";
 import { WorkspaceFilterGlyph } from "../list-page/WorkspaceFilterGlyph";
 import { filterCountDescription } from "../list-page/FilterCountBadge";
 import { FilterResetButton } from "../list-page/FilterResetButton";
-import { initialOptionalListFiltersOpen, workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
+import { initialOptionalListFiltersOpen, useCompactListViewport, workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
 import { InlineListMetricContext } from "../custom-page/MetricCard";
 import { deliveryFilterChips, drawsSomething, hasSinglePurchaseReturnIndicator, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
@@ -28,7 +28,7 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false, dockGridExcel = false, treeView = false }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false, compactToolbarFirst = false, dockGridExcel = false, treeView = false }: {
   layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
@@ -45,6 +45,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   recordFacts?: ReactNode;
   /** A filter control at the leading edge does not move when its sidebar is opened. */
   fullWidthToolbar?: boolean;
+  compactToolbarFirst?: boolean;
   /** Keep the shared table (including on narrow screens) and place its Excel beside Filter. */
   dockGridExcel?: boolean | "end";
   /** Render an independent tree surface rather than the list/grid frame. */
@@ -134,7 +135,8 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     {toolbar}
     {dockGridExcel === "end" && <div className="list-workspace-grid-excel" ref={setExcelHost} />}
   </div>;
-  const spanToolbar = fullWidthToolbar && hasSidebarFilters;
+  const compactViewport = useCompactListViewport();
+  const spanToolbar = (fullWidthToolbar || compactToolbarFirst && compactViewport) && hasSidebarFilters;
   const drawSidebar = () => hasSidebarFilters ? <aside className={treeView ? "list-workspace-filters nx-category-tree-filters" : "list-workspace-filters"} id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
     <div className="list-workspace-filter-header">
       <h2>{tradeCases ? "Filtreler" : "Filtre"}</h2>

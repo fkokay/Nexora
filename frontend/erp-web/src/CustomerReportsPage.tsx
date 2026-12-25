@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
@@ -69,7 +70,7 @@ export function CustomerReportsPage({ token, tenantId, report }: { token: string
     [directionFilter, setDirectionFilter] = useState<{ customerScope: string; value: string } | null>(null), [hideZero, setHideZero] = useState(true), [search, setSearch] = useState(""),
     [queryState, setQueryState] = useState({ page: 1, pageSize: 50, customerScope }), [reload, setReload] = useState(0),
     [response, setResponse] = useState<{ key: string; session: string; data: Result<BalanceRow | AgingRow> | null; error?: string } | null>(null),
-    [exporting, setExporting] = useState(false), [exportError, setExportError] = useState(""), [filtersOpen, setFiltersOpen] = useState(true),
+    [exporting, setExporting] = useState(false), [exportError, setExportError] = useState(""), [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen),
     [selected, setSelected] = useState<(AgingRow & { opener: HTMLElement; requestKey: string; session: string }) | null>(null),
     [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
   const [currencies, setCurrencies] = useState<{ session: string; options: CurrencyOption[]; failed?: boolean } | null>(null);
@@ -169,9 +170,9 @@ export function CustomerReportsPage({ token, tenantId, report }: { token: string
   const select = (setter: (value: string) => void) => (value: string) => { setter(value); resetPage(); };
   return <main className={"customer-reports-page customer-reports-page--" + report}>
     <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !asOf || exporting ? "Excel hazır değil" : undefined } }} />
-    <NativeListWorkspace title={titles.title} description={titles.desc}
+    <NativeListWorkspace compactToolbarFirst title={titles.title} description={titles.desc}
       search={aging ? <NativeListSearch label="Cari ara" placeholder="Kod veya unvan" value={search} onChange={select(setSearch)} /> : undefined}
-      notices={<>{(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}
+      notices={<>{(error || exportError || !asOf) && <div role="alert" className="alert inline-alert">{error || exportError || "Rapor için tarih alanını doldurun."}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}
         {customerId && <div className="customer-report-scope"><span>Cari: {route.customerLabel || customerId}</span>
           <button type="button" className="secondary" onClick={clearScopedCustomer}>Cari filtresini kaldır</button></div>}</>}
       filters={{ count: countActiveFilters(asOf !== today, Boolean(currency), !!customerId, aging ? direction !== "receivables" : type !== "all", !aging && !hideZero), id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
