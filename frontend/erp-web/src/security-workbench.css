@@ -258,12 +258,12 @@ html[data-theme="dark"] .access-control-page .access-member-form-heading h4{colo
 }
 #root .app-shell .access-control-page .access-member-heading-actions .nx-action-bar-slot { min-width: 0; }
 #root .app-shell .access-control-page .access-member-create-trigger:not(:disabled) {
-  background: var(--nx-brand-accent) !important; border-color: var(--nx-brand-accent) !important;
-  color: var(--nx-brand-ink) !important; box-shadow: none;
+  background: var(--nx-action-primary-bg) !important; border-color: var(--nx-action-primary-bg) !important;
+  color: var(--nx-action-primary-ink) !important; box-shadow: none;
   white-space: nowrap; align-self: start;
 }
 #root .app-shell .access-control-page .access-member-create-trigger:hover:not(:disabled) {
-  background: var(--nx-brand-accent-hover) !important; border-color: var(--nx-brand-accent-hover) !important;
+  background: var(--nx-action-primary-hover) !important; border-color: var(--nx-action-primary-hover) !important;
 }
 #root .app-shell .access-control-page .access-members-panel .access-member-search {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end;

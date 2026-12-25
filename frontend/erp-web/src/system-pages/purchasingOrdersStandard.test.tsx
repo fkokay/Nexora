@@ -65,7 +65,6 @@ afterEach(() => h.after(['sales-purchase-receipts', 'purchase-invoice-document']
 
 const openReceiptDialog = async () => {
   h.setup(respond);
-  await h.select('SA-0001');
   fireEvent.click(await rowAction('SA-0001', /^Mal kabul oluştur/));
   await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-order-receipt-create",params:{id:P1}}),T);
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -179,7 +178,6 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
 
   it('Mal kabul oluştur opens the receipt window; Yeni opens the new order system page', async () => {
     h.setup(respond);
-    await h.select('SA-0001');
     fireEvent.click(await rowAction('SA-0001', /^Mal kabul oluştur/));
     await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-order-receipt-create",params:{id:P1}}),T);
     expect(screen.queryByRole("dialog")).toBeNull();

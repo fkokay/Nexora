@@ -88,7 +88,9 @@ describe('Alış faturaları standart tanımı', { timeout: 60000 }, () => {
       fireEvent.change(document.getElementById('page-input-yontem')!, { target: { value: 'Card' } });
       fireEvent.change(document.getElementById('page-input-tutar')!, { target: { value: amount } });
       fireEvent.change(document.getElementById('page-input-referans')!, { target: { value: reference } });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Ödeme kaydet' }));
+      const save = within(dialog).getByRole('button', { name: 'Ödeme kaydet' });
+      await waitFor(()=>expect((save as HTMLButtonElement).disabled).toBe(false),T);
+      fireEvent.click(save);
       await waitFor(()=>expect(screen.queryByRole("heading",{name:"Tedarikçi ödemesi"})).toBeNull(),T);
       cleanup();
       h.setup();

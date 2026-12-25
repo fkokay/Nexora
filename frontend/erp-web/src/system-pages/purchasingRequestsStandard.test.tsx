@@ -142,7 +142,6 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
 
   it('decisions are disabled for a request that is not waiting; Siparişi aç opens its order', async () => {
     h.setup(respond);
-    await h.select('TLP-0002');
     fireEvent.click(await rowAction('TLP-0002', /^Siparişi aç/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchasing', params: { purchaseOrderId: PO } });

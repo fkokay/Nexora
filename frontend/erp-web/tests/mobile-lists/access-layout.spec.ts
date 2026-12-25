@@ -31,7 +31,7 @@ for(const key of ["qa-access","qa-settings-members"])for(const width of [390,768
     expect(searchRect.y).toBeLessThan(key==="qa-access"?360:420);
     await expect(page.getByRole("heading",{level:1})).toHaveCount(1);
     await expect(page.getByRole("heading",{name:"Firma üyeleri",level:2})).toBeVisible();
-    await expect(add).toHaveCSS("background-color","rgb(246, 194, 62)");
+    await expect(add).toHaveCSS("background-color","rgb(10, 25, 47)");
     await expect(search).toBeDisabled();
     await page.getByRole("textbox",{name:"Mevcut platform kullanıcısını e-posta ile bul"}).fill("qa-candidate@example.invalid");
     await expect(search).toBeEnabled();

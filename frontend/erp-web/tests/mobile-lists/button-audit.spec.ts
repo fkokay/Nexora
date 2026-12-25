@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockApi } from "./fixtureData.js";
 const origin = "http://127.0.0.1:5302";
-const GOLD="rgb(246, 194, 62)", INK="rgb(10, 25, 47)", HOVER="rgb(231, 177, 50)";
+const PRIMARY="rgb(10, 25, 47)", INK="rgb(255, 255, 255)", HOVER="rgb(32, 54, 80)";
 async function open(page:Page,key:string){
   await page.route("**/*",route=>{
     const url=new URL(route.request().url());
@@ -40,11 +40,11 @@ for(const [key,name] of flows)for(const width of [390,768,1024,1440]){
     for (const theme of ["light","dark"]){
       await page.evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
       await page.mouse.move(0,0);
-      await look(button,GOLD,INK);
+      await look(button,PRIMARY,INK);
       const secondary=key==="qa-recipe"?page.getByRole("button",{name:"Pasife al",exact:true}):key==="address-definitions"?page.getByRole("button",{name:"Excel",exact:true}).first():key==="qa-company-settings"?page.getByRole("button",{name:"Lisans ve kota",exact:true}):page.getByRole("button",{name:"Excel",exact:true}).first();
       if(await secondary.isVisible()){
         const s=await measure(secondary);
-        expect(s.bg).not.toBe(GOLD);
+        expect(s.bg).not.toBe(PRIMARY);
         expect(s.shadow).toBe("none");
       }
       await button.hover();
@@ -83,7 +83,7 @@ test("standard customer list keeps delete red and secondary neutral without writ
     await look(excel,theme==="dark"?"rgb(31, 42, 59)":"rgb(248, 249, 250)",theme==="dark"?"rgb(229, 234, 242)":"rgb(27, 36, 48)");
   }
 });
-test("depreciation report keeps invalid form disabled and enables gold action only after valid dates",async({page})=>{
+test("depreciation report keeps invalid form disabled and enables primary action only after valid dates",async({page})=>{
   await page.setViewportSize({width:1024,height:900});
   await open(page,"fixed-asset-depreciation-report");
   const run=page.getByRole("button",{name:"Raporu getir",exact:true});
@@ -92,5 +92,5 @@ test("depreciation report keeps invalid form disabled and enables gold action on
   await page.locator("#page-input-bitis").fill("2026-02");
   await page.locator("#page-input-bitis").blur();
   await expect(run).toBeEnabled();
-  await look(run,GOLD,INK);
+  await look(run,PRIMARY,INK);
 });

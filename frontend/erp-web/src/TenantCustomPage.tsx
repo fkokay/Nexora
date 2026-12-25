@@ -2658,16 +2658,18 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const workplaceCreate = !!runtime.workplaceGrids && component.id === "createDialog" && props.saveQuery === "createCalendar";
       const addressCardCode = newCustomerAddress ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
       if (runtime.purchaseForm?.dialog === component.id) {
+        if (runtime.dialogs[component.id] !== true) return null;
         const status = runtime.dialogStatus[component.id];
         const busy = runtime.dialogBusy[component.id] === true;
+        const sourceReady = runtime.purchaseForm.page !== "purchase-invoice-payment-create" || !!runtime.selections.liste?.id && resolvePath(runtime.scope,"fatura.rows[0].id") === runtime.selections.liste.id;
         return <section className="purchase-request-record-tab doc-form">
           <ListPageHeader title={runtime.purchaseForm.title} listTitle={false} shellSlotBelow>
             <button type="button" className="secondary" disabled={busy} onClick={()=>runtime.requestCloseDialog(component.id)}>Vazgeç</button>
-            <button type="button" className="primary page-shell-action page-shell-action--primary" disabled={!canSave || busy}
+            <button type="button" className="primary page-shell-action page-shell-action--primary" disabled={!canSave || busy || !sourceReady}
               onClick={()=>runtime.saveDialog(component.id)}>{busy ? "Kaydediliyor…" : textValue(props.saveLabel).trim() || "Kaydet"}</button>
           </ListPageHeader>
           {status && <p className={`tenant-page-action-status is-${status.tone}`} role={status.tone==="error"?"alert":"status"}>{status.text}</p>}
-          <section className="purchase-request-record-body">{(parts ? parts.body : ids).map(id=><Fragment key={id}>{renderOwned(id)}</Fragment>)}</section>
+          <section className="purchase-request-record-body">{(parts ? parts.body : ids).map(id=><Fragment key={id}>{renderOwned(id)}</Fragment>)}{footerStart && <div className="purchase-form-extra-actions">{footerStart}</div>}</section>
         </section>;
       }
       if (requestTab) return <CommerceDetailGridContext.Provider key={component.id} value={true}>
@@ -4782,7 +4784,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inlineDefinitionDirty = useRef(false);
   const measureUnitInsert = useRef<(() => void) | null>(null);
   const isDirty = () => inlineDefinitionDirty.current || [...formCards, ...gridComponents, ...blockComponents].some(componentDirty);
-  const purchaseDraftDirty = !!purchaseForm && (isDirty() || dialogBusy[purchaseForm.dialog] === true);
+  const purchaseDraftDirty = !!purchaseForm && dialogs[purchaseForm.dialog] === true && (isDirty() || dialogBusy[purchaseForm.dialog] === true
+    || dialogInputIds(purchaseForm.dialog).some(id => id in touched && touched[id] !== current.defaults[id]));
   const purchaseDraftDirtyCallback = useRef(onInlineGridDirty);
   purchaseDraftDirtyCallback.current=onInlineGridDirty;
   useEffect(()=>{ if(purchaseForm){setPurchaseFormDirty(purchaseForm.page,purchaseDraftDirty);purchaseDraftDirtyCallback.current?.(purchaseDraftDirty);} },[purchaseForm,purchaseDraftDirty]);

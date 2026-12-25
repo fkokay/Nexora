@@ -743,15 +743,15 @@
   min-height: var(--nx-control-h);
   height: var(--nx-control-h);
   padding: 0 12px;
-  border: 1px solid var(--nx-brand-accent) !important;
-  background: var(--nx-brand-accent) !important;
-  color: var(--nx-brand-ink) !important;
+  border: 1px solid var(--nx-action-primary-bg) !important;
+  background: var(--nx-action-primary-bg) !important;
+  color: var(--nx-action-primary-ink) !important;
   font-size: 13px;
   font-weight: 600;
 }
 #root .app-shell .belge-template-page [data-grid="belge-satirlar"] .nx-document-lines-add:hover:not(:disabled) {
-  background: var(--nx-brand-accent-hover) !important;
-  border-color: var(--nx-brand-accent-hover) !important;
+  background: var(--nx-action-primary-hover) !important;
+  border-color: var(--nx-action-primary-hover) !important;
 }
 #root .app-shell .belge-template-page [data-grid="belge-satirlar"] .nx-document-lines-add:disabled {
   background: var(--nx-canvas) !important;

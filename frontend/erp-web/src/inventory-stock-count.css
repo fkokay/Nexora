@@ -95,7 +95,7 @@ html[data-theme="dark"] .nx-count-page :is(input, select):focus-visible { outlin
 
 .nx-count-desktop .advanced-grid-toolbar { display:none; }
 .nx-count-page .nx-count-actions .primary, .nx-count-page .nx-count-start .primary, .nx-count-page .nx-count-decision .primary {
-  color:var(--nx-brand-ink); background:var(--nx-brand-accent); border-color:var(--nx-brand-accent); font-weight:700;
+  color:var(--nx-action-primary-ink); background:var(--nx-action-primary-bg); border-color:var(--nx-action-primary-bg); font-weight:700;
 }
 .nx-count-page .nx-count-actions .primary:disabled, .nx-count-page .nx-count-start .primary:disabled, .nx-count-page .nx-count-decision .primary:disabled {
   background:color-mix(in srgb, var(--nx-brand-accent) 17%, var(--nx-surface)); border-color:var(--nx-line); color:var(--nx-muted);

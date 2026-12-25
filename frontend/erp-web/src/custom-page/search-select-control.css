@@ -68,7 +68,7 @@
 .nx-find-select-dialog footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
 .nx-find-select-dialog footer > span { margin-right: auto; color: var(--nx-muted); }
 .nx-find-select-dialog button { display: inline-flex; align-items: center; min-height: 32px; border: 1px solid var(--nx-line); border-radius: 5px; padding: 0 8px; background: var(--nx-surface); color: inherit; cursor: pointer; }
-.nx-find-select-dialog .is-confirm { background: var(--nx-brand-accent); color: var(--nx-brand-ink); border-color: transparent; }
+.nx-find-select-dialog .is-confirm { background: var(--nx-action-primary-bg); color: var(--nx-action-primary-ink); border-color: transparent; }
 @media (pointer: coarse) {
   .nx-find-select-options [role="option"] { min-height: 39px; }
 }

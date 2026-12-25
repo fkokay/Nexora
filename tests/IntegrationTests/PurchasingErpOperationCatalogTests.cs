@@ -45,7 +45,7 @@ public sealed class PurchasingErpOperationCatalogTests
     /// <summary>Satınalma Faz 2: line document writes and the reads that prefill their line grids.</summary>
     internal static readonly string[] Faz2Operations =
     [
-        "satinalma.talep.olustur", "satinalma.talep.teklifKaydet", "satinalma.talep.siparisOlustur", "satinalma.siparis.olustur", "satinalma.siparis.hizmetFaturasiKes",
+        "satinalma.talep.olustur", "satinalma.talep.guncelle", "satinalma.talep.teklifKaydet", "satinalma.talep.siparisOlustur", "satinalma.siparis.olustur", "satinalma.siparis.hizmetFaturasiKes",
         "satinalma.malKabul.olustur", "satinalma.malKabul.siparissizOlustur", "satinalma.malKabul.siparissizKaydet", "satinalma.malKabul.siparisSatirlari",
         "satinalma.irsaliye.olustur", "satinalma.irsaliye.siparisIrsaliyeleri", "satinalma.irsaliye.siparisSatirlari",
         "satinalma.irsaliye.malKabulBagla", "satinalma.irsaliye.malKabulBaglantisiKaldir",

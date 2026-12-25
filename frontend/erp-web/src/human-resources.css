@@ -800,10 +800,10 @@ html[data-theme="dark"] #root .hr-page .hr-status--muted { border-color: #34445c
 }
 #root .app-shell .hr-page.list-v2 .hr-rp-run {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--nx-control-h); margin: 0;
-  border: 1px solid var(--nx-brand-accent); border-radius: var(--nx-radius-control); background: var(--nx-brand-accent); color: var(--nx-brand-ink);
+  border: 1px solid var(--nx-action-primary-bg); border-radius: var(--nx-radius-control); background: var(--nx-action-primary-bg); color: var(--nx-action-primary-ink);
   font: 600 13px/1 var(--nx-font); box-shadow: none;
 }
-#root .app-shell .hr-page.list-v2 .hr-rp-run:hover:not(:disabled) { background: var(--nx-brand-accent-hover); border-color: var(--nx-brand-accent-hover); }
+#root .app-shell .hr-page.list-v2 .hr-rp-run:hover:not(:disabled) { background: var(--nx-action-primary-hover); border-color: var(--nx-action-primary-hover); }
 #root .app-shell .hr-page.list-v2 .hr-rp-run:focus-visible { outline: 2px solid var(--nx-action-focus); outline-offset: 1px; }
 #root .hr-page.list-v2 .hr-rp-run kbd {
   padding: 1px 4px; border: 1px solid color-mix(in srgb, var(--nx-on-primary) 45%, transparent); border-radius: 4px;
