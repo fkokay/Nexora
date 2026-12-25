@@ -527,26 +527,54 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
 #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .customer-table-wrap.tenant-page-data-grid-wrap {
   border-radius: 0 !important;
 }
-/* Buttons sit flat on the bar and take on the reference's blue only on interaction. */
-#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button) {
+/* Standard list commands share the product palette; explicit Studio bar looks remain untouched. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button),
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button:not([data-leading-filter]) {
   min-height: 33px !important;
   height: 33px;
-  border: 1px solid transparent !important;
+  border: 1px solid var(--nx-line) !important;
   border-radius: var(--nx-radius-control);
   background: transparent !important;
   color: var(--nx-text) !important;
   box-shadow: none !important;
 }
-#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):not(:disabled):not([aria-disabled="true"]):hover {
-  background: var(--nx-primary-hover) !important;
-  border-color: var(--nx-primary-hover) !important;
-  color: var(--nx-on-primary) !important;
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):not(.page-shell-action--primary, .page-shell-action--danger, .page-shell-action--destructive):not(:disabled):not([aria-disabled="true"]):hover,
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button:not([data-leading-filter], [data-primary="true"], [data-command="delete"]):not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--nx-filter-panel) !important;
+  border-color: var(--nx-muted) !important;
+  color: var(--nx-text) !important;
 }
-#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .page-shell-action:is(:disabled, [aria-disabled="true"]) {
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .page-shell-action--primary:not(.page-shell-action--destructive):not(:disabled):not([aria-disabled="true"]),
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"]:not([data-leading-filter], [data-command="delete"]):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--nx-brand-accent) !important;
+  border-color: var(--nx-brand-accent) !important;
+  color: var(--nx-brand-ink) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .page-shell-action--primary:not(.page-shell-action--destructive):not(:disabled):not([aria-disabled="true"]):hover,
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"]:not([data-leading-filter], [data-command="delete"]):not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--nx-brand-accent-hover) !important;
+  border-color: var(--nx-brand-accent-hover) !important;
+  color: var(--nx-brand-ink) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action--danger, .page-shell-action--destructive):not(:disabled):not([aria-disabled="true"]),
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-command="delete"]:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--nx-bad) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action--danger, .page-shell-action--destructive):not(:disabled):not([aria-disabled="true"]):hover,
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-command="delete"]:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--nx-bad-bg) !important;
+  border-color: var(--nx-bad) !important;
+  color: var(--nx-bad) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):is(:disabled, [aria-disabled="true"]),
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button:not([data-leading-filter]):is(:disabled, [aria-disabled="true"]) {
   color: var(--nx-muted) !important;
+  background: transparent !important;
+  border-color: var(--nx-line) !important;
 }
-#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):focus-visible {
-  outline: 2px solid var(--nx-brand-focus);
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):focus-visible,
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button:not([data-leading-filter]):focus-visible {
+  outline: 2px solid var(--nx-action-focus);
   outline-offset: 1px;
 }
 

@@ -67,7 +67,7 @@
   background: transparent;
   box-shadow: none;
 }
-#root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button[data-primary="true"], .page-shell-action--primary):not([aria-disabled="true"]):not(:disabled) {
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"], .page-shell-action--primary):not([aria-disabled="true"]):not(:disabled) {
   border: 1px solid var(--nx-heading-accent) !important;
   border-radius: var(--nx-radius-control);
   box-shadow: none;
@@ -111,8 +111,25 @@
   color: var(--nx-heading-title);
   background: transparent;
 }
-#root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button, .page-shell-action):hover:not([aria-disabled="true"]):not(:disabled) {
-  border-color: var(--nx-brand-ink) !important;
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button, .page-shell-action):hover:not([aria-disabled="true"]):not(:disabled) {
+  border-color: var(--nx-muted) !important;
+}
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"], .page-shell-action--primary):hover:not([aria-disabled="true"]):not(:disabled) {
+  background: var(--nx-brand-accent-hover) !important;
+  border-color: var(--nx-brand-accent-hover) !important;
+  color: var(--nx-brand-ink) !important;
+}
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button, .page-shell-action):focus-visible {
+  outline: 2px solid var(--nx-action-focus) !important;
+  outline-offset: 1px;
+}
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-command="delete"], .page-shell-action--danger, .page-shell-action--destructive):not([aria-disabled="true"]):not(:disabled) {
+  color: var(--nx-bad) !important;
+}
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-command="delete"], .page-shell-action--danger, .page-shell-action--destructive):hover:not([aria-disabled="true"]):not(:disabled) {
+  color: var(--nx-bad) !important;
+  background: var(--nx-bad-bg) !important;
+  border-color: var(--nx-bad) !important;
 }
 #root .nx-page-heading__actions .heading-actions:has(.page-shell-bar) { width: 100%; }
 #root .nx-page-heading__actions .nx-action-bar-slot { max-width: 100%; }
