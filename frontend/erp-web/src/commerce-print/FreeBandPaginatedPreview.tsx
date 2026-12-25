@@ -64,7 +64,7 @@ export function FreeBandPaginatedPreview({ html, paper, numbering, runningHeader
     {pages?.some(page => page.includes('data-print-height-result="blocked"')) && <p role="status">Bazı etiketler için yeterli boşluk yok. Baskı Kontrolü’nden yerleşimi inceleyebilirsiniz.</p>}
     {pages === undefined && <p role="status">Sayfalar hazırlanıyor…</p>}
     {pages === null && <p role="status">{physical ? "Bir bölüm sayfaya sığmadı. Yazdırmadan önce düzeni veya kâğıt boyutunu değiştirin." : "Bu belge kesintisiz önizleniyor. Sayfa sonlarını PDF çıktısında görebilirsiniz."}</p>}
-    {pages !== undefined && <div className="nx-free-band-preview__scroll">
+    <div className="nx-free-band-preview__scroll">
       <iframe key={current} className="nx-free-band-preview__page" title="Belge baskı önizlemesi" sandbox="allow-same-origin"
         style={{ width: paper.widthMm + "mm", ...(pages ? { height: paper.heightMm + "mm" } : { minHeight: paper.heightMm + "mm" }) }}
         srcDoc={pages?.[current] ?? html} onLoad={event => {
@@ -88,6 +88,6 @@ export function FreeBandPaginatedPreview({ html, paper, numbering, runningHeader
             if (id.startsWith("nx-contents-bookmark-")) target?.scrollIntoView({ block: "nearest" });
           }
         }} />
-    </div>}
+    </div>
   </div>;
 }

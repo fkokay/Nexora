@@ -308,7 +308,8 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
   };
   const patch = (value: Partial<PrintTemplate>, group?: string) => dispatch({ type: "patch", value, group, track: layoutDesigner });
   const endTextEdit = () => dispatch({ type: "endGroup" });
-  const pageBandDesign = isSalesOrderDesign(outputTemplate.salesOrderDesign) && (outputTemplate.salesOrderDesign.pageBands
+  const pageBandDesign = isSalesOrderDesign(outputTemplate.salesOrderDesign) && (!outputTemplate.salesOrderDesign.rowsLayout && !outputTemplate.salesOrderDesign.verticalRows?.enabled
+    || outputTemplate.salesOrderDesign.pageBands
     || outputTemplate.salesOrderDesign.pageBreaks?.length
     || outputTemplate.salesOrderDesign.crossBands?.length
     || outputTemplate.salesOrderDesign.reportBands
@@ -326,12 +327,12 @@ function PrintDialog({ token, document: record, admin, onClose, designSession, o
       outputTemplate.salesOrderDesign?.fulfillmentDetail?.scope === "all" || row.remaining > 0)
     || outputTemplate.salesOrderDesign.verticalRows?.enabled && printableRecord.lines.length)
     ? outputTemplate.salesOrderDesign : null;
-  const physicalPreview = pageBandDesign && <FreeBandPaginatedPreview key={frameKey} html={html}
-    paper={pageBandDesign.paper ?? defaultPrintPaper} physical headerAlign={pageBandDesign.continuationHeader?.align}
-    numbering={pageBandDesign.pageNumbering}
-    runningFooter={runningFooterLayout(pageBandDesign.runningFooter, pageBandDesign.paper, pageBandDesign.pageNumbering)?.label}
-    runningHeader={continuationHeaderLabel(pageBandDesign.continuationHeader, pageBandDesign.repeatDocumentNumber ? printableRecord.code : "", pageBandDesign.paper)}
-    printFrame={layoutDesigner ? undefined : iframe} onPrintReady={() => setLoadedFrame(frameKey)} />;
+  const physicalPreview = (pageBandDesign || (record.kind === "sales-order" && !outputTemplate.salesOrderDesign)) ? <FreeBandPaginatedPreview key={frameKey} html={html}
+    paper={pageBandDesign?.paper ?? defaultPrintPaper} physical headerAlign={pageBandDesign?.continuationHeader?.align}
+    numbering={pageBandDesign?.pageNumbering}
+    runningFooter={runningFooterLayout(pageBandDesign?.runningFooter, pageBandDesign?.paper, pageBandDesign?.pageNumbering)?.label}
+    runningHeader={continuationHeaderLabel(pageBandDesign?.continuationHeader, pageBandDesign?.repeatDocumentNumber ? printableRecord.code : "", pageBandDesign?.paper)}
+    printFrame={layoutDesigner ? undefined : iframe} onPrintReady={() => setLoadedFrame(frameKey)} /> : null;
   const preview = physicalPreview ?? <iframe key={frameKey} ref={iframe} title="Belge baskı önizlemesi" sandbox="allow-same-origin allow-modals" srcDoc={html} onLoad={() => setLoadedFrame(frameKey)} />;
   const openDraft = (value: PrintTemplate | null) => { setSaveConflict(false); dispatch({ type: "open", draft: value }); };
   const startDesign = (value: PrintTemplate) => {

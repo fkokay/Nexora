@@ -332,3 +332,22 @@ it("prints placed page info on every physical page without repeating unrelated f
   expect(physical.querySelectorAll("[data-nx-placed-page-info]")).toHaveLength(3 * output.length);
   expect(source.body.innerHTML).toBe(original);
 });
+
+describe("standard order printable width", () => {
+  it.each([580, 740])("rejects only an overflowing standard order table (%s px)", width => {
+    measure({ header: 40, row: 30 });
+    const previous = vi.mocked(HTMLElement.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+      const bounds = previous.call(this);
+      if (this.matches("main")) return new DOMRect(0, 0, 794, bounds.height);
+      if (this.matches("table")) return new DOMRect(46, bounds.top, width, bounds.height);
+      return bounds;
+    });
+    const source = new DOMParser().parseFromString(
+      '<main><header>QA</header><table class="nx-standard-order-rows"><thead><tr><th>Tutar</th></tr></thead><tbody><tr><td class="num">1.234.567,89</td></tr></tbody></table></main>',
+      "text/html");
+    const pages = paginateFreeBandPreview(source, defaultPrintPaper, undefined, undefined, undefined, {});
+    if (width > 700) expect(pages).toBeNull();
+    else expect(pages?.join("")).toContain("1.234.567,89");
+  });
+});
