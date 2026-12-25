@@ -42,15 +42,15 @@ function companyAdmin(token: string) {
   } catch { return false; }
 }
 
-export function CommercePrintButton({ token, kind, data, company, canManage }: {
-  token: string; kind: PrintKind; data: unknown; company?: string; canManage?: boolean;
+export function CommercePrintButton({ token, kind, data, company, canManage, primary = false }: {
+  token: string; kind: PrintKind; data: unknown; company?: string; canManage?: boolean; primary?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const doc = useMemo(() => preparePrintableDocument(kind, data, company), [kind, data, company]);
   if (!doc) return null;
   const admin = canManage ?? companyAdmin(token);
   return <>
-    <button type="button" className="secondary nx-commerce-print-trigger" onClick={() => setOpen(true)}><Printer size={15} aria-hidden="true" /> Yazdır</button>
+    <button type="button" className={primary ? "primary page-shell-action page-shell-action--primary nx-commerce-print-trigger" : "secondary nx-commerce-print-trigger"} onClick={() => setOpen(true)}><Printer size={15} aria-hidden="true" /> Yazdır</button>
     {open && <PrintDialog key={JSON.stringify([token, kind, doc.code, admin])} token={token} document={doc} admin={admin} onClose={() => setOpen(false)} />}
   </>;
 }

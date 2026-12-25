@@ -752,19 +752,21 @@ html[data-theme='dark'] .auth-secure-note { border-color: #344256; color: #AAB6C
   .auth-company-card { max-width: 592px; margin: 0 auto; padding: 22px 18px; }
   .auth-company-list { max-height: none; }
 }
-@media (max-width: 680px) {
-  .auth-shell.auth-shell-split { min-height: 100vh; grid-template-columns: 1fr; }
-  .auth-story { min-height: auto; padding: 23px 22px 18px; }
-  .auth-wordmark { font-size: 21px; }
-  .auth-logo { width: 36px; height: 36px; font-size: 23px; }
-  .auth-brand-caption { margin-top: 7px; font-size: 7px; letter-spacing: 2px; }
-  .auth-story-copy { margin-top: 26px; }
-  .auth-story-copy h2 { font-size: 27px; }
-  .auth-story-copy>p:last-child { margin-top: 9px; font-size: 12px; }
-  .auth-feature-list, .auth-story blockquote, .auth-story-footer { display: none; }
-  .auth-entry { min-height: auto; padding: 66px 18px 28px; }
-  .auth-preferences { top: 14px; right: 18px; }
-  .auth-login-card { padding: 25px 22px 21px; }
-  .auth-card-brand { margin-bottom: 28px; }
+@media (max-width: 760px) {
+  .auth-shell.auth-shell-split { min-height: 100svh; grid-template-columns: minmax(0, 1fr); }
+  .auth-story { display: none; }
+  .auth-entry { min-height: 100svh; align-content: start; padding: 60px 16px 20px; }
+  .auth-preferences { top: 12px; right: 16px; }
+  .auth-login-card { min-width: 0; padding: 22px 20px 18px; }
+  .auth-card-brand { margin-bottom: 18px; }
+  .auth-card-brand .auth-wordmark { font-size: 23px; }
+  .auth-card-brand .auth-logo { width: 34px; height: 34px; font-size: 21px; }
+  .auth-card-brand .auth-brand-caption { margin-top: 6px; font-size: 7px; letter-spacing: 1.5px; }
+  .auth-card-heading { margin-bottom: 16px; }
   .auth-login-card h1 { font-size: 22px; }
+  .auth-login-form { gap: 12px; }
+  .auth-form-options { flex-wrap: wrap; }
+  .auth-help-text { text-align: start; }
+  .auth-secure-note { margin-top: 18px; padding-top: 12px; }
+  .auth-shell .auth-login-form .auth-input-wrap input { font-size: 16px; }
 }

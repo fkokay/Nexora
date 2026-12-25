@@ -169,9 +169,9 @@ function RecordTitle({ title, crumbs, summary, toolbar }: { title: string; crumb
  * başlığıyla bu öğeleri gösterir; `moreMenuHidden` `Diğer` kısmını kaldırır, taşanlar kalır. `menu` verilmişken ve "⋯"
  * çiziliyken kabuk kendi görünümünün Alt+İ'sini üstlenir (`claimMoreMenu`); arka plandaki görünümün kabuğu yanıt vermez.
  */
-export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", listTitle = false, menu, moreMenuHidden = false, groupedWorkspaceMenu, barAnchor, headerContent, renderBody, toolbarLayoutKey }: {
+export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", listTitle = false, menu, moreMenuHidden = false, groupedWorkspaceMenu, barAnchor, headerContent, headingActions, renderBody, toolbarLayoutKey }: {
   title: string; crumbs: string[]; count?: number | null; titleAside?: ReactNode; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; summary?: ReactNode; footer?: ReactNode; children?: ReactNode;
-  headerContent?: ReactNode; renderBody?: (toolbar: ReactNode) => ReactNode; toolbarLayoutKey?: string;
+  headerContent?: ReactNode; headingActions?: ReactNode; renderBody?: (toolbar: ReactNode) => ReactNode; toolbarLayoutKey?: string;
   variant?: "list" | "record"; listTitle?: boolean; menu?: ShellMenuItem[]; moreMenuHidden?: boolean; groupedWorkspaceMenu?: "customers" | "inventory-stock";
   /** Çubuğun hemen önüne konan görünmez işaret (Studio tuvali: sayfanın komut çubuğu bileşeni; işaret sonraki öğeyi seçer). */
   barAnchor?: ReactNode;
@@ -296,7 +296,7 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
     {variant === "record"
       ? <RecordTitle title={title} crumbs={crumbs} summary={summary} toolbar={toolbar} />
       : <ListPageHeader listTitle={listTitle} title={title} count={count} titleAside={titleAside} fallbackCrumbs={crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined} shellSlotBelow>
-          {renderBody ? headerContent : toolbar}
+          {headingActions}{renderBody ? headerContent : toolbar}
         </ListPageHeader>}
     {head}
     <div className="page-shell-body">{renderBody ? renderBody(toolbar) : children}</div>

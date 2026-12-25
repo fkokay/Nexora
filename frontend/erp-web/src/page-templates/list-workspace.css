@@ -62,6 +62,10 @@
   border-radius: inherit;
   pointer-events: none;
 }
+/* Customer actions need more room at mid-size desktop widths. Keep the full filter rail on larger screens. */
+#root .app-shell .tenant-custom-page[data-flat-standard-list="customers"] .list-workspace[data-filters-open="true"] {
+  --list-workspace-filter-width: clamp(250px, calc(100% - 790px), 350px);
+}
 .list-workspace[data-filters-open="false"] {
   --list-workspace-results-start-corner: var(--list-workspace-inner-corner);
   grid-template-columns: minmax(0, 1fr);
@@ -223,6 +227,17 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
 }
 .list-workspace[data-full-width-toolbar] > .list-workspace-filters { border-start-start-radius: 0; }
 .list-workspace-commands .page-shell-bar { flex: 1 1 0; min-width: 0; }
+/* The leading groups can scroll at narrow pane widths; the More/Delete lane must stay visible. */
+.list-workspace-commands > .page-shell-bar > .page-shell-bar-left {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding-block: 2px;
+  margin-block: -2px;
+}
+.list-workspace-commands > .page-shell-bar > .page-shell-bar-right { flex: 0 0 auto; }
 /* The divider is on the same X as the selection column below, not next to the icon itself. */
 #root .app-shell .list-workspace .list-workspace-commands:has(.list-workspace-filter-lane),
 #root .app-shell .list-workspace .nx-action-bar__commands:has(> .list-workspace-filter-lane) { padding-inline-start: 0; }

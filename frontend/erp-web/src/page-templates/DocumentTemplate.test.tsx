@@ -213,15 +213,15 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect(screen.getByRole("button", { name: "Stok (satır 1)" }).textContent).toBe("ZYT-01 · ZYT-01 adı");
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
     // Arama alanının etiketi yalnız bir kez çizilir (dış etiket); iç denetim erişilebilir adı aria-label ile alır.
-    expect(screen.getAllByText(/^Cari/)).toHaveLength(1);
-    expect(screen.getByLabelText("Cari")).toBeTruthy();
+    expect(screen.getAllByText(/^Müşteri Ünvanı/)).toHaveLength(1);
+    expect(screen.getByLabelText("Müşteri Ünvanı")).toBeTruthy();
     expect(within(grid()).queryByText("Sevk edilen")).toBeNull();
   });
 
   it("cari ve stok seçimlerini ayrı pencerelerde açar; Escape kaydetmeden odağı geri taşır", async () => {
     show();
     await screen.findByText(/SO-7/, undefined, T);
-    const customer = screen.getByRole("button", { name: "Cari" });
+    const customer = screen.getByRole("button", { name: "Müşteri Ünvanı" });
     expect(customer.getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.click(customer);
     const popup = screen.getByRole("dialog", { name: "Cari seç" });
@@ -344,7 +344,7 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
         enteredCurrencyCode: "TRY", exchangeRate: lastRate })) });
     show({ orderId: null });
     await screen.findByText("Yeni sipariş", undefined, T);
-    await pickFromPopup("Cari", "Akdeniz", /Akdeniz Gıda/);
+    await pickFromPopup("Müşteri Ünvanı", "Akdeniz", /Akdeniz Gıda/);
     expect(screen.getByText(/Sipariş para birimi: EUR/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
     await pickFromPopup("Stok (satır 1)", "UN", /UN-07/);
@@ -390,7 +390,7 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect(screen.getByText(/Stok döviziyle ön hesap \(TRY\)/)).toBeTruthy();
     expect(calls.some((call) => call.url === "/api/sales/orders/preview")).toBe(false);
     previewReplies = async (body) => ({ ...previewOf(body, 50), currencyCode: "EUR" });
-    await pickFromPopup("Cari", "Akdeniz", /Akdeniz Gıda/);
+    await pickFromPopup("Müşteri Ünvanı", "Akdeniz", /Akdeniz Gıda/);
     await waitFor(() => expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("120,00 EUR"), T);
     expect(screen.queryByText(/Stok döviziyle ön hesap/)).toBeNull();
     expect(calls.some((call) => call.url === "/api/sales/orders" && call.method === "POST")).toBe(false);
