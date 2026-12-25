@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "../../list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { Download, Plus } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
@@ -110,7 +111,7 @@ export default function ContractRegister(props: Props) {
   const records = props.result?.items ?? [];
   const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
   const refresh = { id: "refresh", label: tx("Yenile"), kind: "normal" as const, run: props.onRefresh };
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [resetRevision, setResetRevision] = useState(0);
   const filtersId = useId();
   const detailsId = useId();

@@ -9,7 +9,7 @@ import { useFillHeight } from "./useFillHeight";
 import { WorkspaceFilterGlyph } from "../list-page/WorkspaceFilterGlyph";
 import { filterCountDescription } from "../list-page/FilterCountBadge";
 import { FilterResetButton } from "../list-page/FilterResetButton";
-import { workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
+import { initialOptionalListFiltersOpen, workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
 import { InlineListMetricContext } from "../custom-page/MetricCard";
 import { deliveryFilterChips, drawsSomething, hasSinglePurchaseReturnIndicator, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
@@ -115,7 +115,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     }) : [];
   const reset = hasSidebarFilters ? filterReset?.(sidebarInputIds, metricFilters.map((item) => String(item.props?.filterInput))) : undefined;
   const [filtersOpen, setFiltersOpen] = useState(() => filtersRequired || sidebarInputIds.some((id) => inputById.get(id)?.props?.required === true)
-    || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
+    || initialOptionalListFiltersOpen());
   const showDetail = !workspace && !!detail && detailOpen;
   const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
   const footerRefresh = workspace && !treeView ? actions.find((action) => action.command === "refresh") : undefined;

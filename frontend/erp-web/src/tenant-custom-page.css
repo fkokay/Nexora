@@ -734,12 +734,6 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
   gap: 4px;
 }
 
-@media (max-width: 879px) {
-  #root .app-shell [data-attendance-filters] .list-workspace-filters {
-    max-height: min(380px, 55dvh);
-  }
-}
-
 /* İzin Talepleri standardı: a single full-width column of labeled, equal-height controls. */
 #root .app-shell [data-hr-leave-filters] .list-workspace-filters [data-component="suzgecSecimleri"] :is(
   .tenant-page-form-card, .tenant-page-form-card-grid, .tenant-page-form-card-cell, .tenant-page-input, .erp-date-input, .searchable-record-trigger
@@ -760,11 +754,6 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
   inline-size: 100%;
   block-size: 36px;
   min-block-size: 36px;
-}
-@media (max-width: 879px) {
-  #root .app-shell [data-hr-leave-filters] .list-workspace-filters {
-    max-height: min(420px, 58dvh);
-  }
 }
 /* Maliyet analizi: keep the required date inputs aligned in the existing filter panel. */
 #root .app-shell [data-cost-variance-filters] .list-workspace-filters [data-component="parametreler"]

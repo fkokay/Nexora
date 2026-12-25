@@ -297,6 +297,6 @@ html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(
 /* The phone shell docks navigation at the bottom; keep the native footer above that rail. */
 @media (max-width: 760px) {
   .is-depreciation-report .nx-report-results {
-    block-size: max(320px, calc(var(--list-workspace-height, calc(100dvh - 325px)) - 68px - env(safe-area-inset-bottom, 0px)));
+    block-size: max(320px, var(--list-workspace-height, calc(100dvh - 393px - env(safe-area-inset-bottom, 0px))));
   }
 }

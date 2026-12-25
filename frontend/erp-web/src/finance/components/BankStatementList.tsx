@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "../../list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { useId, useState } from "react";
 import type { BankStatement, BuiltInScreenLayoutField } from "../../erp-types";
@@ -149,7 +150,7 @@ export function BankStatementList({
   onExport,
 }: Props) {
   const filtersId = useId();
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [resetVersion, setResetVersion] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);

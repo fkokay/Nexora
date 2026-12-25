@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "../list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "../list-page/FilterCountBadge";
 import { useId, useRef, useState } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../AdvancedDataGrid";
@@ -72,7 +73,7 @@ export default function BudgetPlanList({
   money,
 }: Props) {
   const filtersId = useId();
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [resetVersion, setResetVersion] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const gridExportRef = useRef<GridExportActions | null>(null);

@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -239,7 +240,7 @@ export default function GeneralLedgerPage({
   // list-v2: status chips of the three client-side lists ("" = all).
   const [transferStatus, setTransferStatus] = useState("");
   // list-v2: the page toolbar hosts the visible list's own tools (columns, export…).
-  const [transferFiltersOpen, setTransferFiltersOpen] = useState(true);
+  const [transferFiltersOpen, setTransferFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [transferGridEpoch, setTransferGridEpoch] = useState(0);
   const [listToolsSlot, setListToolsSlot] = useState<HTMLDivElement | null>(
     null,

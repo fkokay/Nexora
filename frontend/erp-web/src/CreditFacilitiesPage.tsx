@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import { useEffect, useRef, useState } from "react";
 import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
 import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsSlot";
@@ -122,7 +123,7 @@ export default function CreditFacilitiesPage({
   onNavigate?: (page: string, label?: string) => void;
 }) {
   const admin = role === "TenantAdmin";
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [facilities, setFacilities] = useState<Facility[]>([]),
     [accounts, setAccounts] = useState<Account[]>([]),
     [loading, setLoading] = useState(true),

@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
 import { ShieldCheck } from "lucide-react";
@@ -98,7 +99,7 @@ export default function PaymentInstrumentsPage({
   const [events, setEvents] = useState<InstrumentEvent[] | null>(null),
     [eventsLoading, setEventsLoading] = useState(false),
     [eventsError, setEventsError] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
   const [tabCounts, setTabCounts] = useState<Partial<Record<Direction, number>>>({}),
     [statusCounts, setStatusCounts] = useState<Partial<Record<Status, number>> | undefined>();
@@ -605,6 +606,7 @@ export default function PaymentInstrumentsPage({
     more: actionCommands(opened),
   };
   const filters = {
+    count: Number(filter !== "All") + Number(kindFilter !== "All"),
     id: "payment-instruments-filters",
     label: "Filtre",
     open: filtersOpen,

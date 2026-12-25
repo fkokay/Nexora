@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import "./custom-page/data-table-grid.css";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import AdvancedDataGrid from "./AdvancedDataGrid";
@@ -459,7 +460,7 @@ export default function ManufacturingPage({
     [recipePage, setRecipePage] = useState(1);
   const [workCenterToolsSlot, setWorkCenterToolsSlot] =
     useState<HTMLDivElement | null>(null);
-  const [workCenterFiltersOpen, setWorkCenterFiltersOpen] = useState(true);
+  const [workCenterFiltersOpen, setWorkCenterFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [orderToolsSlot, setOrderToolsSlot] = useState<HTMLDivElement | null>(
     null,
   );
