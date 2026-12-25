@@ -3645,6 +3645,80 @@ html[data-theme="dark"] #root .module-launcher-main.launcher-dashboard.is-custom
 #root .module-launcher-main.launcher-dashboard.has-custom-layout { grid-auto-rows: 18px; grid-auto-flow: row dense; }
 #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) [data-dashboard-widget] { min-height: 0; overflow: auto; }
 #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) .launcher-center-hero { overflow: auto; }
+
+#root .launcher-dashboard-edit-toolbar > .launcher-dashboard-mobile-hint { display: none; }
+
+/* Responsive dashboard display keeps desktop coordinates in storage, not in mobile tracks. */
+@media (max-width: 1050px) {
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    grid-auto-flow: row;
+    align-content: start;
+  }
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) [data-dashboard-widget] {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    min-height: auto;
+    height: auto;
+    overflow: visible;
+  }
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) [data-dashboard-widget]:is([data-dashboard-widget="hero"], [data-dashboard-widget="metrics"], [data-dashboard-widget="assistant"]) {
+    grid-column: 1 / -1 !important;
+  }
+}
+@media (max-width: 650px) {
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout,
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    grid-auto-flow: row;
+    align-content: start;
+  }
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout [data-dashboard-widget],
+  #root .module-launcher-main.launcher-dashboard.has-custom-layout:not(.is-customizing) [data-dashboard-widget] {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+    min-height: auto;
+    height: auto;
+    overflow: visible;
+  }
+  #root .module-launcher-main.launcher-dashboard.is-customizing [data-dashboard-widget] {
+    touch-action: pan-y;
+    cursor: default;
+  }
+  #root .module-launcher-main.launcher-dashboard.is-customizing [data-dashboard-widget]::after { display: none; }
+  #root .launcher-dashboard-edit-toolbar > .launcher-dashboard-desktop-hint { display: none; }
+  #root .launcher-dashboard-edit-toolbar > .launcher-dashboard-mobile-hint { display: block; }
+  #root .launcher-dashboard-edit-toolbar { grid-row: auto; }
+  #root .launcher-dashboard-edit-toolbar > div { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+}
+
+/* Full values have priority over the decorative sparkline. */
+#root .launcher-metric {
+  container-type: inline-size;
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+#root .launcher-metric > span:nth-child(2) {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#root .launcher-metric > strong,
+#root .launcher-metric:first-child > strong {
+  padding-right: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(14px, 15cqi, 22px);
+  line-height: 1.2;
+}
+#root .metric-sparkline { display: none; }
+@container (min-width: 280px) {
+  #root .launcher-metric:first-child > span:nth-child(2) { padding-right: 72px; }
+  #root .metric-sparkline { display: block; top: 12px; bottom: auto; }
+}
+
 #root .launcher-notifications.is-collapsed { min-height: 0; height: auto; align-self: start; overflow: hidden; padding-block: 10px; }
 #root .launcher-notifications.is-collapsed > header { padding-bottom: 0; border-bottom: 0; }
 #root .launcher-notifications.is-collapsed .launcher-notifications-collapse { margin: -2px; }
