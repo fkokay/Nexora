@@ -90,6 +90,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   initialColumnWidths?: number[];
   /** Tenant layout defaults for frozen columns, keyed by source column index. */
   initialPinned?: Record<number, "left" | "right">;
+  /** Keep the first identity column visible only when sufficient scrolling space remains. */
+  responsiveIdentityColumn?: number;
   /** Columns hidden until the viewer shows them from the column chooser (list `optionalColumns`); a saved choice wins. */
   initialHidden?: number[];
   newlyHiddenDefaults?: {
@@ -630,6 +632,7 @@ export default function AdvancedDataGrid({
   settingsOwner,
   initialColumnWidths,
   initialPinned,
+  responsiveIdentityColumn,
   initialHidden,
   newlyHiddenDefaults,
   minimumColumnWidths,
@@ -793,17 +796,18 @@ export default function AdvancedDataGrid({
   const importInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sizeColumnsToFrame = Boolean(((workspaceSettings || (pageToolsRef && fillColumns)) && selectable) || (embedded && (compactDetail || stretchDocumentColumns)));
+  const measureGridViewport = sizeColumnsToFrame || responsiveIdentityColumn !== undefined;
   const [gridViewportWidth, setGridViewportWidth] = useState(0);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (!sizeColumnsToFrame || !scroll) return;
+    if (!measureGridViewport || !scroll) return;
     const measure = () => setGridViewportWidth(scroll.clientWidth);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(scroll);
     return () => observer.disconnect();
-  }, [sizeColumnsToFrame]);
+  }, [measureGridViewport]);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [footerColumns, setFooterColumns] = useState(false);
   const [clientSettingsHost, setClientSettingsHost] = useState<HTMLDivElement | null>(null);
@@ -1275,10 +1279,20 @@ export default function AdvancedDataGrid({
         160,
     ),
   );
+  const configuredPin = (index: number) => settings.pinned[index] ?? initialPinned?.[index];
+  const identityDefault = responsiveIdentityColumn !== undefined
+    && visibleColumns[0] === responsiveIdentityColumn
+    && visibleColumns.every(index => index === responsiveIdentityColumn || configuredPin(index) !== "left")
+    && gridViewportWidth >= 480
+    && gridViewportWidth - widths[responsiveIdentityColumn] - selectColumns * selectColumnWidth
+      - visibleColumns.filter(index => index === utilityColumn || configuredPin(index) === "right")
+        .reduce((sum, index) => sum + widths[index], 0) >= 240;
   function pinnedSide(index: number): "left" | "right" | undefined {
     if (index === utilityColumn) return "right";
-    const side = settings.pinned[index] ?? initialPinned?.[index];
-    return side === "left" || side === "right" ? side : undefined;
+    const side = configuredPin(index);
+    if (side === "left" || side === "right") return side;
+    if (side === "none") return undefined;
+    return identityDefault && index === responsiveIdentityColumn ? "left" : undefined;
   }
   // A 100% table stretches even a width/maxWidth-constrained checkbox column. Put spare pixels in
   // data columns explicitly, leaving the selection and row-action columns fixed. Use those same
@@ -1434,7 +1448,7 @@ export default function AdvancedDataGrid({
     setSettings((current) => {
       const pinned = { ...current.pinned };
       if (value) pinned[index] = value;
-      else if (initialPinned?.[index]) pinned[index] = "none";
+      else if (initialPinned?.[index] || index === responsiveIdentityColumn) pinned[index] = "none";
       else delete pinned[index];
       return { ...current, pinned };
     });

@@ -83,6 +83,30 @@ describe("standard ERP grid", () => {
     } finally { width.mockRestore(); }
   });
 
+  it("pins the default identity only with space to scroll and preserves an explicit unpin", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("advanced-grid-scroll") ? 800 : 0;
+    });
+    try {
+      const first = render(<AdvancedDataGrid gridId="responsive-identity" workspaceSettings selectable responsiveIdentityColumn={0}>{headers}{rows}</AdvancedDataGrid>);
+      expect(screen.getByRole("columnheader", { name: "Kod" }).style.left).toBe("48px");
+      first.unmount();
+      localStorage.setItem("nexora.grid.responsive-identity", JSON.stringify({pinned:{0:"none"},widths:{0:208}}));
+      const second = render(<AdvancedDataGrid gridId="responsive-identity" workspaceSettings selectable responsiveIdentityColumn={0}>{headers}{rows}</AdvancedDataGrid>);
+      expect(screen.getByRole("columnheader", { name: "Kod" }).style.left).toBe("");
+      expect(JSON.parse(localStorage.getItem("nexora.grid.responsive-identity")!).widths[0]).toBe(208);
+      second.unmount();
+      localStorage.setItem("nexora.grid.responsive-other-pin", JSON.stringify({pinned:{1:"left"}}));
+      const third = render(<AdvancedDataGrid gridId="responsive-other-pin" workspaceSettings selectable responsiveIdentityColumn={0}>{headers}{rows}</AdvancedDataGrid>);
+      expect(screen.getByRole("columnheader", { name: "Kod" }).style.left).toBe("");
+      expect(screen.getByRole("columnheader", { name: "Departman" }).style.left).toBe("48px");
+      third.unmount();
+      width.mockImplementation(function (this: HTMLElement) { return this.classList.contains("advanced-grid-scroll") ? 390 : 0; });
+      render(<AdvancedDataGrid gridId="responsive-identity-narrow" workspaceSettings selectable responsiveIdentityColumn={0}>{headers}{rows}</AdvancedDataGrid>);
+      expect(screen.getByRole("columnheader", { name: "Kod" }).style.left).toBe("");
+    } finally { width.mockRestore(); }
+  });
+
   it("shows and removes actual active rules, resetting the remote page without clearing global search", () => {
     const onQueryChange = vi.fn();
     const { container } = render(<AdvancedDataGrid aria-label="Sunucu kayıtları" serverData={{

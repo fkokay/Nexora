@@ -165,6 +165,7 @@ export default function BudgetPlanList({
         <div className="customer-table-wrap tenant-page-data-grid-wrap">
           <AdvancedDataGrid key={resetVersion} gridId="studio-finance-budget-plans-v2"
             {...screenViewGridDefaults(FIELDS, field => WIDTHS[field.key])}
+            responsiveIdentityColumn={0}
             className="customer-table quote-table" aria-label="Bütçe senaryoları"
             settingsOwner={sessionPreferenceOwner(token)} workspaceSettings fillColumns
             hideSearch hideFilters hidePivot hideExport hideExportCommand

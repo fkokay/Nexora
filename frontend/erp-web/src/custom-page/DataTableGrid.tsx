@@ -422,6 +422,7 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
               <AdvancedDataGrid key={gridSettingsOwner ?? gridId} className="customer-table tenant-page-grid-table" gridId={gridId} settingsOwner={gridSettingsOwner} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionWidth === null ? columnWidths : [...columnWidths, actionWidth]} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 newlyHiddenDefaults={migratedHiddenDefaults}
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
+                responsiveIdentityColumn={listWorkspace && gridId === "custom-page.@customers.liste" ? visible.findIndex(column => column.code === "code") : undefined}
                 externalPagination={!!paging || workspaceTable === "detail"} hideFooter={gridFooterHidden} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable={workspaceTable !== "detail"}
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export || !!dockWorkspaceExcel} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
                 dockedExcel={workspaceExcelHost && tools.export && dockWorkspaceExcel?.allowed ? {

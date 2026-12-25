@@ -197,7 +197,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
           <div className="customer-table-wrap tenant-page-data-grid-wrap" inert={loading || undefined}>
             <AdvancedDataGrid key={resetRevision} gridId={"inventory-report-" + kind} settingsOwner={sessionPreferenceOwner(token)}
               className="customer-table tenant-page-grid-table" aria-label={t("Rapor kayıtları", "Report records")}
-              initialColumnWidths={widths}
+              initialColumnWidths={widths} responsiveIdentityColumn={kind === "transfer" ? 0 : undefined}
               enableRowSelection={false} fillColumns workspaceSettings hideSearch hideFilters hidePivot hideExport hideExportCommand
               clientWorkspaceFooter={{ loading,
                 refresh: { id: "refresh", kind: "normal", label: t("Yenile", "Refresh"), run: refresh, disabled: !requiredDatesPresent },
