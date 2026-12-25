@@ -307,6 +307,13 @@ export default function TenantOperationalSettingsPage({
   ];
   return (
     <div className="page-content company-settings-page tenant-operational-settings-page">
+      <TenantSettingsHeader
+        tenant={tenant}
+        loading={loading}
+        busy={Boolean(busy)}
+        onNavigate={onNavigate}
+        onRefresh={() => void load()}
+      />
       <div className="tenant-settings-workbench">
         <TenantSettingsNavigation
           items={settingItems}
@@ -314,13 +321,6 @@ export default function TenantOperationalSettingsPage({
           onSelect={setActiveSetting}
         />
         <div className="tenant-settings-detail" aria-live="polite">
-          <TenantSettingsHeader
-            tenant={tenant}
-            loading={loading}
-            busy={Boolean(busy)}
-            onNavigate={onNavigate}
-            onRefresh={() => void load()}
-          />
           {!isAdmin && (
             <div className="boundary-note">
               <ShieldCheck size={17} />
@@ -334,7 +334,7 @@ export default function TenantOperationalSettingsPage({
             <section className="panel company-setting-card company-identity-card">
               <div className="panel-heading">
                 <div>
-                  <h3>Firma profili</h3>
+                  <h2>Firma profili</h2>
                   <p>
                     Ticari unvan ve vergi kimliği. Bu kayıt yalnızca açık olan
                     firmaya bağlanır.
@@ -526,9 +526,9 @@ export default function TenantOperationalSettingsPage({
             <section className="panel company-setting-card">
               <div className="panel-heading">
                 <div>
-                  <h3>
+                  <h2>
                     <Warehouse size={17} /> Stok politikası
-                  </h3>
+                  </h2>
                   <p>
                     Stok çıkışı, sevkiyat, üretim sarfı ve depo transferlerinde
                     uygulanır.
@@ -607,9 +607,9 @@ export default function TenantOperationalSettingsPage({
             <section className="panel company-setting-card">
               <div className="panel-heading">
                 <div>
-                  <h3>
+                  <h2>
                     <CircleDollarSign size={17} /> Finans ve para birimi
-                  </h3>
+                  </h2>
                   <p>
                     Yeni finansal kayıtlarda kullanılacak firmanın baz para
                     birimi.
@@ -695,9 +695,9 @@ export default function TenantOperationalSettingsPage({
             <section className="panel company-setting-card">
               <div className="panel-heading">
                 <div>
-                  <h3>
+                  <h2>
                     <ShieldCheck size={17} /> Denetim kayıtları
-                  </h3>
+                  </h2>
                   <p>
                     Bu firmaya ait değiştirilemez işlem kayıtlarının saklama
                     süresi.

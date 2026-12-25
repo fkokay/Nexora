@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { resolve } from "node:path";
 const repo=resolve(process.cwd(),"../..");
 export const keys=['customers','sales-quotes','hr-leave-requests','hr-attendance'];
-const catalogs={'customers':'customers','sales-quotes':'salesQuotes','hr-leave-requests':'hrLeaveRequests','hr-attendance':'hrAttendance'};
+const catalogs={'customers':'customers','sales-quotes':'salesQuotes','hr-leave-requests':'hrLeaveRequests','hr-attendance':'hrAttendance','fixed-asset-depreciation-report':'fixedAssetDepreciationReport'};
 export const urls={'customers':'/api/customers','sales-quotes':'/api/sales/quotes','hr-leave-requests':'/api/hr/leave-requests','hr-attendance':'/api/hr/attendance'};
 const e1='44444444-0000-0000-0000-000000000001';
 const customer={id:'22222222-0000-0000-0000-000000000001',code:'QA-1001',name:'QA Cari',type:'Both',isActive:true,createdAt:'2026-01-01T00:00:00Z',rowVersion:'qa1',groupName:'QA',currencyCode:'TRY',riskLimit:250000,paymentTermDays:30,customFields:{},isEInvoiceRegistered:false};
@@ -13,6 +13,11 @@ const rows={'customers':customer,'sales-quotes':quote,'hr-leave-requests':leave,
 const employee={id:e1,personnelCode:'QA-1',fullName:'QA Personel',department:'QA',status:'Active',rowVersion:'qa'};
 export function mockApi(key,url){
  const u=new URL(url),p=u.pathname;
+ if(p==="/api/manufacturing/boms/qa/document")return {recipe:{id:"qa",code:"QA-REC",name:"QA Recipe",productStockItemId:"qa-stock",productName:"QA Stock",outputQuantity:1,isActive:true,rowVersion:"qa",lines:[],operations:[]},activity:[]};
+ if(p==="/api/manufacturing/work-centers/")return [];
+ if(p==="/api/tenant-company-profile/")return {legalName:"QA Firma",taxOffice:"QA",taxNumber:"1234567890"};
+ if(p==="/api/stock/items/")return {items:[{id:"qa-stock",code:"QA-STOCK",name:"QA Stock",isActive:true}],page:1,pageSize:50,totalCount:1};
+
  if(p==="/api/location-definitions/admin")return {provinces:[{id:6,name:"Ankara",isActive:true},{id:34,name:"İstanbul",isActive:true},...Array.from({length:79},(_,i)=>({id:100+i,name:"QA İl "+String(i+1).padStart(2,"0"),isActive:true}))],districts:[...Array.from({length:40},(_,i)=>({id:1+i,provinceId:6,name:"QA İlçe "+String(i+1).padStart(2,"0"),isActive:i%4!==0})),{id:81,provinceId:34,name:"Kadıköy",isActive:true}]};
  if(p==="/api/screen-views/customer-districts/active")return {fields:[]};
  if(p.startsWith("/api/screen-views/"))return {fields:[]};

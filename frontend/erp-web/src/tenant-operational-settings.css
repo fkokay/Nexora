@@ -37,7 +37,8 @@
 .tenant-settings-detail { min-width: 0; }
 .tenant-settings-detail>.panel { padding: 22px; border-color: #dce5ef; border-radius: 11px; box-shadow: 0 4px 16px #1c35500a; }
 .tenant-settings-detail .panel-heading { padding-bottom: 15px; border-bottom: 1px solid #e8edf4; }
-.tenant-settings-detail .panel-heading h3 { color: #1f3556; }
+.tenant-settings-detail .panel-heading :is(h2, h3) { color: var(--nx-text); }
+#root .app-shell .tenant-operational-settings-page .company-setting-card .panel-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: var(--nx-font); font-size: 16px !important; font-weight: 650; }
 .tenant-settings-detail input:not([type=checkbox]) { min-height: 36px; border-radius: 5px; }
 .stock-policy-state {
   display: flex;

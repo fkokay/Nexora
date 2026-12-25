@@ -107,7 +107,8 @@
 .list-card-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .list-card-title { overflow: hidden; text-overflow: ellipsis; }
 .list-card-sub { font-size: 12px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; }
-.list-card-amount { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.list-card-label { font-size: 11px; font-weight: 500; color: var(--nx-muted); overflow-wrap: anywhere; }
+.list-card-amount { display: grid; gap: 2px; min-width: 0; max-width: 116px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
 .list-skeleton { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 320px; }
 .list-skeleton-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .list-skeleton-row { height: 32px; border-radius: 6px; background: linear-gradient(90deg, rgb(0 0 0 / 5%), rgb(0 0 0 / 10%), rgb(0 0 0 / 5%)); background-size: 200% 100%; animation: list-skeleton-pulse 1.4s ease-in-out infinite; }

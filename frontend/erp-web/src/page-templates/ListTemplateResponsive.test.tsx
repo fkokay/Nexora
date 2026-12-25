@@ -96,7 +96,8 @@ describe('liste kalıbı kutu genişliği', () => {
     expect(container.querySelector('table')).toBeNull();
     const card = container.querySelector('.list-card') as HTMLElement;
     expect(card.querySelector('.list-card-title')!.textContent).toBe('Ayşe Ltd');
-    expect([...card.querySelectorAll('.list-card-sub')].map((node) => node.textContent)).toEqual(['Ankara', 'A']);
+    expect([...card.querySelectorAll('.list-card-sub')].map((node) => node.textContent)).toEqual(['Şehir: Ankara', 'Tür: A']);
+    expect(card.querySelector('.list-card-amount .list-card-label')!.textContent).toBe('Tutar');
     expect(card.querySelector('.list-card-amount')!.textContent).toContain('1');
     expect(within(card).getByRole('button', { name: 'Satır işlemleri' })).toBeTruthy();
   });

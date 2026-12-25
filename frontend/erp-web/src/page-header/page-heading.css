@@ -29,9 +29,11 @@
 #root .nx-page-heading .nx-page-heading__title h1 {
   margin: 0;
   color: var(--nx-heading-title);
-  font-size: 20px !important;
-  font-weight: 650 !important;
-  line-height: 1.25;
+  font-family: var(--nx-font) !important;
+  font-size: var(--nx-list-heading-size) !important;
+  font-weight: var(--nx-list-heading-weight) !important;
+  line-height: var(--nx-list-heading-line-height);
+  letter-spacing: normal;
   overflow-wrap: anywhere;
 }
 /* Opt in at the top-level list heading, never at document titles or internal section headings. */

@@ -32,11 +32,13 @@
 #root .app-shell .nx-settings-section-heading h2 {
   margin: 0;
   color: var(--settings-ink);
-  font-size: clamp(25px, 2.23vw, 37px) !important;
-  font-weight: 750 !important;
-  letter-spacing: -.022em;
-  line-height: 1.19;
+  font-family: var(--nx-font) !important;
+  font-size: var(--nx-list-heading-size) !important;
+  font-weight: var(--nx-list-heading-weight) !important;
+  letter-spacing: normal;
+  line-height: var(--nx-list-heading-line-height);
 }
+#root .app-shell .nx-settings-section-heading h2 { font-size: 16px !important; }
 #root .app-shell .nx-settings-layout > .nx-settings-heading p,
 #root .app-shell .nx-settings-section-heading p {
   margin: 5px 0 0;

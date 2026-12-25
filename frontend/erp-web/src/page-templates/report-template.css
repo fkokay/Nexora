@@ -95,9 +95,6 @@
 }
 
 /* Exact standard Amortisman raporu variant. Other inline reports retain their layout. */
-#root .is-depreciation-report-page .nx-page-heading .nx-page-heading__title h1 {
-  font-size: clamp(24px, 2.05vw, 33px) !important; line-height: 1.18; color: var(--nx-text);
-}
 .is-depreciation-report { --nx-depreciation-canvas: #f4f7f9; }
 html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(--nx-canvas); }
 .is-depreciation-report .nx-report-filters {
@@ -204,7 +201,7 @@ html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(
   border-radius: var(--nx-radius-card, 10px);
 }
 .is-depreciation-report .nx-report-results-heading { flex: 0 0 auto; margin: 0; padding: 11px 16px; border-bottom: 1px solid var(--nx-line); }
-.is-depreciation-report .nx-report-results-heading h2 { font-size: clamp(18px, 1.6vw, 24px); }
+.is-depreciation-report .nx-report-results-heading h2 { font-size: 16px; }
 .is-depreciation-report .nx-report-empty {
   flex: 1 1 auto; min-block-size: 0; flex-direction: column; justify-content: center; padding: 28px 16px;
   border: 0; border-radius: 0; text-align: center; gap: 11px; background: transparent;

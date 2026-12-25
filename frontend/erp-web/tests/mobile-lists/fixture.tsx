@@ -8,6 +8,12 @@ import {ActionBar} from "../../src/action-bar/ActionBar";
 import {ActionBarSlotProvider} from "../../src/action-bar/ActionBarSlot";
 import {KeepAliveViews} from "../../src/WorkspaceComponents";
 import {ConfirmDialogHost} from "../../src/confirmDialog";
+import { ManufacturingRecipeDocument } from "../../src/page-templates/ManufacturingRecipeDocument";
+import { WorkspaceSettingsPage } from "../../src/WorkspaceSettingsPage";
+import { api } from "../../src/erpApi";
+import "../../src/screen-design-system.css";
+import TenantOperationalSettingsPage from "../../src/TenantOperationalSettingsPage";
+import "../../src/tenant-operational-settings.css";
 import TenantCustomPage from "../../src/TenantCustomPage";
 import { CustomerLocationDefinitionsPage } from "../../src/CustomerLocationDefinitionsPage";
 import { GridPriorityFixture, priorityScreens } from "./GridPriorityFixture";
@@ -48,4 +54,4 @@ function RequiredFixture() {
    workspaceKind="standard-list" filtersRequired hasFilterFields render={component=>component.id==="required-customer"
      ? <label>Cari seçimi<input aria-label="Cari seçimi" required/></label> : component.id==="records" ? <p>Kayıt yok</p> : null}/>;
 }
-createRoot(document.querySelector("#root")!).render(<CommandProvider><div className="app-shell"><aside className="workspace-rail"><nav className="workspace-rail-nav"><button className="workspace-rail-item">QA</button></nav></aside><div className="main-area"><header className="topbar"><div className="topbar-tabs">QA</div></header><section className="content workspace-content standard-list-screen"><div className="workspace-page-main"><ActionBarSlotProvider hidePageBreadcrumbs><ActionBar locale="tr"/><KeepAliveViews activeKey="v" openKeys={["v"]}>{priorityScreens.includes(screen)?<GridPriorityFixture screen={screen} token={token}/>:screen==="address-definitions"?<CustomerLocationDefinitionsPage token={token}/>:screen==="native-bank"?<NativeFixture/>:screen==="required-filter"?<RequiredFixture/>:<TenantCustomPage systemScreenKey={screen} token={token} onOpenLegacy={()=>{}}/>}</KeepAliveViews></ActionBarSlotProvider></div></section></div></div><ConfirmDialogHost/></CommandProvider>);
+createRoot(document.querySelector("#root")!).render(<CommandProvider><div className="app-shell"><aside className="workspace-rail"><nav className="workspace-rail-nav"><button className="workspace-rail-item">QA</button></nav></aside><div className="main-area"><header className="topbar"><div className="topbar-tabs">QA</div></header><section className="content workspace-content standard-list-screen"><div className="workspace-page-main"><ActionBarSlotProvider hidePageBreadcrumbs><ActionBar locale="tr"/><KeepAliveViews activeKey="v" openKeys={["v"]}>{screen==="qa-workspace-settings"?<WorkspaceSettingsPage token={token} tenant={{id:"qa",name:"QA Firma",slug:"qa",role:"TenantAdmin"}} requestApi={api} platformStatus="QA" locale="tr" onLocaleChange={()=>{}} onThemeChange={()=>{}} onNavigate={()=>{}}/>:screen==="qa-recipe"?<ManufacturingRecipeDocument id="qa" token={token}/>:screen==="qa-company-settings"?<TenantOperationalSettingsPage token={token} role="TenantAdmin" tenant={{id:"qa",name:"QA Firma",slug:"qa"}}/>:priorityScreens.includes(screen)?<GridPriorityFixture screen={screen} token={token}/>:screen==="address-definitions"?<CustomerLocationDefinitionsPage token={token}/>:screen==="native-bank"?<NativeFixture/>:screen==="required-filter"?<RequiredFixture/>:<TenantCustomPage systemScreenKey={screen} token={token} onOpenLegacy={()=>{}}/>}</KeepAliveViews></ActionBarSlotProvider></div></section></div></div><ConfirmDialogHost/></CommandProvider>);
