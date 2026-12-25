@@ -13,6 +13,8 @@ const rows={'customers':customer,'sales-quotes':quote,'hr-leave-requests':leave,
 const employee={id:e1,personnelCode:'QA-1',fullName:'QA Personel',department:'QA',status:'Active',rowVersion:'qa'};
 export function mockApi(key,url){
  const u=new URL(url),p=u.pathname;
+ if(p==="/api/location-definitions/admin")return {provinces:[{id:6,name:"Ankara",isActive:true},{id:34,name:"İstanbul",isActive:true},...Array.from({length:79},(_,i)=>({id:100+i,name:"QA İl "+String(i+1).padStart(2,"0"),isActive:true}))],districts:[...Array.from({length:40},(_,i)=>({id:1+i,provinceId:6,name:"QA İlçe "+String(i+1).padStart(2,"0"),isActive:i%4!==0})),{id:81,provinceId:34,name:"Kadıköy",isActive:true}]};
+ if(p==="/api/screen-views/customer-districts/active")return {fields:[]};
  if(p===`/api/system-pages/${key}/published`){
   const s=JSON.parse(fs.readFileSync(`${repo}/src/Hosts/AIERP.Api/SystemPages/Standards/${key}.json`,'utf8'));
   return {id:'qa',code:'@'+key,name:s.title,description:null,revision:1,forms:[],rights:{view:true,insert:true,update:true,delete:true},screenKey:key,source:'standard',standardVersion:s.version,definitionJson:JSON.stringify(s.definition)};

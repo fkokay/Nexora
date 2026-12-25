@@ -9,6 +9,7 @@ import {ActionBarSlotProvider} from "../../src/action-bar/ActionBarSlot";
 import {KeepAliveViews} from "../../src/WorkspaceComponents";
 import {ConfirmDialogHost} from "../../src/confirmDialog";
 import TenantCustomPage from "../../src/TenantCustomPage";
+import { CustomerLocationDefinitionsPage } from "../../src/CustomerLocationDefinitionsPage";
 import "../../src/design/tokens.css";
 import "../../src/style.css";
 import "../../src/erp-redesign.css";
@@ -46,4 +47,4 @@ function RequiredFixture() {
    workspaceKind="standard-list" filtersRequired hasFilterFields render={component=>component.id==="required-customer"
      ? <label>Cari seçimi<input aria-label="Cari seçimi" required/></label> : component.id==="records" ? <p>Kayıt yok</p> : null}/>;
 }
-createRoot(document.querySelector("#root")!).render(<CommandProvider><div className="app-shell"><aside className="workspace-rail"><nav className="workspace-rail-nav"><button className="workspace-rail-item">QA</button></nav></aside><div className="main-area"><header className="topbar"><div className="topbar-tabs">QA</div></header><section className="content workspace-content standard-list-screen"><div className="workspace-page-main"><ActionBarSlotProvider hidePageBreadcrumbs><ActionBar locale="tr"/><KeepAliveViews activeKey="v" openKeys={["v"]}>{screen==="native-bank"?<NativeFixture/>:screen==="required-filter"?<RequiredFixture/>:<TenantCustomPage systemScreenKey={screen} token={token} onOpenLegacy={()=>{}}/>}</KeepAliveViews></ActionBarSlotProvider></div></section></div></div><ConfirmDialogHost/></CommandProvider>);
+createRoot(document.querySelector("#root")!).render(<CommandProvider><div className="app-shell"><aside className="workspace-rail"><nav className="workspace-rail-nav"><button className="workspace-rail-item">QA</button></nav></aside><div className="main-area"><header className="topbar"><div className="topbar-tabs">QA</div></header><section className="content workspace-content standard-list-screen"><div className="workspace-page-main"><ActionBarSlotProvider hidePageBreadcrumbs><ActionBar locale="tr"/><KeepAliveViews activeKey="v" openKeys={["v"]}>{screen==="address-definitions"?<CustomerLocationDefinitionsPage token={token}/>:screen==="native-bank"?<NativeFixture/>:screen==="required-filter"?<RequiredFixture/>:<TenantCustomPage systemScreenKey={screen} token={token} onOpenLegacy={()=>{}}/>}</KeepAliveViews></ActionBarSlotProvider></div></section></div></div><ConfirmDialogHost/></CommandProvider>);

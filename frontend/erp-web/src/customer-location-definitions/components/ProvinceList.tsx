@@ -65,7 +65,7 @@ export function ProvinceList({
         <div className="cld-section-title">
           <h2 id="cld-provinces-title">İller</h2>
         </div>
-        <button type="button" className="secondary small-button cld-head-action" onClick={onNew}>
+        <button type="button" className="primary small-button cld-head-action" onClick={onNew}>
           <Plus size={17} aria-hidden="true" /> Yeni il
         </button>
       </header>
