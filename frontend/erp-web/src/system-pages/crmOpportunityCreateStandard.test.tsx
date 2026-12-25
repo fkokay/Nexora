@@ -54,8 +54,8 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(opportunityId?: string) {
-  setPageParams(KEY, opportunityId ? { opportunityId } : {});
+function setup(opportunityId?: string, mode?: string) {
+  setPageParams(KEY, opportunityId ? { opportunityId, ...(mode ? {mode} : {}) } : {});
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
@@ -259,6 +259,16 @@ describe('Fırsat kartı standart tanımı', { timeout: 30000 }, () => {
     await ready('save');
     // Kaydet ve yeni was the only İşlemler item: on an edit card there is no menu at all.
     expect(command('more')).toBeNull();
+  });
+
+  it('view mode loads an active record without enabling any editing or writes', async()=>{
+    setup(O1,'view');
+    await waitFor(()=>expect(input('ad').value).toBe('Depo otomasyonu'),T);
+    expect(input('ad').disabled).toBe(true);
+    const save=command('save');
+    expect(save===null || save.getAttribute('aria-disabled')==='true').toBe(true);
+    fireEvent.keyDown(window,{key:'s',ctrlKey:true});
+    expect(writes()).toEqual([]);
   });
 
   it('closed opportunity: warning shown and no save', async () => {

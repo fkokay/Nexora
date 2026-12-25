@@ -69,7 +69,7 @@ function setup(role = 'TenantAdmin', source: 'standard' | 'override' = 'standard
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
         screenKey: KEY, source, standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
-    if (endpoint === '/api/custom-pages/erp-operations') return catalog;
+    if (endpoint === '/api/custom-pages/erp-operations') return {...catalog, operations:[...catalog.operations, {name:'crm.firsat.getir',allowed:true}, {name:'crm.firsat.guncelle',allowed:role==='TenantAdmin'}]};
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
     return respond(endpoint, method);
@@ -208,16 +208,55 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     return screen.getByRole('menuitem', { name });
   };
 
-  it('each row offers only its next stage and Kaybedildi; closed rows offer none', async () => {
+  it('shows all row operations without enabling invalid stage transitions', async () => {
     setup();
     await cell('Depo otomasyonu');
-    expect(rowButtons('Depo otomasyonu')).toEqual(expect.arrayContaining(['Nitelikliye taşı', 'Kaybedildi']));
-    expect(rowButtons('Depo otomasyonu')).not.toContain('Teklife taşı');
-    expect(rowButtons('Soğuk zincir')).toEqual(expect.arrayContaining(['Kazanıldı', 'Kaybedildi']));
-    expect(rowButtons('Yıllık bakım')).toEqual([]);
-    expect(rowButtons('Filo yenileme')).toEqual([]);
-    // Aşama düğmeleri çubuğun "⋯" menüsünde değil satırdadır.
-    expect((await menuNames()).some((name) => /taşı|Kaybedildi/.test(name))).toBe(false);
+    const expected=['Görüntüle','Düzenle','Nitelikliye taşı','Teklife taşı','Müzakereye taşı','Kazanıldı','Kaybedildi','Sil'];
+    expect(rowButtons('Depo otomasyonu')).toEqual(expected);
+    expect(rowButtons('Yıllık bakım')).toEqual(expected);
+    const invalid = rowButton('Depo otomasyonu', /^Teklife taşı/) as HTMLButtonElement;
+    expect(invalid.disabled).toBe(true);
+    fireEvent.click(invalid);
+    fireEvent.keyDown(screen.getByRole('menu'), {key:'Escape'});
+    const wonEdit = rowButton('Yıllık bakım', /^Düzenle$/) as HTMLButtonElement;
+    expect(wonEdit.disabled).toBe(true);
+    fireEvent.keyDown(screen.getByRole('menu'),{key:'Escape'});
+    expect(writes()).toEqual([]);
+  });
+
+  it('does not expose editing when its ERP operation is denied', async()=>{
+    setup('TenantUser'); await cell('Depo otomasyonu');
+    const actions=rowButtons('Depo otomasyonu');
+    expect(actions).toContain('Görüntüle');
+    expect(actions).not.toContain('Düzenle');
+    expect(writes()).toEqual([]);
+  });
+
+  it('opens a closed opportunity in view mode and an open opportunity in edit mode', async () => {
+    setup(); await cell('Depo otomasyonu');
+    fireEvent.click(rowButton('Yıllık bakım', /^Görüntüle$/));
+    await waitFor(()=>expect(navigations.at(-1)).toMatchObject({page:'crm-opportunity-create',params:{opportunityId:O2,mode:'view'}}),T);
+    fireEvent.click(rowButton('Depo otomasyonu', /^Düzenle$/));
+    await waitFor(()=>expect(navigations.at(-1)).toMatchObject({page:'crm-opportunity-create',params:{opportunityId:O1}}),T);
+    expect(writes()).toEqual([]);
+  });
+
+  it('row delete confirms the exact row, and cancellation never writes', async()=>{
+    setup(); await cell('Depo otomasyonu');
+    fireEvent.click(rowButton('Depo otomasyonu', /^Sil$/));
+    const dialog=await screen.findByRole('alertdialog',{},T);
+    expect(dialog.textContent).toContain('FRS-001');
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getAllByRole('button')[0]);
+    await waitFor(()=>expect(screen.queryByRole('alertdialog')).toBeNull(),T);
+    expect(writes()).toEqual([]);
+    const retry=rowButton('Depo otomasyonu', /^Sil$/);
+    await waitFor(()=>expect((retry as HTMLButtonElement).disabled).toBe(false),T);
+    fireEvent.click(retry);
+    const approved=await screen.findByRole('alertdialog',{},T);
+    fireEvent.click(within(approved).getAllByRole('button').at(-1)!);
+    await waitFor(()=>expect(writes()).toHaveLength(1),T);
+    expect(writes()[0]).toMatchObject({method:'DELETE',url:`/api/crm/opportunities/${O1}`});
   });
 
   it('Aşamayı ilerlet posts the fixed stage body and refreshes the list and the summary', async () => {

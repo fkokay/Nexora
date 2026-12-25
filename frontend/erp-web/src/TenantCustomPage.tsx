@@ -374,6 +374,29 @@ const WORKPLACE_GRIDS = {
 type WorkplaceGrid = keyof typeof WORKPLACE_GRIDS;
 
 type PurchaseRequestTab = { record: Record<string, unknown>; canEdit: boolean; onEdit: () => void; onClose: () => void };
+const crmStageSources: Record<string,string> = {
+  nitelikliDugmesi: "Prospecting", teklifDugmesi: "Qualified", muzakereDugmesi: "Proposal", kazanildiDugmesi: "Negotiation",
+};
+function completeCrmOpportunityMenu(components: ComponentDefinition[]): ComponentDefinition[] {
+  const row = components.find(item=>item.id === "liste" && item.type === "dataTable" && item.props?.query === "firsatlar");
+  const edit = components.find(item=>item.id === "acDugmesi" && item.props?.pageCode === "@crm-opportunity-create");
+  if (!row || !edit) return components;
+  const stageIds = [...Object.keys(crmStageSources), "kaybedildiDugmesi"];
+  const hasSelection = "liste.seciliSatir.id != null";
+  const closed = "liste.seciliSatir.stage == 'Won' || liste.seciliSatir.stage == 'Lost'";
+  const record = { ...edit, id:"crmViewAction", name:"crmViewAction", props:{...edit.props,text:"Görüntüle",icon:"eye",disabledWhen:undefined,disabledReason:undefined,params:["opportunityId={{liste.seciliSatir.id}}",`${VIEW_MODE_PARAM}=${VIEW_MODE_VALUE}`]} };
+  const remove: ComponentDefinition = {id:"crmDeleteAction",name:"crmDeleteAction",type:"button",props:{text:"Sil",icon:"trash",actionType:"query",queryId:"sil",visibleWhen:hasSelection,confirmEnabled:true,confirmText:"{{liste.seciliSatir.code}} · {{liste.seciliSatir.name}} fırsatı silinsin mi?",refreshQueries:["firsatlar","ozet"],slot:"rowActions"}};
+  return [...components.map(item=>{
+    if (item===row) return {...item,props:{...item.props,crmOpportunityRowActions:true,rowActions:[record.id,edit.id,...stageIds,remove.id]}};
+    if (item===edit) return {...item,props:{...item.props,text:"Düzenle",icon:"edit"}};
+    if (!stageIds.includes(item.id)) return item;
+    const source = crmStageSources[item.id];
+    const wrongStage = source ? `liste.seciliSatir.stage != '${source}'` : closed;
+    const requiresCustomer = item.id === "kazanildiDugmesi";
+    return {...item,props:{...item.props,visibleWhen:hasSelection,disabledWhen:requiresCustomer ? `${wrongStage} || liste.seciliSatir.customerId == null` : wrongStage,disabledReason:requiresCustomer ? "Fırsat müzakere aşamasında olmalı; önce bir müşteri carisi bağlayın." : "Mevcut aşamadan bu geçiş yapılamaz."}};
+  }),record,remove];
+}
+
 type PageRuntime = {
   purchaseRequestTab?: PurchaseRequestTab;
   purchaseForm?: PurchaseForm;
@@ -2226,7 +2249,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const foreignTradeList = workspaceKind === "standard-list" && !runtime.isPreview && pageCode === "@foreign-trade"
           && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "goruntuleDugmesi"
           && runtime.queryById[queryName]?.operation === "disTicaret.dosya.listele";
-        const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, props.purchaseRequestRowActions === true ? 7 : 6);
+        const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, props.crmOpportunityRowActions === true ? 8 : props.purchaseRequestRowActions === true ? 7 : 6);
         const manufacturingOrderList = runtime.standardManufacturingOrderRowMenu === true && workspaceKind === "standard-list"
           && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "emirAcDugmesi"
           && runtime.queryById[queryName]?.operation === "uretim.emir.listele";
@@ -2274,6 +2297,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           const rowScope = (row: Record<string, unknown>) => mergeOverlay(runtime.scope, { [tableName]: { seciliSatir: row } });
           const buttonProps = bindProps(raw, runtime.scope);
           const blocked = operationBlocked(runtime.buttonAction(button), runtime);
+          const crmRecordAction = props.crmOpportunityRowActions === true && (id === "crmViewAction" || id === "acDugmesi");
+          if (crmRecordAction && (!runtime.operationAllowed("crm.firsat.getir") || (id === "acDugmesi" && (!runtime.rights.update || !runtime.operationAllowed("crm.firsat.guncelle"))))) return [];
           const locked = viewModeLocked(button, runtime);
           // The HR editor is admin-only. A read-only employee may still view their own authorized list row.
           const personnelCard = personnelList && (id === "goruntuleDugmesi" || id === "acDugmesi");
@@ -2287,6 +2312,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             ...(salesOrderList && (id === "acDugmesi" || id === "duzenleDugmesi")
               ? { icon: id === "acDugmesi" ? Eye : SquarePen } : {}),
             ...(trade ? { icon: trade.icon, menuGroup: foreignTradeRowMenuGroups[trade.group] } : {}),
+            ...(props.crmOpportunityRowActions === true ? { icon: id === "crmViewAction" ? Eye : id === "acDugmesi" ? SquarePen : id === "crmDeleteAction" ? Trash2 : undefined, menuGroup: id === "crmDeleteAction" ? {id:"crm-danger"} : crmRecordAction ? {id:"crm-record"} : {id:"crm-stage"} } : {}),
             ...(manufacturingOrderAction ? { icon: manufacturingOrderAction.icon, menuGroup: manufacturingOrderAction.menuGroup } : {}),
             visible: (row) => (!trade || (typeof row.id === "string" && !!row.id)) && conditionHolds(raw.visibleWhen, rowScope(row), true),
             disabled: (row) => blocked || personnelDenied ? NO_OPERATION_RIGHT : locked ? VIEW_MODE_REASON : conditionHolds(raw.disabledWhen, rowScope(row), false)
@@ -6716,6 +6742,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
             ? { bulkDeleteQuery: "sil" } : {}) },
         } : item);
   } catch { return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">Sayfa tanımı okunamadı.{legacyLink}</div>; }
+
+  if (!previewId && page.source === "standard" && page.code === "@crm-opportunities" && isV2 && pageTemplate?.name === "list"
+    && queryDefinitions.some(query=>query.id === "sil" && query.kind === "delete" && query.operation === "crm.firsat.sil")) components = completeCrmOpportunityMenu(components);
 
   if (!previewId && page.source === "standard" && page.code === "@sales-requests") {
     components = components.map(item => item.id === "acDugmesi" && item.props?.dialogId === "talepDetayPenceresi"
