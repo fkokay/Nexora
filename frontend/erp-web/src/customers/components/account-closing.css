@@ -1,7 +1,7 @@
 #root .nx-create-document.nx-account-closing { gap: 18px; min-width: 0; }
 .nx-account-closing .nx-closing-subtitle { margin: 4px 0 0; color: var(--nx-muted); font-size: 14px; }
-#root .nx-account-closing .nx-create-actions .nx-create-primary { background: var(--nx-brand-accent) !important; border-color: var(--nx-brand-accent); color: var(--nx-brand-ink) !important; }
-#root .nx-account-closing .nx-create-actions .nx-create-primary:hover:not(:disabled) { background: color-mix(in srgb,var(--nx-brand-accent),var(--nx-surface) 16%) !important; }
+#root .nx-account-closing .nx-create-actions .nx-create-primary { background: var(--nx-action-primary-bg) !important; border-color: var(--nx-action-primary-bg); color: var(--nx-action-primary-ink) !important; }
+#root .nx-account-closing .nx-create-actions .nx-create-primary:hover:not(:disabled) { background: color-mix(in srgb,var(--nx-action-primary-bg),var(--nx-surface) 16%) !important; }
 .nx-closing-filters { display: grid; grid-template-columns: 1.35fr .9fr 1.1fr; gap: 16px; }
 .nx-closing-filters > * { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
 .nx-closing-filters input,.nx-closing-filters select,.nx-closing-search,.nx-closing-amount { background: var(--nx-surface); color: var(--nx-text); border: 1px solid var(--nx-line); border-radius: 6px; padding: 6px 10px; min-height: 36px; min-width: 0; font: inherit; }

@@ -97,6 +97,11 @@ export function openWorkspacePage(request: WorkspaceOpenRequest) {
     const record = requestId || id;
     if (record) request = { ...request, page: "sales-customer-request-view", legacy: false, params: { ...params, id: record } };
   }
+  if (request.page === "sales-requests" && !request.keepParams) {
+    const { requestId, id, ...params } = request.params;
+    const record = requestId || id;
+    if (record) request = { ...request, page: "purchase-request-view", legacy: false, params: { ...params, id: record } };
+  }
   // Saved standards and older ledger links still address invoice details through the old lists.
   if ((request.page === "sales-purchase-invoices" || request.page === "sales-invoices") && request.legacy) {
     const { legacy: _legacy, ...modern } = request;

@@ -80,12 +80,19 @@ describe('Alış faturaları standart tanımı', { timeout: 60000 }, () => {
     await waitFor(() => expect(h.gets(`/api/purchasing/invoices/${I1}`).length).toBeGreaterThan(0), T);
     const pay = async (amount: string, reference: string) => {
       fireEvent.click(await h.menuItem(/^Ödeme ekle/));
-      const dialog = await screen.findByRole('dialog', { name: /Tedarikçi ödemesi · AF-0001/ }, T);
+      await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-invoice-payment-create",params:{id:I1}}),T);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      cleanup();
+      h.setup("TenantAdmin",undefined,undefined,"purchase-invoice-payment-create",{liste:detail(I1)});
+      const dialog=(await screen.findByRole("heading",{name:"Tedarikçi ödemesi"},T)).closest("section")!;
       fireEvent.change(document.getElementById('page-input-yontem')!, { target: { value: 'Card' } });
       fireEvent.change(document.getElementById('page-input-tutar')!, { target: { value: amount } });
       fireEvent.change(document.getElementById('page-input-referans')!, { target: { value: reference } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Ödeme kaydet' }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: /Tedarikçi ödemesi/ })).toBeNull(), T);
+      await waitFor(()=>expect(screen.queryByRole("heading",{name:"Tedarikçi ödemesi"})).toBeNull(),T);
+      cleanup();
+      h.setup();
+      await h.selectRow("AF-0001");
     };
     await pay('250', 'DK-1');
     const posts = () => h.writes().filter((call) => call.url === `/api/purchasing/invoices/${I1}/payments`);

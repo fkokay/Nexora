@@ -1,5 +1,5 @@
 import { listRowAction } from './listRowMenu';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageParamsOf, setPageParams } from '../pageNavigation';
 import catalog from './purchasingDeliveryNotesOperations.fixture.json';
@@ -59,7 +59,7 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
   it('opens the supplier shortcut and restricts eligible orders to the validated supplier', async () => {
-    setPageParams(KEY, { deliverySupplierId: 's1' });
+    setPageParams('purchase-delivery-create', { deliverySupplierId: 's1' });
     h.setup((path, method) => {
       if (path === '/api/customers/s1') return { id: 's1', code: 'EGE', name: 'Ege Ambalaj', type: 'Supplier', isActive: true };
       if (path === '/api/purchasing/orders') return page([
@@ -67,13 +67,13 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
         { ...order, id: 'draft-id', code: 'SA-DRAFT', status: 'Draft' },
       ]);
       return respond(path, method);
-    });
-    const dialog = await screen.findByRole('dialog', { name: /Siparişten tedarikçi irsaliyesi/ }, T);
+    },{tabKey:'purchase-delivery-create'});
+    const dialog=(await screen.findByRole("heading",{name:"Yeni satınalma irsaliyesi"},T)).closest("section")!;
     const picker = within(dialog).getByRole('combobox', { name: 'Satın alma siparişi' });
     fireEvent.click(picker);
     expect(await within(dialog).findByRole('option', { name: /^SA-0001/ }, T)).toBeTruthy();
     expect(within(dialog).queryByRole('option', { name: /^SA-(OTHER|DRAFT)/ })).toBeNull();
-    expect(pageParamsOf(KEY).deliverySupplierId).toBeUndefined();
+    expect(pageParamsOf("purchase-delivery-create").deliverySupplierId).toBeUndefined();
     expect(h.writes()).toEqual([]);
   });
 
@@ -140,7 +140,11 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
     await h.cell('IRS-0001');
     await h.ready('new');
     fireEvent.click(h.command('new'));
-    const dialog = await screen.findByRole('dialog', { name: 'Siparişten tedarikçi irsaliyesi' }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-delivery-create",replace:false}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    h.setup(respond,{tabKey:"purchase-delivery-create"});
+    const dialog=(await screen.findByRole("heading",{name:"Yeni satınalma irsaliyesi"},T)).closest("section")!;
     await h.pick(h.input('irsaliyeSiparisi'), 'SA-0001');
     await waitFor(() => expect(h.gridCell('irsaliyeSatirlari', 'dolu-1', 'quantity')?.value).toBe('6'), T);
     expect(h.gridCell('irsaliyeSatirlari', 'dolu-2', 'quantity')!.value).toBe('0');
@@ -154,7 +158,7 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
       documentNumber: 'IRS-2026-0042', documentDate: today(), purchaseReceiptId: null,
       lines: [{ orderLineNumber: 1, quantity: 6, unitCode: 'ADET' }, { orderLineNumber: 3, quantity: 3, unitCode: 'RULO' }],
     });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Siparişten tedarikçi irsaliyesi' })).toBeNull(), T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:KEY,refresh:true}),T);
   });
 
   it('the list keeps the pricing state while its compact create grid posts order line quantities', async () => {
@@ -163,7 +167,11 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
     expect(screen.getAllByText('Kısmen bedelsiz').length).toBeGreaterThan(0);
     await h.ready('new');
     fireEvent.click(h.command('new'));
-    const dialog = await screen.findByRole('dialog', { name: 'Siparişten tedarikçi irsaliyesi' }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-delivery-create",replace:false}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    h.setup(respond,{tabKey:"purchase-delivery-create"});
+    const dialog=(await screen.findByRole("heading",{name:"Yeni satınalma irsaliyesi"},T)).closest("section")!;
     await h.pick(h.input('irsaliyeSiparisi'), 'SA-0001');
     await waitFor(() => expect(h.gridCell('irsaliyeSatirlari', 'dolu-1', 'quantity')?.value).toBe('6'), T);
     h.type(h.input('belgeNo'), 'IRS-2026-0043');
@@ -179,7 +187,11 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
     await h.cell('IRS-0001');
     await h.ready('new');
     fireEvent.click(h.command('new'));
-    const dialog = await screen.findByRole('dialog', { name: 'Siparişten tedarikçi irsaliyesi' }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-delivery-create",replace:false}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    h.setup(respond,{tabKey:"purchase-delivery-create"});
+    const dialog=(await screen.findByRole("heading",{name:"Yeni satınalma irsaliyesi"},T)).closest("section")!;
     await h.pick(h.input('irsaliyeSiparisi'), 'SA-0001');
     await waitFor(() => expect(h.gridCell('irsaliyeSatirlari', 'dolu-1', 'quantity')?.value).toBe('6'), T);
     const select = await waitFor(() => { const element = h.input('irsaliyeKabulu') as unknown as HTMLSelectElement; expect(element).toBeTruthy(); return element; }, T);

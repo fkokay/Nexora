@@ -82,10 +82,14 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     components.find((item) => item.id === 'siparissizTedarikci')!.props!.staticOptions = ['supplier-1=Tedarikçi'];
     components.find((item) => item.id === 'siparissizDepo')!.props!.staticOptions = ['warehouse-1=Ana depo'];
     components.find((item) => item.id === 'siparissizKalemleri')!.props!.columnStaticOptions = ['stockItemId=stock-1=MAT-1 · Malzeme'];
-    h.setup();
+    const list = h.setup();
     await h.selectRow('MK-0001');
     fireEvent.click(await h.menuItem(/^Siparişsiz mal kabul$/));
-    const dialog = await h.dialog(/^Siparişsiz mal kabul$/);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-receipt-create",replace:false}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    list.unmount();
+    h.setup("TenantAdmin",undefined,undefined,"purchase-receipt-create");
+    const dialog=(await screen.findByRole("heading",{name:"Siparişsiz mal kabul"},T)).closest("section")!;
     const supplier = within(dialog).getByLabelText('Tedarikçi');
     fireEvent.keyDown(supplier, { key: 'ArrowDown' });
     fireEvent.keyDown(supplier, { key: 'Enter' });

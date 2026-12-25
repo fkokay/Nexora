@@ -622,7 +622,11 @@ html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area 
   color: color-mix(in srgb, var(--nx-on-primary) 87%, var(--nx-ink));
   font-size: 12px;
 }
-#root .workspace-subnav-inline .workspace-subnav-accordion:has(> [aria-current="page"]) > summary { color: var(--nx-on-primary); }
+#root .workspace-subnav-inline .workspace-subnav-accordion:has(> [aria-current="page"]) > summary,
+#root .workspace-subnav-inline .workspace-subnav-accordion > summary:focus-visible {
+  background: var(--nx-ink-2);
+  color: var(--nx-on-primary);
+}
 #root .workspace-subnav-inline :is(.workspace-subnav-item, .nav-item, .workspace-subnav-accordion > summary):hover,
 #root .workspace-subnav-inline :is(.workspace-subnav-item, .nav-item).active {
   background: var(--nx-ink-2);

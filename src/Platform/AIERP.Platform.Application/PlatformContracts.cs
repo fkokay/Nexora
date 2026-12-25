@@ -673,7 +673,10 @@ public sealed record PurchaseOrderWriteRequest(string? Code, Guid SupplierId, Da
     DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null, Guid? ProjectId = null);
 public sealed record PurchaseRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null, decimal? EstimatedUnitPrice = null);
 public sealed record PurchaseRequestWriteRequest(string Code, DateOnly RequestDate, DateOnly? NeededByDate,
-    string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? ProjectId = null, Guid? PreferredSupplierId = null);
+    string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? ProjectId = null, Guid? PreferredSupplierId = null)
+{
+    public string? ExpectedRevision { get; init; }
+}
 public sealed record PurchaseRequestCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseRequestCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label, CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record PurchaseRequestCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
@@ -850,6 +853,8 @@ public sealed record PurchaseRequestView(Guid Id, string Code, DateOnly RequestD
     DateTimeOffset? ReviewedAt, IReadOnlyList<PurchaseRequestLineView> Lines, Guid? PurchaseOrderId, string? PurchaseOrderCode,
     IReadOnlyList<PurchaseRequestCustomFieldValueView>? CustomFields = null, Guid? PreferredSupplierId = null, string? PreferredSupplierName = null)
 {
+    public bool CanEdit { get; init; }
+    public string? EditRevision { get; init; }
     public Guid? ProjectId { get; init; }
     public string? ProjectCode { get; init; }
     public string? ProjectName { get; init; }

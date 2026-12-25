@@ -129,11 +129,15 @@ describe('Alış iadeleri standart tanımı', { timeout: 60000 }, () => {
   });
 
   it('Yeni iade picks a posted invoice, fills its returnable lines and posts only the non-zero ones with a requestId', async () => {
-    h.setup(respond);
+    const list=h.setup(respond);
     await h.cell('AI-0001');
     await h.ready('new');
     fireEvent.click(h.command('new'));
-    const dialog = await screen.findByRole('dialog', { name: 'Yeni alış iadesi' }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-return-create",replace:false}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    list.unmount();
+    h.setup(respond,{tabKey:"purchase-return-create"});
+    const dialog=(await screen.findByRole("heading",{name:"Yeni alış iadesi"},T)).closest("section")!;
     // Yalnız işlenmiş faturalar seçilebilir.
     fireEvent.click(h.input('iadeFatura'));
     await screen.findByRole('option', { name: /^AF-0001/ }, T);
@@ -155,7 +159,7 @@ describe('Alış iadeleri standart tanımı', { timeout: 60000 }, () => {
       lines: [{ purchaseInvoiceLineId: IL1, quantity: 2, unitCode: 'ADET' }] });
     // Yeniden deneme aynı istek kimliğini taşır (sunucu aynı içerikte var olan iadeyi döner).
     expect(second.requestId).toBe(first.requestId);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Yeni alış iadesi' })).toBeNull(), T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:KEY,refresh:true}),T);
   });
 
   it('the list has no legacy screen action', async () => {

@@ -33,7 +33,7 @@ export function salesHarness(key: string, api: Mock, catalog: Catalog, respond: 
   const state = { calls: [] as Call[], navigations: [] as WorkspaceOpenRequest[] };
   const onNavigate = (event: Event) => { state.navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
-  const setup = (role = 'TenantAdmin', publishedOverride?: Definition, publishedMetadata?: { id: string; revision: number; name: string }) => {
+  const setup = (role = 'TenantAdmin', publishedOverride?: Definition, publishedMetadata?: { id: string; revision: number; name: string }, tabKey?: string, purchaseFormSeed?: Record<string,Record<string,unknown>>) => {
     api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
       if (endpoint === `/api/system-pages/${key}/published`) {
         return { id: 'sp', code: `@${key}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
@@ -48,7 +48,7 @@ export function salesHarness(key: string, api: Mock, catalog: Catalog, respond: 
     return render(
       <CommandProvider>
         <ActionBar locale="tr" />
-        <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={key} token={jwt(role)} onOpenLegacy={() => {}} /></KeepAliveViews>
+        <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={key} tabKey={tabKey} purchaseFormSeed={purchaseFormSeed} token={jwt(role)} onOpenLegacy={() => {}} /></KeepAliveViews>
         <ConfirmDialogHost />
       </CommandProvider>,
     );

@@ -38,8 +38,8 @@
 .nx-action-bar__button:focus-visible,
 .nx-action-bar__menu-item:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 1px; }
 
-.nx-action-bar__button[data-primary="true"] { background: var(--nx-primary); color: var(--nx-on-primary); }
-.nx-action-bar__button[data-primary="true"]:hover:not([aria-disabled="true"]) { background: var(--nx-primary-hover); }
+.nx-action-bar__button[data-primary="true"] { background: var(--nx-action-primary-bg); color: var(--nx-action-primary-ink); }
+.nx-action-bar__button[data-primary="true"]:hover:not([aria-disabled="true"]) { background: var(--nx-action-primary-hover); }
 
 .nx-action-bar__button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 .nx-action-bar__button[data-danger="true"],

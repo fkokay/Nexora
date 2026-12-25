@@ -1,7 +1,8 @@
+import { purchaseFormOf } from "./request-create/purchaseFormNavigation";
 import { PAYMENT_INSTRUMENT_CREATE } from "./payment-instruments/paymentInstrumentCreateNavigation";
 import { WORK_CENTER_VIEW } from "./manufacturing/workCenterView";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
-import { requestCreateKind, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from "./request-create/requestCreateNavigation";
+import { requestCreateKind, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE, PURCHASE_REQUEST_EDIT_PAGE, PURCHASE_REQUEST_VIEW_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
 import type { Locale } from "./WorkspaceComponents";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
@@ -115,6 +116,8 @@ const SalesInvoiceViewPage = lazy(() => import("./sales/SalesInvoiceViewPage"));
 const PurchaseReceiptsPage = lazy(() => import("./PurchaseReceiptsPage"));
 const SalesReturnsPage = lazy(() => import("./SalesReturnsPage"));
 const RequestCreatePage = lazy(() => import("./request-create/RequestCreatePage"));
+const PurchaseRequestRecordPage = lazy(() => import("./request-create/PurchaseRequestRecordPage"));
+const PurchaseFormPage = lazy(() => import("./request-create/PurchaseFormPage"));
 const AccountClosingPage = lazy(() => import("./customers/components/AccountClosingPage"));
 const CustomerFreeReceiptPage = lazy(() => import("./customers/components/CustomerFreeReceiptPage"));
 const ContractCreatePage = lazy(() => import("./request-create/ContractCreatePage"));
@@ -214,6 +217,12 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   const aliasParams = usePageParams(aliasMap ? key : undefined);
   const manufacturingSalesOrder = manufacturingSalesDraftId(key);
   if (manufacturingSalesOrder) return <ManufacturingSalesDraftPage key={props.tenant.id + ":" + key} token={props.token} orderId={manufacturingSalesOrder} tabKey={key} />;
+  const purchaseForm = purchaseFormOf(key);
+  if (purchaseForm) return <PurchaseFormPage key={props.tenant.id + ":" + key} form={purchaseForm} token={props.token}
+    onDirty={dirty=>props.onFormDirty?.(key,dirty)} />;
+  if (key === PURCHASE_REQUEST_VIEW_PAGE || key === PURCHASE_REQUEST_EDIT_PAGE)
+    return <PurchaseRequestRecordPage key={props.tenant.id + ":" + key} mode={key === PURCHASE_REQUEST_EDIT_PAGE ? "edit" : "view"}
+      token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
   if (key === SALES_REQUEST_VIEW_PAGE || key === SALES_REQUEST_EDIT_PAGE)
     return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
       token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;

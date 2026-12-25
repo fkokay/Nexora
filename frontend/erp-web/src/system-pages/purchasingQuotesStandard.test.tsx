@@ -81,20 +81,24 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
   });
 
   it('opens the existing form with the validated supplier from Cari Hesaplar and does not write', async () => {
-    setPageParams(KEY, { quoteSupplierId: supplier.id });
-    h.setup();
-    const opened = await h.dialog(/Yeni tedarik\u00e7i teklifi/);
+    setPageParams("purchase-quote-create", { quoteSupplierId: supplier.id });
+    h.setup("TenantAdmin",undefined,undefined,"purchase-quote-create");
+    const opened = (await screen.findByRole("heading",{name:"Yeni satınalma teklifi"},T)).closest("section")!;
     const input = within(opened).getByLabelText('Tedarik\u00e7i') as HTMLInputElement;
     await waitFor(() => expect(input.value).toBe(supplier.name), T);
-    expect(pageParamsOf(KEY).quoteSupplierId).toBeUndefined();
+    expect(pageParamsOf("purchase-quote-create").quoteSupplierId).toBeUndefined();
     expect(h.writes()).toEqual([]);
   });
 
   it('Yeni teklif selects an approved request, supplier and line price, then posts to that request', async () => {
-    h.setup();
+    const list = h.setup();
     await screen.findByText('TT-0001', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
     fireEvent.click(screen.getByRole('button', { name: 'Yeni teklif' }));
-    const opened = await h.dialog(/Yeni tedarikçi teklifi/);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-quote-create",replace:false}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    list.unmount();
+    h.setup("TenantAdmin",undefined,undefined,"purchase-quote-create");
+    const opened = (await screen.findByRole("heading",{name:"Yeni satınalma teklifi"},T)).closest("section")!;
     await waitFor(() => expect(query(h.gets('/api/purchasing/requests')[0].url).get('status')).toBe('Approved'), T);
     const requestInput = within(opened).getByLabelText('Onaylı talep');
     fireEvent.focus(requestInput);
@@ -113,11 +117,7 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(h.writes().some((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)).toBe(true), T);
     const write = h.writes().find((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)!;
     expect(JSON.parse(write.body!)).toMatchObject({ code: 'TKL-9', supplierId: 's1', lines: [{ requestLineNumber: 1, unitPrice: 35, discountPercent: 0, vatPercent: 20 }] });
-    await waitFor(() => {
-      const cards = document.querySelector('.list-workspace-metric-totals') as HTMLElement;
-      expect(within(cards).getByText('8')).toBeTruthy();
-      expect(h.gets('/api/purchasing/supplier-quotes').filter(call => query(call.url).get('pageSize') === '50').length).toBeGreaterThan(1);
-    }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:KEY,refresh:true}),T);
   });
 
   it('lists the quotes with the first page size; a quote opens its own record information on request', async () => {
@@ -153,7 +153,7 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
     fireEvent.click(await within(details).findByRole('button', { name: /^Talebi aç/ }, T));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-requests', params: { requestId: REQ }, legacy: true });
+    expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-request-view', params: { id: REQ }, legacy: false });
     fireEvent.click(within(details).getByRole('button', { name: 'Kapat' }));
     fireEvent.click(await h.menuItem(/^Siparişi aç/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);

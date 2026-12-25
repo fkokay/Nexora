@@ -31,7 +31,7 @@ export function createHarness(key: string, catalog: { operations: { name: string
   const state = { calls: [] as Call[], navigations: [] as WorkspaceOpenRequest[] };
   const onNavigate = (event: Event) => { state.navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
-  function setup(respond: Responder, options: { role?: string; params?: Record<string, string>; publishedOverride?: Definition } = {}) {
+  function setup(respond: Responder, options: { role?: string; params?: Record<string, string>; publishedOverride?: Definition; tabKey?: string; purchaseFormSeed?: Record<string,Record<string,unknown>>; purchaseRequestTab?: NonNullable<Parameters<typeof TenantCustomPage>[0]["purchaseRequestTab"]> } = {}) {
     if (options.params) setPageParams(key, options.params);
     (api as unknown as Mock).mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
       if (endpoint === `/api/system-pages/${key}/published`) {
@@ -49,7 +49,7 @@ export function createHarness(key: string, catalog: { operations: { name: string
     return render(
       <CommandProvider>
         <ActionBar locale="tr" />
-        <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={key} token={jwt(options.role ?? 'TenantAdmin')} onOpenLegacy={() => {}} /></KeepAliveViews>
+        <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={key} token={jwt(options.role ?? 'TenantAdmin')} tabKey={options.purchaseRequestTab ? "purchase-request-view" : options.tabKey} purchaseRequestTab={options.purchaseRequestTab} purchaseFormSeed={options.purchaseFormSeed} onOpenLegacy={() => {}} /></KeepAliveViews>
         <ConfirmDialogHost />
       </CommandProvider>,
     );

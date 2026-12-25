@@ -19,7 +19,13 @@ type Page<T> = { items: T[]; totalCount?: number };
 type Line = { key: string; stockItemId: string; stockLabel: string; baseUnit: string; unitCode: string; quantity: string; estimatedUnitPrice?: string };
 type Draft = { code: string; date: string; due: string; description: string; party: Choice | null; project: Choice | null; lines: Line[]; custom: Record<string, string>;
   estimateInputBasis?: "single-currency" };
-type Props = { kind: "sales" | "purchase"; token: string; tenantId: string; locale: Locale; onDirty: (dirty: boolean) => void; editing?: SalesRequestDetail; onEditClose?: (saved?: boolean) => void };
+export type PurchaseRequestEditSeed = {
+  id:string; code:string; requestDate:string; neededByDate:string|null; description:string;
+  preferredSupplierId?:string|null; preferredSupplierName?:string|null; projectId?:string|null; projectCode?:string|null; projectName?:string|null;
+  editRevision?:string; customFields?: {code:string;value:string}[]|null;
+  lines: {stockItemId:string;stockCode:string;stockName:string;unitCode:string;quantity:number;estimatedUnitPrice?:number|null;enteredUnitCode?:string;enteredQuantity?:number}[];
+};
+type Props = { purchaseEditing?: PurchaseRequestEditSeed; kind: "sales" | "purchase"; token: string; tenantId: string; locale: Locale; onDirty: (dirty: boolean) => void; editing?: SalesRequestDetail; onEditClose?: (saved?: boolean) => void };
 
 const newLine = (): Line => ({ key: crypto.randomUUID(), stockItemId: "", stockLabel: "", baseUnit: "", unitCode: "", quantity: "1", estimatedUnitPrice: "" });
 const fresh = (): Draft => ({ code: "", date: localDateString(), due: "", description: "", party: null, project: null, lines: [newLine()], custom: {} });
@@ -34,6 +40,17 @@ function fromRequest(request: SalesRequestDetail): Draft {
       quantity: String(line.enteredQuantity ?? line.quantity),
       estimatedUnitPrice: line.estimatedUnitPrice == null ? "" : String(line.estimatedUnitPrice),
     })) : [newLine()],
+  };
+}
+function fromPurchaseRequest(request: PurchaseRequestEditSeed): Draft {
+  return {
+    code: request.code, date: request.requestDate, due: request.neededByDate ?? "", description: request.description,
+    party: request.preferredSupplierId ? {id:request.preferredSupplierId,code:"",name:request.preferredSupplierName ?? ""} : null,
+    project: request.projectId ? {id:request.projectId,code:request.projectCode ?? "",name:request.projectName ?? ""} : null,
+    custom: Object.fromEntries((request.customFields ?? []).map(field=>[field.code,field.value])),
+    lines: request.lines.map(line=>({key:crypto.randomUUID(),stockItemId:line.stockItemId,stockLabel:line.stockCode+" · "+line.stockName,
+      baseUnit:line.unitCode,unitCode:line.enteredUnitCode ?? line.unitCode,quantity:String(line.enteredQuantity ?? line.quantity),
+      estimatedUnitPrice:line.estimatedUnitPrice == null ? "" : String(line.estimatedUnitPrice)})),
   };
 }
 function draftKey(token: string, tenantId: string, kind: Props["kind"]) {
@@ -54,25 +71,27 @@ const lookupOption = (item: Choice): SearchableRecordOption => ({ id: item.id, l
 const stockOption = (item: StockItem): SearchableRecordOption => ({ id: item.id, label: `${item.code} · ${item.name}`, description: item.unitCode });
 const merge = <T extends { id: string },>(previous: T[], next: T[]) => [...new Map([...previous, ...next].map((item) => [item.id, item])).values()];
 
-export default function RequestCreatePage({ kind, token, tenantId, locale, onDirty, editing, onEditClose }: Props) {
+export default function RequestCreatePage({ kind, token, tenantId, locale, onDirty, editing, purchaseEditing, onEditClose }: Props) {
   const en = locale === "en";
   const tr = (turkish: string, english: string) => en ? english : turkish;
   const sales = kind === "sales";
-  const storageKey = editing ? null : draftKey(token, tenantId, kind);
+  const isEditing = !!editing || !!purchaseEditing;
+  const storageKey = isEditing ? null : draftKey(token, tenantId, kind);
   const operations = useErpOperations(token, true);
-  const allowed = operations.operations?.get(editing ? "satis.talep.guncelle" : sales ? "satis.talep.olustur" : "satinalma.talep.olustur")?.allowed === true;
+  const allowed = operations.operations?.get(purchaseEditing ? "satinalma.talep.guncelle" : editing ? "satis.talep.guncelle" : sales ? "satis.talep.olustur" : "satinalma.talep.olustur")?.allowed === true;
   const { policy, failed: policyFailed, loading: policyLoading, reload: reloadPolicy } = useRequestEntryPolicy(token, tenantId, allowed);
   const partyRequired = sales ? policy?.salesCustomerRequired : policy?.purchaseSupplierRequired;
   const projectRequired = !sales && policy?.purchaseProjectRequired === true;
   const priceRequired = sales ? policy?.salesEstimatedUnitPriceRequired : policy?.purchaseEstimatedUnitPriceRequired;
   const actionCustomerId = usePageParams(sales && !editing ? requestCreatePages.sales : undefined).customerId;
-  const counterSourceId = usePageParams(!sales && !editing ? requestCreatePages.purchase : undefined)[COUNTER_PURCHASE_SOURCE_PARAM];
-  const [draft, setDraft] = useState(() => editing ? fromRequest(editing) : readDraft(storageKey));
+  const counterSourceId = usePageParams(!sales && !isEditing ? requestCreatePages.purchase : undefined)[COUNTER_PURCHASE_SOURCE_PARAM];
+  const [draft, setDraft] = useState(() => purchaseEditing ? fromPurchaseRequest(purchaseEditing) : editing ? fromRequest(editing) : readDraft(storageKey));
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(draft));
-  const [customers, setCustomers] = useState<Choice[]>(() => editing && draft.party ? [draft.party] : []);
+  const [customers, setCustomers] = useState<Choice[]>(() => isEditing && draft.party ? [draft.party] : []);
   const [stocks, setStocks] = useState<StockItem[]>([]);
-  const [projects, setProjects] = useState<Choice[]>([]);
+  const [projects, setProjects] = useState<Choice[]>(() => purchaseEditing && draft.project ? [draft.project] : []);
   const [fields, setFields] = useState<PurchaseRequestFieldDefinition[]>([]);
+  const [fieldsRead, setFieldsRead] = useState(false);
   const [units, setUnits] = useState<Record<string, StockItemUnitConversion[]>>({});
   const [busy, setBusy] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(true);
@@ -115,7 +134,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     return () => controller.abort();
   }, [actionCustomerId, allowed, draftOccupied, draft.party?.id, en, token]);
 
-  useCounterPurchasePrefill({ sourceId: counterSourceId, token, page: requestCreatePages.purchase, allowed: !sales && !editing && allowed,
+  useCounterPurchasePrefill({ sourceId: counterSourceId, token, page: requestCreatePages.purchase, allowed: !sales && !isEditing && allowed,
     ready: !lookupLoading, occupied: draftOccupied || !!draft.project, maxLines: 100,
     onNotice: (text, failed) => failed ? setError(text) : setNotice(text), onApply: (seed) => {
       setDraft(current => ({ ...current, description: seed.note, lines: seed.lines.map(line => ({ key: crypto.randomUUID(),
@@ -172,7 +191,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     }));
     if (!sales) tasks.push(
       getProjects().then((list) => { if (!cancelled) setProjects(list); }, () => undefined),
-      api<PurchaseRequestFieldDefinition[]>("/api/purchasing/requests/custom-fields", token).then((list) => { if (!cancelled) setFields(list); }, (cause: Error & { status?: number }) => { if (cause.status !== 403) onFailure(cause); }),
+      api<PurchaseRequestFieldDefinition[]>("/api/purchasing/requests/custom-fields", token).then((list) => { if (!cancelled) { setFields(list); setFieldsRead(true); } }, (cause: Error & { status?: number }) => { if (cause.status !== 403) onFailure(cause); }),
     );
     void Promise.all(tasks).then(() => { if (!cancelled) setLookupLoading(false); });
     return () => {
@@ -220,7 +239,8 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     event.preventDefault();
     const keepOpen = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "save-and-new";
     if (locked.current || lookupLoading || !allowed || !policy) return;
-    if (editing && !draft.code.trim()) { setError(tr("Talep numarası gereklidir.", "Enter the request number.")); return; }
+    if (purchaseEditing && (!fieldsRead || !purchaseEditing.editRevision)) { setError("Güncel talep alanları ve değişiklik sürümü okunamadı."); return; }
+    if (isEditing && !draft.code.trim()) { setError(tr("Talep numarası gereklidir.", "Enter the request number.")); return; }
     if (partyRequired && !draft.party) { setError(sales ? tr("Müşteri seçilmelidir.", "Select a customer.") : tr("Tedarikçi seçilmelidir.", "Select a supplier.")); return; }
     if (projectRequired && !draft.project) { setError(tr("Proje seçilmelidir.", "Select a project.")); return; }
     if (draft.lines.some((line) => !line.stockItemId || !Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0)) {
@@ -241,8 +261,9 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     setError("");
     setNotice("");
     try {
-      const saved = await api<{ id: string; code: string }>(editing ? "/api/sales/requests/" + encodeURIComponent(editing.id) : sales ? "/api/sales/requests/" : "/api/purchasing/requests/", token, {
-        method: editing ? "PUT" : "POST", body: JSON.stringify({
+      const saved = await api<{ id: string; code: string }>(purchaseEditing ? "/api/purchasing/requests/" + encodeURIComponent(purchaseEditing.id) : editing ? "/api/sales/requests/" + encodeURIComponent(editing.id) : sales ? "/api/sales/requests/" : "/api/purchasing/requests/", token, {
+        method: isEditing ? "PUT" : "POST", body: JSON.stringify({
+          ...(purchaseEditing ? {expectedRevision:purchaseEditing.editRevision} : {}),
           ...(draft.code.trim() ? { code: draft.code.trim() } : {}),
           requestDate: draft.date,
           neededByDate: draft.due || null,
@@ -251,7 +272,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
           ...(sales ? { customerId: draft.party?.id ?? null } : { ...(draft.party ? { preferredSupplierId: draft.party.id } : {}), projectId: draft.project?.id ?? null, customFields: Object.fromEntries(fields.map((field) => [field.code, draft.custom[field.code] || ""])) }),
         }),
       });
-      if (editing) { onEditClose?.(true); return; }
+      if (isEditing) { onEditClose?.(true); return; }
       const message = sales
         ? tr(`${saved.code} satış talebi kaydedildi.`, `${saved.code} sales request saved.`)
         : tr(`${saved.code} satınalma talebi onaya gönderildi.`, `${saved.code} purchase request submitted for approval.`);
@@ -271,13 +292,13 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
   const priorEstimates = !sales && draft.estimateInputBasis !== "single-currency" && draft.lines.some((line) => line.estimatedUnitPrice?.trim());
   const estimatedTotal = priced.length && !priorEstimates ? priced.reduce((sum, amount) => sum + amount, 0n) : null;
 
-  return <CreateSurface title={editing ? tr("Satış talebini düzenle", "Edit sales request") + " · " + editing.code : sales ? tr("Yeni satış talebi", "New sales request") : tr("Yeni satınalma talebi", "New purchase request")}
-    locale={locale} busy={busy} blocked={lookupLoading || !allowed || !policy} dirty={dirty} error={error || operations.error || (operations.operations && !allowed ? editing ? tr("Bu talebi düzenleme yetkiniz yok.", "You do not have permission to edit this request.") : tr("Bu talebi oluşturma yetkiniz yok.", "You do not have permission to create this request.") : "")} clearError={() => setError("")}
-    notice={notice} primary={editing ? tr("Talebi kaydet", "Save request") : tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => editing ? onEditClose?.() : finishRequestCreate(kind)} onDraft={allowed && !editing ? saveDraft : undefined} onClear={allowed && !editing ? () => reset() : undefined}>
+  return <CreateSurface title={purchaseEditing ? tr("Satınalma talebini düzenle", "Edit purchase request") + " · " + purchaseEditing.code : editing ? tr("Satış talebini düzenle", "Edit sales request") + " · " + editing.code : sales ? tr("Yeni satış talebi", "New sales request") : tr("Yeni satınalma talebi", "New purchase request")}
+    locale={locale} busy={busy} blocked={lookupLoading || !allowed || !policy || (!!purchaseEditing && !fieldsRead)} dirty={dirty} error={error || operations.error || (operations.operations && !allowed ? isEditing ? tr("Bu talebi düzenleme yetkiniz yok.", "You do not have permission to edit this request.") : tr("Bu talebi oluşturma yetkiniz yok.", "You do not have permission to create this request.") : "")} clearError={() => setError("")}
+    notice={notice} primary={isEditing ? tr("Talebi kaydet", "Save request") : tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => isEditing ? onEditClose?.() : finishRequestCreate(kind)} onDraft={allowed && !isEditing ? saveDraft : undefined} onClear={allowed && !isEditing ? () => reset() : undefined}>
     {policyLoading && <p role="status" className="nx-create-note">{tr("Firma talep ayarları yükleniyor…", "Loading request policy…")}</p>}
     {policyFailed && <div className="alert inline-alert nx-create-feedback" role="alert">{tr("Firma talep ayarları yüklenemedi.", "Request policy could not be loaded.")} <button type="button" className="secondary" onClick={reloadPolicy}>{tr("Yeniden dene", "Retry")}</button></div>}
     <div className={`nx-create-fields nx-create-identity ${sales ? "nx-create-sales" : "nx-create-purchase"}`}>
-      <label><span>{tr("Talep no", "Request no.")}{editing && <span aria-hidden="true"> *</span>}</span><input value={draft.code} maxLength={40} autoComplete="off" required={!!editing} placeholder={editing ? undefined : tr("Boşsa otomatik verilir", "Assigned if left blank")} disabled={busy} onChange={(e) => set({ code: e.target.value })} /></label>
+      <label><span>{tr("Talep no", "Request no.")}{isEditing && <span aria-hidden="true"> *</span>}</span><input value={draft.code} maxLength={40} autoComplete="off" required={isEditing} placeholder={isEditing ? undefined : tr("Boşsa otomatik verilir", "Assigned if left blank")} readOnly={!!purchaseEditing} disabled={busy} onChange={(e) => set({ code: e.target.value })} /></label>
       <label><span>{tr("Talep tarihi", "Request date")} <span aria-hidden="true">*</span></span><input type="date" required value={draft.date} disabled={busy} onChange={(e) => set({ date: e.target.value })} /></label>
       <label><span>{sales ? tr("Teslim tarihi", "Delivery date") : tr("İhtiyaç tarihi", "Needed by")}</span><input type="date" min={draft.date || undefined} disabled={busy} value={draft.due} onChange={(e) => set({ due: e.target.value })} /></label>
       <div className={sales ? "nx-create-customer" : "nx-create-party"}>

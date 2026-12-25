@@ -176,9 +176,9 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     const supplier = await menuNames();
     const purchaseActions = [
       ['Satınalma talebi', 'purchase-request-create', {}],
-      ['Satınalma teklifi', 'sales-purchase-quotes', { quoteSupplierId: C2 }],
+      ['Satınalma teklifi', 'purchase-quote-create', { quoteSupplierId: C2 }],
       ['Satınalma siparişi', 'purchase-order-document', { createSupplierId: C2 }],
-      ['Satınalma irsaliyesi', 'sales-purchase-delivery-notes', { deliverySupplierId: C2 }],
+      ['Satınalma irsaliyesi', 'purchase-delivery-create', { deliverySupplierId: C2 }],
       ['Satınalma faturası', 'purchase-invoice-document', { createSupplierId: C2 }],
     ] as const;
     expect(supplier).toEqual(expect.arrayContaining(purchaseActions.map(([label]) => label)));
@@ -215,7 +215,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(menu.getByRole('menuitem', { name: 'Satınalma siparişi' })).toBeTruthy();
     expect(menu.getByRole('menuitem', { name: 'Satınalma faturası' })).toBeTruthy();
     fireEvent.click(menu.getByRole('menuitem', { name: 'Satınalma irsaliyesi' }));
-    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-delivery-notes', params: { deliverySupplierId: C2 } }), T);
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'purchase-delivery-create', params: { deliverySupplierId: C2 } }), T);
     expect(writes()).toEqual([]);
   });
 

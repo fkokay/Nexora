@@ -12,7 +12,7 @@
 .nx-pos .nx-pos-lookup label{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0;min-height:46px;border:1px solid var(--nx-line);border-radius:6px}
 .nx-pos-lookup-icon{display:grid;place-items:center;border-inline-end:1px solid var(--nx-line);color:var(--nx-text);pointer-events:none}
 .nx-pos .nx-pos-lookup label input{width:100%;min-height:44px;padding:8px 11px;border:0;border-radius:0 6px 6px 0}
-.nx-pos .nx-pos-lookup > button{min-height:46px;background:var(--nx-brand-accent);border-color:var(--nx-brand-accent);color:var(--nx-brand-ink);font-weight:700;white-space:nowrap}
+.nx-pos .nx-pos-lookup > button{min-height:46px;background:var(--nx-action-primary-bg);border-color:var(--nx-action-primary-bg);color:var(--nx-action-primary-ink);font-weight:700;white-space:nowrap}
 .nx-pos .nx-pos-lookup > button:disabled{background:var(--nx-surface);border-color:var(--nx-line);color:var(--nx-muted)}
 .nx-pos .nx-pos-lookup-note{grid-column:1/-1;color:var(--nx-muted);font-size:.92rem}
 .nx-pos .nx-pos-lookup-note.is-error{color:var(--nx-bad)}
@@ -52,8 +52,8 @@
 .nx-pos-summary dd{white-space:nowrap}
 .nx-pos-total{border-top:1px solid var(--nx-line);padding-top:13px;font-weight:750;font-size:1.08rem}
 .nx-pos-total dd{font-size:1.32rem}
-.nx-pos .nx-pos-summary button.primary,.nx-pos .nx-pos-register button.primary{background:var(--nx-brand-accent);border-color:var(--nx-brand-accent);color:var(--nx-brand-ink);font-weight:750;min-height:40px}
-.nx-pos .nx-pos-summary button.primary:disabled{background:color-mix(in srgb,var(--nx-brand-accent) 17%,var(--nx-surface));border-color:var(--nx-line);color:var(--nx-muted)}
+.nx-pos .nx-pos-summary button.primary,.nx-pos .nx-pos-register button.primary{background:var(--nx-action-primary-bg);border-color:var(--nx-action-primary-bg);color:var(--nx-action-primary-ink);font-weight:750;min-height:40px}
+.nx-pos .nx-pos-summary button.primary:disabled{background:color-mix(in srgb,var(--nx-action-primary-bg) 17%,var(--nx-surface));border-color:var(--nx-line);color:var(--nx-muted)}
 .nx-pos-summary p{font-size:.85rem;color:var(--nx-muted)}
 .nx-pos-invoice{display:grid;gap:5px}.nx-pos-error{border-color:var(--nx-bad);color:var(--nx-bad)}
 .nx-pos-register{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;border-radius:8px}

@@ -16,7 +16,9 @@ import { StockMovementStockFilter, movementStockFilter, movementStockOption } fr
 import { AssignmentField, useAssignmentFilterOptions } from "./system-pages/AssetAssignmentFilters";
 import "./system-pages/depreciation-run-workspace.css";
 import "./system-pages/workplace-calendar-create.css";
-import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
+import { purchaseFormOf, purchaseFormForDialog, openPurchaseForm, setPurchaseFormDirty, type PurchaseForm } from "./request-create/purchaseFormNavigation";
+import "./request-create/purchase-request-record.css";
+import { openRequestCreate, openSalesRequestRecord, openPurchaseRequestRecord, PURCHASE_REQUEST_VIEW_PAGE, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
 import { ManufacturingCostRecordFacts } from "./manufacturing-cost-variance/components/ManufacturingCostRecordFacts";
@@ -219,9 +221,9 @@ const PURCHASE_DELIVERY_PARTY_PARAM = "deliverySupplierId";
 const PURCHASE_DELIVERY_SCREEN = "sales-purchase-delivery-notes";
 const customerPurchaseDocuments = [
   { id: "yeniSatinalmaTalebi", label: "Satınalma talebi", icon: ClipboardList, page: "purchase-request-create", param: "" },
-  { id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi", icon: FileText, page: PURCHASE_QUOTE_SCREEN, param: PURCHASE_QUOTE_PARTY_PARAM },
+  { id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi", icon: FileText, page: "purchase-quote-create", param: PURCHASE_QUOTE_PARTY_PARAM },
   { id: "yeniSatinalmaSiparisi", label: "Satınalma siparişi", icon: ShoppingCart, page: "purchase-order-document", param: "createSupplierId" },
-  { id: "yeniSatinalmaIrsaliyesi", label: "Satınalma irsaliyesi", icon: Truck, page: PURCHASE_DELIVERY_SCREEN, param: PURCHASE_DELIVERY_PARTY_PARAM },
+  { id: "yeniSatinalmaIrsaliyesi", label: "Satınalma irsaliyesi", icon: Truck, page: "purchase-delivery-create", param: PURCHASE_DELIVERY_PARTY_PARAM },
   { id: "yeniSatinalmaFaturasi", label: "Satınalma faturası", icon: ReceiptText, page: "purchase-invoice-document", param: "createSupplierId" },
 ] as const;
 const customerSalesActions = [
@@ -330,6 +332,8 @@ function openPurchaseDocumentFor(action: typeof customerPurchaseDocuments[number
     || resolvePath(runtime.scope, "kullanici.rol") !== "TenantAdmin") return;
   const existing = pageParamsOf(action.page);
   const recordOpen = action.param === "createSupplierId" && !!existing.id;
+  const purchaseForm = purchaseFormOf(action.page);
+  if (purchaseForm) { void openPurchaseForm(purchaseForm, action.param ? { [action.param]: id } : {}, runtime.tabKey); return; }
   openWorkspacePage({ page: action.page, params: action.param ? { [action.param]: id } : {},
     replace: false, from: runtime.tabKey,
     ...(recordOpen ? { keepParams: true, notice: "Yeni belge açmak için önce açık belge sekmesini kapatın." } : {}), });
@@ -369,7 +373,10 @@ const WORKPLACE_GRIDS = {
 } as const;
 type WorkplaceGrid = keyof typeof WORKPLACE_GRIDS;
 
+type PurchaseRequestTab = { record: Record<string, unknown>; canEdit: boolean; onEdit: () => void; onClose: () => void };
 type PageRuntime = {
+  purchaseRequestTab?: PurchaseRequestTab;
+  purchaseForm?: PurchaseForm;
   workplaceGrids?: { refresh: (query: string) => void; actions?: ShellAction[] };
   commerceDetailDialog?: string;
   compactCommerceDetail?: boolean;
@@ -2219,7 +2226,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const foreignTradeList = workspaceKind === "standard-list" && !runtime.isPreview && pageCode === "@foreign-trade"
           && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "goruntuleDugmesi"
           && runtime.queryById[queryName]?.operation === "disTicaret.dosya.listele";
-        const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, 6);
+        const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, props.purchaseRequestRowActions === true ? 7 : 6);
         const manufacturingOrderList = runtime.standardManufacturingOrderRowMenu === true && workspaceKind === "standard-list"
           && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "emirAcDugmesi"
           && runtime.queryById[queryName]?.operation === "uretim.emir.listele";
@@ -2605,9 +2612,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         ? runtime.selections.liste?.salesDeliveryId ?? runtime.selections.liste?.id : runtime.selections.liste?.id).trim() : "";
       const printAction = printKind && printId && token
         ? <CommercePrintByIdButton key={printKind + ":" + printId} token={token} kind={printKind} recordId={printId} /> : null;
+      const requestTab = component.id === "talepDetayPenceresi" ? runtime.purchaseRequestTab : undefined;
       const inner: PageRuntime = {
         compactCashStatement,
-        ...runtime, record: undefined, compactSalesInvoice: compactInvoice,
+        ...runtime, ...(requestTab ? { scope: { ...runtime.scope, talepler: { rows: [requestTab.record] } } } : {}), record: undefined, compactSalesInvoice: compactInvoice,
         recordGridFrame: runtime.allowRecordGridFrame,
         compactCommerceDetail,
         commerceDocumentGrid: !runtime.isPreview && commerceDocumentDialogOpen(pageCode.startsWith("@") ? pageCode.slice(1) : undefined, { [component.id]: true }),
@@ -2649,6 +2657,34 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const newCustomerAddress = runtime.customerCardStandard && component.id === "yeniAdresPenceresi";
       const workplaceCreate = !!runtime.workplaceGrids && component.id === "createDialog" && props.saveQuery === "createCalendar";
       const addressCardCode = newCustomerAddress ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
+      if (runtime.purchaseForm?.dialog === component.id) {
+        const status = runtime.dialogStatus[component.id];
+        const busy = runtime.dialogBusy[component.id] === true;
+        return <section className="purchase-request-record-tab doc-form">
+          <ListPageHeader title={runtime.purchaseForm.title} listTitle={false} shellSlotBelow>
+            <button type="button" className="secondary" disabled={busy} onClick={()=>runtime.requestCloseDialog(component.id)}>Vazgeç</button>
+            <button type="button" className="primary page-shell-action page-shell-action--primary" disabled={!canSave || busy}
+              onClick={()=>runtime.saveDialog(component.id)}>{busy ? "Kaydediliyor…" : textValue(props.saveLabel).trim() || "Kaydet"}</button>
+          </ListPageHeader>
+          {status && <p className={`tenant-page-action-status is-${status.tone}`} role={status.tone==="error"?"alert":"status"}>{status.text}</p>}
+          <section className="purchase-request-record-body">{(parts ? parts.body : ids).map(id=><Fragment key={id}>{renderOwned(id)}</Fragment>)}</section>
+        </section>;
+      }
+      if (requestTab) return <CommerceDetailGridContext.Provider key={component.id} value={true}>
+        <div className="purchase-request-record-tab doc-form">
+          <ListPageHeader title={String(requestTab.record.code ?? "Satınalma talebi")} listTitle={false} shellSlotBelow>
+            <button type="button" className="secondary" onClick={requestTab.onClose}>Listeye dön</button>
+            {printAction}
+            <button type="button" className="primary" disabled={!requestTab.canEdit}
+              title={requestTab.canEdit ? undefined : "Yalnızca yetkili kullanıcının onay bekleyen ve bağlantısız talebi düzenlenebilir."}
+              onClick={requestTab.onEdit}>Düzenle</button>
+          </ListPageHeader>
+          <section className="purchase-request-record-body">
+            {(parts ? parts.body : ids).map(id => <Fragment key={id}>{renderOwned(id)}</Fragment>)}
+            {footerStart}
+          </section>
+        </div>
+      </CommerceDetailGridContext.Provider>;
       return <CommerceDetailGridContext.Provider key={component.id} value={compactCommerceDetail}><PageDialog id={component.id} title={compactInvoice ? "Satış faturası" : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
         trapFocus={depreciationParameters || undefined}
@@ -3393,7 +3429,9 @@ function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, dockWorkpl
 }
 
 /** Sayfa içeriği: v2 tanımlarda sorguları çalıştırır, girişleri ve ızgara seçimini tutar, bağlama kapsamını kurar. v1'de bağlama yoktur. */
-function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, systemScreenKey, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty, manufacturingSalesDraft }: {
+function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, systemScreenKey, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty, manufacturingSalesDraft, purchaseRequestTab, purchaseFormSeed }: {
+  purchaseFormSeed?: Record<string,Record<string,unknown>>;
+  purchaseRequestTab?: PurchaseRequestTab;
   page: PublishedPage; components: ComponentDefinition[]; queryDefinitions: ReturnType<typeof readPageQueries>; isV2: boolean;
   /** Sayfa tanımındaki kalıp (yoksa null: eski çizim). Liste yerinde tablo yoksa da eski çizim kullanılır. */
   pageTemplate?: PageTemplate | null; token: string; previewId?: string; systemScreenKey?: string;
@@ -3414,6 +3452,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
   const [activeTabLabel, setActiveTabLabel] = useState("");
   const onCanvas = useContext(CanvasAnchorContext);
+  const formCandidate = purchaseFormOf(tabKey);
+  const purchaseForm = !previewId && !onCanvas && page.source === "standard" && formCandidate?.screen === systemScreenKey ? formCandidate : undefined;
+  const purchaseQuoteCreate = purchaseForm?.page === "purchase-quote-create";
   const stockEditorStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create";
   const stockCardEditorHeader = stockEditorStandard || (!previewId && !onCanvas
     && systemScreenKey === "inventory-stock-create" && page.source === "override" && pageTemplate?.name === "record"
@@ -3478,7 +3519,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   }, []);
   const touchedRef = useRef(touched);
   touchedRef.current = touched;
-  const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>({});
+  const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>((): Record<string, Record<string, unknown> | null> => purchaseRequestTab ? { liste: purchaseRequestTab.record } : purchaseFormSeed ?? {});
   const [multiSelections, setMultiSelections] = useState<Record<string, Record<string, unknown>[]>>({});
   const visibleGridColumns = useRef(new Map<string, () => string[] | undefined>());
   const [workspaceBulkSelection, updateWorkspaceBulkSelection] = useState<BulkGridSelection | null>(null);
@@ -3581,7 +3622,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Sayfalı listeler: sayfa, hangi sorgu değerleri (sayfa parametreleri hariç) ve arama metniyle seçildiyse o anahtarla saklanır.
   const [tablePages, setTablePages] = useState<Record<string, { page: number; key: string }>>({});
   // Pencereler: açık durumu, kayıt sonucu ve meşguliyeti; açan öğe odağın döneceği yerdir.
-  const [dialogs, setDialogs] = useState<Record<string, boolean>>({});
+  const [dialogs, setDialogs] = useState<Record<string, boolean>>((): Record<string, boolean> => purchaseRequestTab ? { talepDetayPenceresi: true } : purchaseForm ? {[purchaseForm.dialog]:true} : {});
   useCommerceDocumentWidgetsHidden(!previewId && commerceDocumentDialogOpen(systemScreenKey, dialogs));
   const [deliverySupplier, setDeliverySupplier] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
@@ -4417,6 +4458,23 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       });
       return;
     }
+    if (!previewId && !onCanvas && page.source === "standard" && !purchaseForm && systemScreenKey) {
+      const form = purchaseFormForDialog(systemScreenKey,id);
+      if (form) {
+        const selected = targetRow ?? selectionsRef.current.liste;
+        const record = form.seed ? recordIdOf(selected?.id) : undefined;
+        const quoteId = form.quoteSeed ? recordIdOf(selectionsRef.current.teklifTablosu?.id) : undefined;
+        if (rights.insert && (!form.seed || record) && (!form.quoteSeed || quoteId))
+          void openPurchaseForm(form,{...(record ? {id:record} : {}),...(quoteId ? {quoteId} : {})},tabKey);
+        return;
+      }
+    }
+
+    if (!previewId && !onCanvas && page.source === "standard" && page.code === "@sales-requests" && id === "talepDetayPenceresi" && !purchaseRequestTab) {
+      const target = targetRow ?? selectionsRef.current.liste;
+      if (rights.view && typeof target?.id === "string") openPurchaseRequestRecord(target.id, "view", tabKey);
+      return;
+    }
     if (!previewId && !onCanvas && page.source === "standard" && page.code === "@sales-customer-requests"
       && (id === "detayPenceresi" || id === "duzenlePenceresi")) {
       const target = targetRow ?? selectionsRef.current.liste;
@@ -4436,7 +4494,16 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     setDialogStatus((previous) => ({ ...previous, [id]: null }));
     setDialogs((previous) => ({ ...previous, [id]: true }));
   };
-  const closeDialog = (id: string) => setDialogs((previous) => (previous[id] ? { ...previous, [id]: false } : previous));
+  const closeDialog = (id: string) => {
+    setDialogs(previous => previous[id] ? { ...previous, [id]: false } : previous);
+    if (purchaseForm?.dialog === id && tabKey) {
+      const from = openerOf(tabKey) || purchaseForm.screen;
+      setPurchaseFormDirty(tabKey,false);
+      onInlineGridDirty?.(false);
+      requestClosePage(tabKey);
+      openWorkspacePage({page:from,params:{},keepParams:true,replace:false,refresh:true});
+    }
+  };
   // Tasarımcı tuvali (`showDialog`): istenen pencere açılır, diğer açık pencereler kapanır; `null` hepsini kapatır. Tanım
   // yüklenince (ya da yeniden yüklemede) son istek yeniden uygulanır.
   const canvasDialog = useContext(CanvasDialogContext);
@@ -4715,6 +4782,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inlineDefinitionDirty = useRef(false);
   const measureUnitInsert = useRef<(() => void) | null>(null);
   const isDirty = () => inlineDefinitionDirty.current || [...formCards, ...gridComponents, ...blockComponents].some(componentDirty);
+  const purchaseDraftDirty = !!purchaseForm && (isDirty() || dialogBusy[purchaseForm.dialog] === true);
+  const purchaseDraftDirtyCallback = useRef(onInlineGridDirty);
+  purchaseDraftDirtyCallback.current=onInlineGridDirty;
+  useEffect(()=>{ if(purchaseForm){setPurchaseFormDirty(purchaseForm.page,purchaseDraftDirty);purchaseDraftDirtyCallback.current?.(purchaseDraftDirty);} },[purchaseForm,purchaseDraftDirty]);
+  useEffect(()=>()=>{if(purchaseForm) setPurchaseFormDirty(purchaseForm.page,false);},[purchaseForm]);
   /** Kayıt tabloları: `recordKey` bağlamasının ve ondan ulaşılan sorguların parametre bağlamalarının kökündeki tablolar. */
   const recordTableSets = useMemo(() => {
     const tableNames = new Set(Object.values(tableById).map((table) => table.name).filter((name): name is string => !!name));
@@ -4903,11 +4975,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // the selected supplier and opens that existing dialog; it never creates a quote.
   const quoteHandoff = useRef<(row?: Record<string, unknown>) => void>(() => {});
   quoteHandoff.current = (row) => {
-    if (Object.values(dialogs).some(Boolean) || isDirty()) {
+    if ((!purchaseQuoteCreate && Object.values(dialogs).some(Boolean)) || isDirty()) {
       setActionStatus({ tone: "warning", text: "Önce açık teklif işlemini tamamlayın veya kapatın." });
       return;
     }
-    openDialog("yeniTeklifPenceresi", null);
+    if (!purchaseQuoteCreate) openDialog("yeniTeklifPenceresi", null);
     if (row && typeof row.id === "string" && typeof row.name === "string") {
       const id = "yeniTeklifTedarikci";
       const { id: value, name: label } = row;
@@ -4938,11 +5010,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   }, [tabKey, purchaseQuoteSupplierId, isQuoteHandoffTarget, quoteWriteAllowed, token]);
   const deliveryHandoff = useRef<(row: Record<string, unknown>) => void>(() => {});
   deliveryHandoff.current = (row) => {
-    if (Object.values(dialogs).some(Boolean) || isDirty()) {
+    if ((!purchaseForm && Object.values(dialogs).some(Boolean)) || isDirty()) {
       setActionStatus({ tone: "warning", text: "Önce açık irsaliye işlemini tamamlayın veya kapatın." });
       return;
     }
-    openDialog("yeniIrsaliyePenceresi", null);
+    if (!purchaseForm) openDialog("yeniIrsaliyePenceresi", null);
     setDeliverySupplier({ id: String(row.id), name: String(row.name) });
     setLookupState((previous) => ({ ...previous, irsaliyeSiparisi: { search: textValue(row.code) } }));
   };
@@ -5537,6 +5609,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const stockChart = stockEditorStandard ? erpOperations.operations?.get(STOCK_LEDGER_CHART) : undefined;
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
+    purchaseRequestTab, purchaseForm,
     workplaceGrids: workplaceCalendarStandard && freeLayout && rights.view ? {
       refresh: (query) => { if (queryById[query]?.kind === "read" && runtimeQueryAllowed(query)) void runRead(query); },
     } : undefined,
@@ -6117,6 +6190,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       </> : free(pageButtons)}
     </div>;
   }
+  if ((purchaseRequestTab || purchaseForm) && runtime) {
+    return <div ref={contentRef} className="purchase-request-tab-workspace">
+      {components.filter(component => component.type === "dialog").map(component => renderComponent(component, page.forms ?? [], token, page.code, runtime))}
+    </div>;
+  }
   if (listLayout && runtime) {
     const list = listLayout.list;
     const listQueryId = typeof list.props?.query === "string" ? list.props.query : undefined;
@@ -6482,6 +6560,8 @@ const STANDARD_WORKSPACE_WIDTHS: Record<Exclude<StandardListWorkspace, "standard
 const FLAT_STANDARD_LIST_KEYS = new Set(["customers", "inventory-stock"]);
 
 type TenantCustomPageProps = {
+  purchaseRequestTab?: PurchaseRequestTab;
+  purchaseFormSeed?: Record<string,Record<string,unknown>>;
   code?: string; previewId?: string; token: string;
   /** System mode: the page key of a built-in screen whose firm design or standard is served by `/api/system-pages`. */
   systemScreenKey?: string;
@@ -6496,7 +6576,7 @@ type TenantCustomPageProps = {
   manufacturingSalesDraft?: ProductionDraft;
 };
 
-export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, onInlineGridDirty, manufacturingSalesDraft, belgePreviewState = null }: TenantCustomPageProps) {
+export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, onInlineGridDirty, manufacturingSalesDraft, purchaseRequestTab, purchaseFormSeed, belgePreviewState = null }: TenantCustomPageProps) {
   const [page, setPage] = useState<PublishedPage | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -6513,9 +6593,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   // (ör. yeni kartta "Yeni cari kart"), başlık yokken ya da sayfa kapanınca sekme sabit adında kalır ("Yeni Cari Kart").
   useEffect(() => {
     if (!tabKey) return;
-    setWorkspacePageTitle(tabKey, recordTitle ?? (manufacturingSalesDraft ? "Siparişe üretim emri" : null));
+    setWorkspacePageTitle(tabKey, recordTitle ?? (purchaseRequestTab ? String(purchaseRequestTab.record.code) : manufacturingSalesDraft ? "Siparişe üretim emri" : null));
     return () => setWorkspacePageTitle(tabKey, null);
-  }, [tabKey, recordTitle, manufacturingSalesDraft]);
+  }, [tabKey, recordTitle, manufacturingSalesDraft, purchaseRequestTab]);
   const onPageTitle = useCallback((title: string | null, fromRecord: boolean) => {
     setTitleOverride(title);
     setRecordTitle(fromRecord ? title : null);
@@ -6634,6 +6714,26 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
         } : item);
   } catch { return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">Sayfa tanımı okunamadı.{legacyLink}</div>; }
 
+  if (!previewId && page.source === "standard" && page.code === "@sales-requests") {
+    components = components.map(item => item.id === "acDugmesi" && item.props?.dialogId === "talepDetayPenceresi"
+      ? { ...item, props: { ...item.props, text: "Görüntüle" } } : item);
+    if (!purchaseRequestTab && page.rights?.update === true && components.some(item => item.id === "liste")) {
+      components = components.map(item => item.id === "liste" ? { ...item, props: { ...item.props,
+        purchaseRequestRowActions: true, rowActions: [...new Set([...stringList(item.props?.rowActions).flatMap(id => id === "acDugmesi" ? [id, "purchaseRequestEditAction"] : [id])])] } } : item);
+      components = [...components, { id: "purchaseRequestEditAction", name: "purchaseRequestEditAction", type: "button",
+        props: { text: "Düzenle", icon: "edit", actionType: "erpPage", pageKey: "purchase-request-edit", target: "newTab",
+          params: ["id={{liste.seciliSatir.id}}"], disabledWhen: "liste.seciliSatir.id == null || liste.seciliSatir.status != 'Submitted' || liste.seciliSatir.purchaseOrderId != null || liste.seciliSatir.quoteCount > 0",
+          disabledReason: "Yalnızca onay bekleyen ve bağlantısız talepler düzenlenebilir.", slot: "rowActions" } }];
+    }
+  }
+  const requestedPurchaseForm = purchaseFormOf(tabKey);
+  if (requestedPurchaseForm && (page.source !== "standard" || systemScreenKey !== requestedPurchaseForm.screen || !components.some(item=>item.id===requestedPurchaseForm.dialog && item.type==="dialog")))
+    return <div className="panel" role="alert">Standart satınalma kayıt formu bulunamadı.</div>;
+  if (purchaseRequestTab && (page.source !== "standard" || page.code !== "@sales-requests" || tabKey !== PURCHASE_REQUEST_VIEW_PAGE
+    || !components.some(item => item.id === "talepDetayPenceresi" && item.type === "dialog"))) {
+    return <div className="panel" role="alert">Standart satınalma talebi görünümü bulunamadı.</div>;
+  }
+
   if (manufacturingSalesDraft) {
     const save = queryDefinitions.find(query => query.id === "olustur" && query.kind === "insert" && query.operation === PRODUCTION_CREATE_OPERATION);
     const bound = new Map(save?.parameters.map(parameter => [parameter.name, parameter.binding]));
@@ -6701,7 +6801,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   const allowPublishedPageWidgets = code && !systemScreenKey && !previewId && !customRecordEditor;
   const adaptDeliveryOverride = !previewId && isV2 && pageTemplate?.name === "list" && systemScreenKey === "sales-deliveries"
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
-  return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
+  return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" || systemScreenKey === "sales-invoices" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
     data-hr-leave-filters={systemScreenKey === "hr-leave-requests" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-attendance-filters={systemScreenKey === "hr-attendance" && !previewId && isV2 && pageTemplate?.name === "list" ? "" : undefined}
     data-personnel-list-filters={systemScreenKey === "hr-employees" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
@@ -6715,6 +6815,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN || systemScreenKey === EMPLOYEE_LEAVE_PAGE) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM && name !== EMPLOYEE_LEAVE_DRAFT)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} manufacturingSalesDraft={manufacturingSalesDraft} />
+    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN || systemScreenKey === EMPLOYEE_LEAVE_PAGE) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM && name !== EMPLOYEE_LEAVE_DRAFT)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} manufacturingSalesDraft={manufacturingSalesDraft} purchaseRequestTab={purchaseRequestTab} purchaseFormSeed={purchaseFormSeed} />
   </main>;
 }

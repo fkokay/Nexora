@@ -94,6 +94,8 @@ public sealed class PurchaseSupplierQuoteSqlAcceptanceTests
             client.DefaultRequestHeaders.Add("X-Test-User", UserId.ToString("D"));
             client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
 
+            await VerifyRequestUpdateAsync(client, tenantConnection, stock, request);
+
             var requestQuote = await client.PostAsJsonAsync($"/api/purchasing/requests/{request.Id:D}/supplier-quotes", new
             {
                 code = "TKL-REQ", supplierId = supplier.Id, quoteDate = "2026-11-18",
@@ -157,6 +159,41 @@ public sealed class PurchaseSupplierQuoteSqlAcceptanceTests
             }
             if (tenantCredential is not null) await tenantCredential.DisposeAsync();
         }
+    }
+
+    private static async Task VerifyRequestUpdateAsync(HttpClient client, string tenantConnection, StockItem stock, PurchaseRequest approved)
+    {
+        await using var seed = new TenantDbContext(new DbContextOptionsBuilder<TenantDbContext>().UseSqlServer(tenantConnection).Options);
+        var editable = new PurchaseRequest { TenantId = TenantId, RequestedByUserId = UserId, Code = "PR-EDIT-1",
+            RequestDate = new DateOnly(2026, 11, 18), Description = "İlk açıklama", Status = PurchaseRequestStatus.Submitted,
+            Lines = { new PurchaseRequestLine { TenantId = TenantId, LineNumber = 1, StockItemId = stock.Id, StockCode = stock.Code,
+                StockName = stock.Name, UnitCode = stock.UnitCode, Quantity = 2m } } };
+        seed.PurchaseRequests.Add(editable);
+        await seed.SaveChangesAsync();
+        var url = $"/api/purchasing/requests/{editable.Id:D}";
+        var before = await client.GetFromJsonAsync<JsonElement>(url);
+        Assert.True(before.GetProperty("canEdit").GetBoolean());
+        var revision = before.GetProperty("editRevision").GetString();
+        object Body(string? expected, string description) => new { code = editable.Code, requestDate = "2026-11-18",
+            description, expectedRevision = expected, lines = new[] { new { stockItemId = stock.Id, quantity = 5m, unitCode = stock.UnitCode } } };
+        using var missing = await client.PutAsJsonAsync(url, Body(null, "Eksik sürüm"));
+        Assert.Equal(428, (int)missing.StatusCode);
+        using var updated = await client.PutAsJsonAsync(url, Body(revision, "Güncellenmiş açıklama"));
+        Assert.True(updated.IsSuccessStatusCode, await updated.Content.ReadAsStringAsync());
+        var after = await client.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("Güncellenmiş açıklama", after.GetProperty("description").GetString());
+        Assert.Equal(5m, after.GetProperty("lines")[0].GetProperty("quantity").GetDecimal());
+        Assert.Equal("Submitted", after.GetProperty("status").GetString());
+        Assert.NotEqual(revision, after.GetProperty("editRevision").GetString());
+        using var stale = await client.PutAsJsonAsync(url, Body(revision, "Eski sürüm"));
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, stale.StatusCode);
+        var protectedRequest = await client.GetFromJsonAsync<JsonElement>($"/api/purchasing/requests/{approved.Id:D}");
+        Assert.False(protectedRequest.GetProperty("canEdit").GetBoolean());
+        using var denied = await client.PutAsJsonAsync($"/api/purchasing/requests/{approved.Id:D}", Body(revision, "Onaylı değiştirilmesin"));
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, denied.StatusCode);
+        await using var verify = new TenantDbContext(new DbContextOptionsBuilder<TenantDbContext>().UseSqlServer(tenantConnection).Options);
+        Assert.Single(await verify.PurchaseRequestLines.Where(x=>x.PurchaseRequestId==editable.Id).ToListAsync());
+        Assert.Single(await verify.AuditEvents.Where(x=>x.Action=="purchase-request.updated" && x.Resource==editable.Code).ToListAsync());
     }
 
     private static string BuildDatabaseConnection(string source, string databaseName) =>
