@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:ui-design": "playwright test",
+    "test:dashboard": "playwright test -c playwright.dashboard.config.ts",
+    "test:mobile-lists": "playwright test -c playwright.mobile-lists.config.ts",
     "test": "vitest run"
   },
   "dependencies": {

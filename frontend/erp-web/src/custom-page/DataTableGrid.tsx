@@ -375,10 +375,10 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
         onKeyDown={interactive ? (event) => { if (event.defaultPrevented || event.key !== "Enter") return; event.preventDefault(); activate(row); } : undefined}>
         <div className="list-card-main">
           {titleColumn && <strong className="list-card-title">{renderCell(titleColumn, row)}</strong>}
-          {fields.sub.map((code) => { const column = byCode(code); return column ? <span key={code} className="list-card-sub">{renderCell(column, row)}</span> : null; })}
-          {extraExpiryColumn && typeof row.expiryDate === "string" && row.expiryDate && <span className="list-card-sub">{renderCell(extraExpiryColumn, row)}</span>}
+          {fields.sub.map((code) => { const column = byCode(code); return column ? <span key={code} className="list-card-sub"><span className="list-card-label">{column.label || column.code}: </span>{renderCell(column, row)}</span> : null; })}
+          {extraExpiryColumn && typeof row.expiryDate === "string" && row.expiryDate && <span className="list-card-sub"><span className="list-card-label">{extraExpiryColumn.label || extraExpiryColumn.code}: </span>{renderCell(extraExpiryColumn, row)}</span>}
         </div>
-        {amountColumn && <span className="list-card-amount">{renderCell(amountColumn, row)}</span>}
+        {amountColumn && <span className="list-card-amount"><span className="list-card-label">{amountColumn.label || amountColumn.code}</span><span>{renderCell(amountColumn, row)}</span></span>}
         <RowActionsMenu actions={effectiveRowActions.filter((action) => action.visible(row))} row={row} />
       </li>;
     })}
@@ -422,6 +422,7 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
               <AdvancedDataGrid key={gridSettingsOwner ?? gridId} className="customer-table tenant-page-grid-table" gridId={gridId} settingsOwner={gridSettingsOwner} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionWidth === null ? columnWidths : [...columnWidths, actionWidth]} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 newlyHiddenDefaults={migratedHiddenDefaults}
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
+                responsiveIdentityColumn={listWorkspace && gridId === "custom-page.@customers.liste" ? visible.findIndex(column => column.code === "code") : undefined}
                 externalPagination={!!paging || workspaceTable === "detail"} hideFooter={gridFooterHidden} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable={workspaceTable !== "detail"}
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export || !!dockWorkspaceExcel} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
                 dockedExcel={workspaceExcelHost && tools.export && dockWorkspaceExcel?.allowed ? {

@@ -12,6 +12,7 @@ import {
 import { ProvinceForm } from "./customer-location-definitions/components/ProvinceSection";
 import { ProvinceList, type ProvinceStatusFilter } from "./customer-location-definitions/components/ProvinceList";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { useListWorkspaceHeight } from "./page-templates/useListWorkspaceHeight";
 import { RowActionsMenu } from "./page-templates/RowActionsMenu";
 import { LocationFilters } from "./customer-location-definitions/components/LocationFilters";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -26,6 +27,8 @@ type TurkeyLocationOption = AppTypes.TurkeyLocationOption;
 type BuiltInScreenLayoutField = AppTypes.BuiltInScreenLayoutField;
 
 export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useListWorkspaceHeight(workspaceRef, true);
   const [definitions, setDefinitions] = useState<CustomerLocationDefinitions>({
     provinces: [],
     districts: [],
@@ -309,7 +312,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
         onDismissError={() => setError("")}
         onDismissNotice={() => setNotice("")}
       />
-      <div className="cld-layout">
+      <div className="cld-layout" ref={workspaceRef}>
         <ProvinceList
           provinces={visibleProvinces}
           totalCount={definitions.provinces.length}

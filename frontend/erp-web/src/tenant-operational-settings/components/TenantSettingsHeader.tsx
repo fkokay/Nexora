@@ -16,9 +16,10 @@ export function TenantSettingsHeader({
   return (
     <header className="settings-heading tenant-settings-commandbar screen-page-header">
       <div>
-        <span>
+        <div>
+          <h1 className="nx-list-screen-title">Firma Ayarları</h1>
           <p>Ticari kimlik ve operasyon kurallarını yönetin · {tenant.name}</p>
-        </span>
+        </div>
       </div>
       <div>
         <button

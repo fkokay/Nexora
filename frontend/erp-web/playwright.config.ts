@@ -18,11 +18,12 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   use: {
     ...devices['Desktop Chrome'],
+    ...(process.env.NEXORA_UI_BROWSER ? { channel: process.env.NEXORA_UI_BROWSER } : {}),
     baseURL,
     storageState,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    video: process.env.NEXORA_UI_BROWSER ? 'off' : 'retain-on-failure',
   },
   globalSetup: './tests/ui/global-setup.ts',
   ...(localURL ? {

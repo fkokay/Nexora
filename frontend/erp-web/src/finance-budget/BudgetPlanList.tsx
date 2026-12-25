@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "../list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "../list-page/FilterCountBadge";
 import { useId, useRef, useState } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../AdvancedDataGrid";
@@ -72,7 +73,7 @@ export default function BudgetPlanList({
   money,
 }: Props) {
   const filtersId = useId();
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [resetVersion, setResetVersion] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const gridExportRef = useRef<GridExportActions | null>(null);
@@ -164,6 +165,7 @@ export default function BudgetPlanList({
         <div className="customer-table-wrap tenant-page-data-grid-wrap">
           <AdvancedDataGrid key={resetVersion} gridId="studio-finance-budget-plans-v2"
             {...screenViewGridDefaults(FIELDS, field => WIDTHS[field.key])}
+            responsiveIdentityColumn={0}
             className="customer-table quote-table" aria-label="Bütçe senaryoları"
             settingsOwner={sessionPreferenceOwner(token)} workspaceSettings fillColumns
             hideSearch hideFilters hidePivot hideExport hideExportCommand

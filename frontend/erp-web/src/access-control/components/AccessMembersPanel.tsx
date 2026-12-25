@@ -1,5 +1,5 @@
 import { Plus, Search, Trash2, Users } from "lucide-react";
-import type { FormEvent } from "react";
+import { useId, type FormEvent, type ReactNode } from "react";
 import type { PermissionMember } from "../../erp-types";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
@@ -36,6 +36,7 @@ type Props = {
   createMemberOpen: boolean;
   onOpenCreateMember: () => void;
   onCloseCreateMember: () => void;
+  embeddedActions?: ReactNode;
 };
 
 export function AccessMembersPanel(props: Props) {
@@ -63,7 +64,9 @@ export function AccessMembersPanel(props: Props) {
     createMemberOpen,
     onOpenCreateMember,
     onCloseCreateMember,
+    embeddedActions,
   } = props;
+  const candidateInputId = useId();
 
   const createBlocked =
     !newMemberEmail.trim() ||
@@ -72,39 +75,39 @@ export function AccessMembersPanel(props: Props) {
 
   return (
     <section className="panel access-members-panel">
-      <div className="panel-heading">
-        <div>
-          <h3>Firma üyeleri</h3>
-          <p>
-            {members.length} üye · lisans kullanıcı sınırı ekleme sırasında
-            doğrulanır. Son firma yöneticisi kaldırılamaz veya düşürülemez.
-          </p>
+      <div className="panel-heading access-members-heading">
+        <h2>Firma üyeleri</h2>
+        <div className="access-member-heading-actions">
+          {embeddedActions}
+          <button type="button" className="primary access-member-create-trigger" onClick={onOpenCreateMember}>
+            <Plus size={15} /> Kullanıcı ekle
+          </button>
         </div>
-        <button type="button" className="primary" onClick={onOpenCreateMember}>
-          <Plus size={15} /> Kullanıcı ekle
-        </button>
       </div>
       <form
         className="access-member-search"
         onSubmit={(event) => void findMember(event)}
       >
-        <label>
-          Mevcut platform kullanıcısını e-posta ile bul
-          <input
-            type="email"
-            value={candidateEmail}
-            onChange={(event) => setCandidateEmail(event.target.value)}
-            maxLength={254}
-            required
-            placeholder="kullanici@firma.com"
-            autoComplete="off"
-          />
-        </label>
-        <button className="secondary" disabled={busy || !candidateEmail.trim()}>
+        <label htmlFor={candidateInputId}>Mevcut platform kullanıcısını e-posta ile bul</label>
+        <input
+          id={candidateInputId}
+          type="email"
+          value={candidateEmail}
+          onChange={(event) => setCandidateEmail(event.target.value)}
+          maxLength={254}
+          required
+          placeholder="kullanici@firma.com"
+          autoComplete="off"
+        />
+        <button className="secondary" aria-label={busy ? "Aranıyor…" : "Kullanıcıyı bul"} disabled={busy || !candidateEmail.trim()}>
           <Search size={15} />
-          {busy ? "Aranıyor…" : "Kullanıcıyı bul"}
+          {busy ? "Aranıyor…" : "Bul"}
         </button>
       </form>
+      <p className="access-member-policy-note">
+        {members.length} üye · lisans kullanıcı sınırı ekleme sırasında
+        doğrulanır. Son firma yöneticisi kaldırılamaz veya düşürülemez.
+      </p>
       {candidate && (
         <div className="access-member-candidate">
           <div>

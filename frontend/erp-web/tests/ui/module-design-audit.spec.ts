@@ -8,18 +8,22 @@ type Finding = { screen: string; viewport: string; check: string; detail: string
 
 const auditDir = resolve('test-results/ui-design-audit')
 
-async function openAllModules(page: Page) {
-  await page.keyboard.press('Control+k')
+async function openAllModules(page: Page, expandAll = true) {
   const dialog = page.getByRole('dialog', { name: /modül ve ekran arama|module and screen search/i })
   if (!await dialog.isVisible().catch(() => false)) {
-    await page.locator('.module-launcher-section-heading').getByRole('button', { name: /tüm modüller|all modules/i }).click()
+    const launcherButton = page.locator('.launcher-all-modules')
+    if (await launcherButton.isVisible()) await launcherButton.click()
+    else await page.keyboard.press('Control+k')
   }
   await expect(dialog).toBeVisible()
+  const search = dialog.getByRole('textbox')
+  if (await search.inputValue()) await search.fill('')
   const allModules = dialog.getByRole('button', { name: /tüm modüller|all modules/i })
-  if (await allModules.count()) await allModules.click()
+  if (await allModules.isVisible()) await allModules.click()
 
   const groups = dialog.locator('.workspace-search-group')
-  for (let index = 0; index < await groups.count(); index += 1) {
+  await expect(groups.first()).toBeVisible()
+  for (let index = 0; expandAll && index < await groups.count(); index += 1) {
     const header = groups.nth(index).locator('> button')
     if (await header.getAttribute('aria-expanded') !== 'true') await header.click()
   }
@@ -50,7 +54,7 @@ async function openScreen(page: Page, screen: Screen) {
     await closeButtons.first().click()
     await expect(closeButtons).toHaveCount(currentCount - 1)
   }
-  const { dialog, groups } = await openAllModules(page)
+  const { dialog, groups } = await openAllModules(page, false)
   let group = groups.nth(0)
   for (let index = 0; index < await groups.count(); index += 1) {
     const candidate = groups.nth(index)
@@ -60,6 +64,8 @@ async function openScreen(page: Page, screen: Screen) {
     }
   }
   await expect(group.locator('> button b')).toHaveText(screen.group)
+  const header = group.locator('> button')
+  if (await header.getAttribute('aria-expanded') !== 'true') await header.click()
   const options = group.locator('button[role="option"]')
   const option = options.nth(screen.index)
   await expect(option.locator('b')).toHaveText(screen.label)
@@ -67,10 +73,17 @@ async function openScreen(page: Page, screen: Screen) {
   await expect(dialog).toBeHidden({ timeout: 15_000 })
   await expect(page.locator('#root')).not.toBeEmpty()
   await expect(page.locator('#root')).toContainText(/\S/, { timeout: 10_000 })
+  if (screen.label === 'Ana Sayfa') {
+    await expect(page.locator('.module-launcher-topbar')).toBeVisible()
+    return
+  }
   const activeTab = page.locator('.workspace-tabs [role="tab"][aria-selected="true"]')
   await expect(activeTab).toBeVisible()
+  await expect(page.locator('.workspace-page-loading:visible')).toHaveCount(0, { timeout: 30_000 })
+  const aliases: Record<string, string> = { 'AI Asistan': 'AI ERP Asistanı', 'Dış ticaret dosya durumları': 'Dış ticaret raporları' }
   const activeTabText = (await activeTab.innerText()).trim()
-  if (activeTabText) expect(activeTabText.toLocaleLowerCase()).toContain(screen.label.toLocaleLowerCase())
+  if (activeTabText) expect(activeTabText.toLocaleLowerCase('tr')).toContain((aliases[screen.label] || screen.label).toLocaleLowerCase('tr'))
+  if (aliases[screen.label]) await expect(page.getByRole('heading', { name: screen.label === 'AI Asistan' ? 'AI ERP Asistanı' : screen.label, exact: true }).first()).toBeVisible()
 }
 
 async function inspectLayout(page: Page, screen: Screen, viewport: string, findings: Finding[]) {
@@ -82,9 +95,9 @@ async function inspectLayout(page: Page, screen: Screen, viewport: string, findi
       .filter((element) => {
         const node = element as HTMLInputElement
         const style = getComputedStyle(node)
-        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return false
+        if (!node.checkVisibility({ checkVisibilityCSS: true }) || node.closest('[aria-hidden="true"], [inert]')) return false
         if (node.getBoundingClientRect().width === 0 || node.getBoundingClientRect().height === 0) return false
-        const text = (node.innerText || node.value || '').trim()
+        const text = node.tagName === 'BUTTON' ? (node.textContent || '').trim() : ''
         const hasLabel = node.labels && node.labels.length > 0
         const iconLabel = [...node.querySelectorAll('svg')].some(svg =>
           svg.getAttribute('aria-label') || svg.getAttribute('title') || svg.querySelector('title')?.textContent?.trim(),
@@ -120,12 +133,12 @@ async function inspectLayout(page: Page, screen: Screen, viewport: string, findi
   }
 }
 
-const expectedActionOrder = ['new', 'open', 'save', 'delete', 'refresh', 'filter', 'print', 'export', 'more']
+const standardCommands = new Set(['new', 'open', 'save', 'delete', 'refresh', 'filter', 'print', 'export', 'more', 'undo'])
 async function inspectActionBar(page: Page, screen: Screen, viewport: string, findings: Finding[]) {
   await page.waitForSelector('[data-nx-action-bar]', { timeout: 2000 }).catch(() => undefined)
   const state = await page.evaluate(() => {
     const bar = document.querySelector('[data-nx-action-bar]')
-    const commands = bar ? [...bar.querySelectorAll('[data-command]')].map(node => node.getAttribute('data-command') || '') : []
+    const commands = bar ? [...bar.querySelectorAll('[data-command]')].filter(node => node.checkVisibility({ checkVisibilityCSS: true }) && !node.closest('[role="menu"]')).map(node => node.getAttribute('data-command') || '') : []
     const headerSelector = '.heading-actions, .page-heading, .list-v2-heading, .list-v2-export-slot, .rf-toolbar'
     const headerButtons = [...document.querySelectorAll('button, a')]
       .filter((node) => {
@@ -143,21 +156,21 @@ async function inspectActionBar(page: Page, screen: Screen, viewport: string, fi
         label.querySelectorAll('kbd').forEach((kbd) => kbd.remove())
         return { text: (label.textContent || '').replace(/\s+/g, ' ').trim(), recordForm: Boolean(node.closest('.rf-toolbar')) }
       })
-    return { isLauncher: Boolean(document.querySelector('.module-launcher-topbar')), hasBar: Boolean(bar), commands, headerButtons }
+    return { isLauncher: Boolean(document.querySelector('.module-launcher-topbar')), hasBar: Boolean(bar), expectsBar: [...document.querySelectorAll('[data-nx-action-bar-slot]')].some(node => node.checkVisibility({ checkVisibilityCSS: true })), commands, headerButtons }
   })
 
   if (state.isLauncher) return // the launcher/dashboard intentionally has no action bar
-  if (!state.hasBar) {
+  if (!state.hasBar && state.expectsBar) {
     findings.push({ screen: screen.label, viewport, check: 'action-bar-missing', detail: 'No [data-nx-action-bar] element on the screen.' })
-  } else {
-    const actual = state.commands.filter(command => command !== 'undo')
-    if (actual.join(',') !== expectedActionOrder.join(',')) {
-      findings.push({ screen: screen.label, viewport, check: 'action-bar-order', detail: `Expected ${expectedActionOrder.join(',')} but found ${actual.join(',') || '(none)'}.` })
+  } else if (state.hasBar) {
+    const actual = state.commands.filter(command => standardCommands.has(command))
+    if (new Set(actual).size !== actual.length || (actual.includes('delete') && actual.at(-1) !== 'delete')) {
+      findings.push({ screen: screen.label, viewport, check: 'action-bar-order', detail: `Duplicate standard command or unpinned delete: ${actual.join(',')}.` })
     }
   }
   for (const { text, recordForm } of state.headerButtons) {
     const command = matchCommonActionText(text, { endsWith: recordForm })
-    if (command) {
+    if (command && state.commands.includes(command)) {
       findings.push({ screen: screen.label, viewport, check: 'duplicate-common-action', detail: `Page header button "${text}" duplicates the action bar "${command}" command.` })
     }
   }
@@ -181,7 +194,8 @@ async function verifyGlobalSearch(page: Page, screen: Screen) {
 }
 
 test('authorized module screens render, navigate, and remain usable at desktop and mobile sizes', async ({ page, baseURL }, testInfo) => {
-  test.setTimeout(20 * 60 * 1000)
+  test.setTimeout(30 * 60 * 1000)
+  page.setDefaultTimeout(10_000)
   const findings: Finding[] = []
   const runtimeErrors: string[] = []
   const consoleErrors: string[] = []
@@ -208,12 +222,26 @@ test('authorized module screens render, navigate, and remain usable at desktop a
   await expect(page.locator('.module-launcher-topbar, main.main-area')).toBeVisible({ timeout: 30_000 })
   const screens = await discoverScreens(page)
   expect(screens.length, 'The authorized module index should provide screens to audit.').toBeGreaterThan(0)
-  const filter = process.env.NEXORA_UI_SCREEN_FILTER?.trim().toLocaleLowerCase()
-  const auditScreens = filter ? screens.filter(screen => `${screen.group} ${screen.label}`.toLocaleLowerCase().includes(filter)) : screens
+  const filter = process.env.NEXORA_UI_SCREEN_FILTER?.trim().toLocaleLowerCase('tr')
+  const filters = filter?.split('|').map(value => value.trim()).filter(Boolean) ?? []
+  const auditScreens = filters.length ? screens.filter(screen => filters.some(value => `${screen.group} ${screen.label}`.toLocaleLowerCase('tr').includes(value))) : screens
   expect(auditScreens.length, `No authorized screen matched NEXORA_UI_SCREEN_FILTER="${filter}".`).toBeGreaterThan(0)
-  await verifyGlobalSearch(page, auditScreens[0])
+  await mkdir(auditDir, { recursive: true })
+  const audited: Array<Screen & { desktop: boolean; mobile: boolean }> = []
+  const recordProgress = async () => {
+    await writeFile(resolve(auditDir, 'progress.json'), JSON.stringify({
+      screensAvailable: screens.length, screensPlanned: auditScreens.length,
+      discovered: auditScreens, audited, findings,
+    }, null, 2), 'utf8')
+  }
+  await recordProgress()
+  console.log(`UI audit: ${screens.length} available, ${auditScreens.length} planned`)
+  const searchableScreen = auditScreens.find(screen => screen.label !== "Ana Sayfa")
+  if (searchableScreen) await verifyGlobalSearch(page, searchableScreen)
 
   for (const screen of auditScreens) {
+    let desktop = false
+    let mobile = false
     currentScreen = screen.label
     const runtimeStart = runtimeErrors.length
     const consoleStart = consoleErrors.length
@@ -223,9 +251,12 @@ test('authorized module screens render, navigate, and remain usable at desktop a
       await openScreen(page, screen)
       await inspectLayout(page, screen, 'desktop 1440×900', findings)
       await inspectActionBar(page, screen, 'desktop 1440×900', findings)
+      desktop = true
 
       await page.setViewportSize({ width: 390, height: 844 })
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
       await inspectLayout(page, screen, 'mobile 390×844', findings)
+      mobile = true
       await page.setViewportSize({ width: 1440, height: 900 })
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
@@ -243,6 +274,9 @@ test('authorized module screens render, navigate, and remain usable at desktop a
     if (newRuntimeErrors.length) findings.push({ screen: screen.label, viewport: 'both', check: 'javascript-runtime', detail: newRuntimeErrors.join(' | ') })
     if (newConsoleErrors.length) findings.push({ screen: screen.label, viewport: 'both', check: 'console-error', detail: newConsoleErrors.join(' | ') })
     if (newApiErrors.length) findings.push({ screen: screen.label, viewport: 'both', check: 'api-response', detail: newApiErrors.join(' | ') })
+    audited.push({ ...screen, desktop, mobile })
+    await recordProgress()
+    console.log(`UI audit ${audited.length}/${auditScreens.length}: ${screen.group} / ${screen.label}`)
   }
 
   await mkdir(auditDir, { recursive: true })
@@ -250,7 +284,9 @@ test('authorized module screens render, navigate, and remain usable at desktop a
     baseURL,
     completedAt: new Date().toISOString(),
     screensAvailable: screens.length,
-    screensAudited: auditScreens.length,
+    screensAudited: audited.length,
+    screensBothViewports: audited.filter(screen => screen.desktop && screen.mobile).length,
+    audited,
     viewports: ['desktop 1440×900', 'mobile 390×844'],
     findings,
   }

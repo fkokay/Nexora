@@ -89,7 +89,7 @@ export function SettingsContent({
         >
           {row(
             english ? "Default language" : "Varsayılan dil",
-            <select
+            <select aria-label={english ? "Default language" : "Varsayılan dil"}
               value={values.locale}
               onChange={(event) =>
                 onUpdate("locale", event.target.value as Preferences["locale"])
@@ -101,7 +101,7 @@ export function SettingsContent({
           )}
           {row(
             english ? "Default theme" : "Varsayılan tema",
-            <select
+            <select aria-label={english ? "Default theme" : "Varsayılan tema"}
               value={values.theme}
               onChange={(event) =>
                 onUpdate("theme", event.target.value as Preferences["theme"])
@@ -148,7 +148,7 @@ export function SettingsContent({
         >
           {row(
             english ? "Default rows per page" : "Varsayılan kayıt sayısı",
-            <select
+            <select aria-label={english ? "Default rows per page" : "Varsayılan kayıt sayısı"}
               value={values.pageSize}
               onChange={(event) =>
                 onUpdate(
@@ -214,7 +214,7 @@ export function SettingsContent({
         >
           {row(
             english ? "Color theme" : "Renk teması",
-            <select
+            <select aria-label={english ? "Color theme" : "Renk teması"}
               value={values.theme}
               onChange={(event) =>
                 onUpdate("theme", event.target.value as Preferences["theme"])
@@ -241,7 +241,7 @@ export function SettingsContent({
         >
           {row(
             english ? "Interface language" : "Arayüz dili",
-            <select
+            <select aria-label={english ? "Interface language" : "Arayüz dili"}
               value={values.locale}
               onChange={(event) =>
                 onUpdate("locale", event.target.value as Preferences["locale"])
@@ -253,7 +253,7 @@ export function SettingsContent({
           )}
           {row(
             english ? "Currency format" : "Para birimi biçimi",
-            <select defaultValue="TRY">
+            <select aria-label={english ? "Currency format" : "Para birimi biçimi"} defaultValue="TRY">
               <option>TRY · ₺</option>
               <option>USD · $</option>
               <option>EUR · €</option>
@@ -261,7 +261,7 @@ export function SettingsContent({
           )}
           {row(
             english ? "Date format" : "Tarih biçimi",
-            <select defaultValue="dd.mm.yyyy">
+            <select aria-label={english ? "Date format" : "Tarih biçimi"} defaultValue="dd.mm.yyyy">
               <option value="dd.mm.yyyy">31.12.2026</option>
               <option value="yyyy-mm-dd">2026-12-31</option>
             </select>,

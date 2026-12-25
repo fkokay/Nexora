@@ -514,7 +514,7 @@ export function RecordFormPage({
               <div className="rf-head-text">
                 <div className={`rf-title${showSlot && breadcrumb ? " rf-title--crumb" : ""}`}>
                   {showSlot && breadcrumb}
-                  <h1>{title.replace(/^Yeni\s+Yeni\s+/i, "Yeni ")}</h1>
+                  <h1 className={isPage && !inDialog && !inListPane ? "nx-record-screen-title" : undefined}>{title.replace(/^Yeni\s+Yeni\s+/i, "Yeni ")}</h1>
                 </div>
                 <div className="rf-meta">
                   {!bottomActions && <span className="rf-badge">{modeBadge}</span>}

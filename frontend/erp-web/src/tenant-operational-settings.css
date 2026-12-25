@@ -37,7 +37,8 @@
 .tenant-settings-detail { min-width: 0; }
 .tenant-settings-detail>.panel { padding: 22px; border-color: #dce5ef; border-radius: 11px; box-shadow: 0 4px 16px #1c35500a; }
 .tenant-settings-detail .panel-heading { padding-bottom: 15px; border-bottom: 1px solid #e8edf4; }
-.tenant-settings-detail .panel-heading h3 { color: #1f3556; }
+.tenant-settings-detail .panel-heading :is(h2, h3) { color: var(--nx-text); }
+#root .app-shell .tenant-operational-settings-page .company-setting-card .panel-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: var(--nx-font); font-size: 16px !important; font-weight: 650; }
 .tenant-settings-detail input:not([type=checkbox]) { min-height: 36px; border-radius: 5px; }
 .stock-policy-state {
   display: flex;
@@ -269,4 +270,24 @@ html[data-theme="dark"] .tenant-operational-settings-page .company-identity-valu
 .company-setting-card .nx-request-policy-group legend { font-weight: 650; margin-block-end: 8px; }
 @media (max-width: 600px) {
   .company-setting-card .nx-request-policy-group { grid-template-columns: 1fr; }
+}
+/* Apply the shared action hierarchy to the native settings forms, not Studio widgets. */
+#root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > .primary:not(:disabled) {
+  background: var(--nx-brand-accent) !important;
+  border-color: var(--nx-brand-accent) !important;
+  color: var(--nx-brand-ink) !important;
+  box-shadow: none;
+}
+#root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > .primary:hover:not(:disabled) {
+  background: var(--nx-brand-accent-hover) !important;
+  border-color: var(--nx-brand-accent-hover) !important;
+}
+#root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > .primary:disabled {
+  background: var(--nx-line-soft) !important;
+  border-color: var(--nx-line) !important;
+  color: var(--nx-muted) !important;
+}
+#root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > button:focus-visible {
+  outline: 2px solid var(--nx-action-focus);
+  outline-offset: 1px;
 }

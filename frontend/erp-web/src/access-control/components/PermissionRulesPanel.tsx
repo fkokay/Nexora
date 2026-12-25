@@ -29,7 +29,7 @@ export function PermissionRulesPanel({
   onCreate,
 }: Props) {
   return (
-    <section className="panel" style={{ marginTop: 18 }}>
+    <section className="panel permission-rules-panel" style={{ marginTop: 18 }}>
       <div className="panel-heading">
         <div>
           <h3>Firma politikaları</h3>

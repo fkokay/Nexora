@@ -2,9 +2,6 @@
 .mrd-page { --mrd-field-height: 36px; container: recipe-document / inline-size; min-width: 0; }
 .mrd-page .mrd-heading { align-items: center; gap: 8px 16px; padding-bottom: 6px; }
 #root .mrd-page .mrd-heading .nx-page-heading__title { display: grid; justify-content: start; gap: 5px; }
-#root .app-shell .mrd-page .mrd-heading .nx-page-heading__title > h1 {
-  margin: 0; color: var(--nx-text); font-size: 26px !important; font-weight: 700 !important; letter-spacing: -.025em; line-height: 1.18;
-}
 .mrd-page .mrd-record-id { display: flex; align-items: center; gap: 9px; color: var(--nx-muted); font-size: 12px; font-weight: 600; }
 .mrd-page .mrd-status { border: 1px solid var(--nx-line); border-radius: 4px; padding: 2px 7px; background: var(--nx-table-head); color: var(--nx-text); font-size: 11px; }
 .mrd-page .mrd-heading-actions { display: flex; align-items: center; gap: 8px; }
@@ -129,7 +126,6 @@
 @media (max-width: 560px) {
   .mrd-page { --mrd-field-height: 37px; }
   #root .app-shell .mrd-page .mrd-heading { grid-template-columns: minmax(0,1fr); align-items: start; }
-  #root .app-shell .mrd-page .mrd-heading .nx-page-heading__title > h1 { font-size: 22px !important; }
   .mrd-page .mrd-heading .nx-page-heading__actions, .mrd-page .mrd-heading-actions { justify-content: stretch; width: 100%; }
   .mrd-page .mrd-heading-actions > button { flex: 1; }
   #root .app-shell .mrd-page .belge-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }

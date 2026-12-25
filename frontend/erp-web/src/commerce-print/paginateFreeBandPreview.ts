@@ -42,8 +42,14 @@ export function paginateFreeBandPreview(document: Document, paper: PrintPaper, n
   const bookmarks = new Map<PrintBookmarkTarget, number>();
   let overflow = false;
   const flowCount = () => Array.from(stage.children).filter(node => !positionedPage(node)).length;
-  const fits = (node: Element) => node.getBoundingClientRect().bottom <=
-    stage.getBoundingClientRect().top + (paper.heightMm - margins.bottomMm) * pxPerMm + 0.12;
+  const fits = (node: Element) => {
+    const bounds = node.getBoundingClientRect();
+    const sheet = stage.getBoundingClientRect();
+    if (bounds.bottom > sheet.top + (paper.heightMm - margins.bottomMm) * pxPerMm + 0.12) return false;
+    return !physical || !node.matches(".nx-standard-order-rows") ||
+      (bounds.left >= sheet.left + margins.leftMm * pxPerMm - 0.12 &&
+        bounds.right <= sheet.right - margins.rightMm * pxPerMm + 0.12);
+  };
   const commit = () => {
     if (stage.childElementCount) {
       stage.append(...bands.filter(node => pageBandPrintsOnPage(node.getAttribute("data-nx-page-band-print-on"), stage)).map(node => copy(node)));

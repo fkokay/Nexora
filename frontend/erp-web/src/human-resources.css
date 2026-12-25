@@ -800,10 +800,11 @@ html[data-theme="dark"] #root .hr-page .hr-status--muted { border-color: #34445c
 }
 #root .app-shell .hr-page.list-v2 .hr-rp-run {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--nx-control-h); margin: 0;
-  border: 1px solid var(--nx-primary); border-radius: var(--nx-radius-control); background: var(--nx-primary); color: var(--nx-on-primary);
+  border: 1px solid var(--nx-brand-accent); border-radius: var(--nx-radius-control); background: var(--nx-brand-accent); color: var(--nx-brand-ink);
   font: 600 13px/1 var(--nx-font); box-shadow: none;
 }
-#root .app-shell .hr-page.list-v2 .hr-rp-run:hover:not(:disabled) { background: var(--nx-primary-hover); }
+#root .app-shell .hr-page.list-v2 .hr-rp-run:hover:not(:disabled) { background: var(--nx-brand-accent-hover); border-color: var(--nx-brand-accent-hover); }
+#root .app-shell .hr-page.list-v2 .hr-rp-run:focus-visible { outline: 2px solid var(--nx-action-focus); outline-offset: 1px; }
 #root .hr-page.list-v2 .hr-rp-run kbd {
   padding: 1px 4px; border: 1px solid color-mix(in srgb, var(--nx-on-primary) 45%, transparent); border-radius: 4px;
   font: 400 10.5px/1.2 var(--nx-font-mono); color: inherit; background: transparent;
@@ -829,6 +830,10 @@ html[data-theme="dark"] #root .hr-page .hr-status--muted { border-color: #34445c
 @media (max-width: 1100px) {
   #root .hr-page.list-v2 .hr-rp { grid-template-columns: minmax(0, 1fr); }
   #root .hr-page.list-v2 .hr-rp-body { grid-template-columns: minmax(0, 1fr); }
+  #root .hr-page.list-v2 .hr-rp-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #root .hr-page.list-v2 .hr-rp-form label { min-width: 0; }
+  #root .hr-page.list-v2 .hr-rp-form .hr-rp-run { grid-column: 1 / -1; }
+  #root .app-shell .hr-page.list-v2 .hr-rp-form input { min-width: 0; }
 }
 
 /* ---- Bordro kural setleri, İşyeri ve takvim as definition screens (mockup 04 "Tanım ekranı") ---- */

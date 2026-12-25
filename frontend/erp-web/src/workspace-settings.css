@@ -22,10 +22,10 @@ html[data-theme="dark"] .settings-search{border-color:var(--erp-border);color:va
 .settings-tabs{overflow-x:auto;overflow-y:hidden}
 .settings-embedded-screen .page-heading{display:none!important}
 .settings-access-screen .access-control-page>.page-heading{display:none!important}
-.settings-access-screen .access-control-page>section.panel:last-of-type .panel-heading{flex-direction:row;align-items:center;justify-content:space-between}
-.settings-access-screen .access-control-page>section.panel:last-of-type .panel-heading>div:first-child{min-width:0}
-.settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
-.settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions .compact-search{flex:0 1 265px}
+.settings-access-screen .access-control-page>section.permission-rules-panel .panel-heading{flex-direction:row;align-items:center;justify-content:space-between}
+.settings-access-screen .access-control-page>section.permission-rules-panel .panel-heading>div:first-child{min-width:0}
+.settings-access-screen .access-control-page>section.permission-rules-panel .permission-rule-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.settings-access-screen .access-control-page>section.permission-rules-panel .permission-rule-actions .compact-search{flex:0 1 265px}
 .settings-access-screen .permission-rule-actions>button{white-space:nowrap;flex:none}
 .settings-timeout-field { display: grid; gap: 4px; width: min(100%, 300px); min-width: 0; }
 .workspace-settings .settings-timeout-field .settings-input-unit { width: 100%; max-width: none; }

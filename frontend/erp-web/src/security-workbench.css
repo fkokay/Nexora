@@ -19,12 +19,12 @@
 .security-record-pane dl div{display:grid;grid-template-columns:minmax(95px,.7fr) minmax(0,1.3fr);gap:8px;padding:7px 8px;border:1px solid #e3eaf2;border-radius:5px;background:white}
 .security-record-pane dt{font-size:10px;color:#64748b}.security-record-pane dd{margin:0;font-size:11px;font-weight:650;color:#233b5b;overflow-wrap:anywhere}
 .security-record-pane p{margin:10px 0 0;font-size:11px;line-height:1.45;color:#64748b}
-.access-control-page>section.panel:last-of-type{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:0 14px;align-items:start}
-.access-control-page>section.panel:last-of-type>.panel-heading{grid-column:1/-1}
-.access-control-page>section.panel:last-of-type .requests-list{grid-column:1;display:block;border-top:1px solid #e5ebf3}
-.access-control-page>section.panel:last-of-type .request-row{margin:0;border:0;border-bottom:1px solid #e5ebf3;border-radius:0;cursor:pointer}
-.access-control-page>section.panel:last-of-type .request-row:hover,.access-control-page>section.panel:last-of-type .request-row.security-selected-row{background:#edf4ff}
-.access-control-page>section.panel:last-of-type>.security-record-pane{grid-column:2;grid-row:2;position:sticky;top:90px}
+.access-control-page>section.permission-rules-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:0 14px;align-items:start}
+.access-control-page>section.permission-rules-panel>.panel-heading{grid-column:1/-1}
+.access-control-page>section.permission-rules-panel .requests-list{grid-column:1;display:block;border-top:1px solid #e5ebf3}
+.access-control-page>section.permission-rules-panel .request-row{margin:0;border:0;border-bottom:1px solid #e5ebf3;border-radius:0;cursor:pointer}
+.access-control-page>section.permission-rules-panel .request-row:hover,.access-control-page>section.permission-rules-panel .request-row.security-selected-row{background:#edf4ff}
+.access-control-page>section.permission-rules-panel>.security-record-pane{grid-column:2;grid-row:2;position:sticky;top:90px}
 .audit-log-page .audit-toolbar{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #d9e2f0;border-radius:8px;background:#fff}
 .audit-log-page .audit-filter-card{display:grid;gap:10px;padding:14px 16px}
 .audit-log-page .audit-filter-heading{padding-bottom:9px;border-bottom:1px solid var(--erp-border)}
@@ -43,7 +43,7 @@
 .audit-workbench .customer-table tbody tr{cursor:pointer}
 .audit-workbench .customer-table tbody tr:hover td{background:#f3f8ff}
 .audit-detail-pane{position:sticky;top:90px}
-@media(max-width:900px){.audit-workbench{grid-template-columns:minmax(0,1fr)}.audit-detail-pane{position:static}.access-control-page .access-members-panel,.access-control-page>section.panel:last-of-type{grid-template-columns:minmax(0,1fr)}.access-control-page .access-members-panel>.security-record-pane,.access-control-page>section.panel:last-of-type>.security-record-pane{grid-column:1;grid-row:auto;position:static;margin-top:10px}}
+@media(max-width:900px){.audit-workbench{grid-template-columns:minmax(0,1fr)}.audit-detail-pane{position:static}.access-control-page .access-members-panel,.access-control-page>section.permission-rules-panel{grid-template-columns:minmax(0,1fr)}.access-control-page .access-members-panel>.security-record-pane,.access-control-page>section.permission-rules-panel>.security-record-pane{grid-column:1;grid-row:auto;position:static;margin-top:10px}}
 @media(max-width:680px){.access-control-page .access-member-search{align-items:stretch;flex-direction:column}.access-control-page .access-member-row{grid-template-columns:1fr}.audit-log-page .audit-toolbar{align-items:stretch;flex-wrap:wrap}.audit-log-page .audit-toolbar .customer-search{flex-basis:100%}}
 .audit-log-page{display:grid;gap:15px}
 .audit-page-heading{align-items:center;gap:14px;margin:0 0 2px!important;padding:0 0 2px}
@@ -143,7 +143,7 @@ html[data-theme="dark"] .audit-detail-pane dl div{background:#202d40}
 .access-control-page .access-member-role select{height:34px;border-color:#dce5ef;border-radius:7px}
 .access-control-page .access-member-row .danger-action{font-size:9px}
 .access-control-page .security-record-pane{padding:15px;border-color:#dce6f0;border-radius:10px;background:linear-gradient(150deg,#f6faff,#fff)}
-.access-control-page .access-members-panel>.security-record-pane,.access-control-page>section.panel:last-of-type>.security-record-pane{top:84px}
+.access-control-page .access-members-panel>.security-record-pane,.access-control-page>section.permission-rules-panel>.security-record-pane{top:84px}
 .access-control-page .security-record-heading{border-color:#e5ecf4}
 .access-control-page .security-record-heading h3{font-size:14px}
 .access-control-page .security-record-pane dl div{padding:8px 9px;border-color:#e4ebf3;border-radius:7px;background:#fff}
@@ -157,12 +157,12 @@ html[data-theme="dark"] .audit-detail-pane dl div{background:#202d40}
 .access-control-page>section.panel:nth-of-type(2) form input:not([type=checkbox]),.access-control-page>section.panel:nth-of-type(2) form select{height:40px;border-color:#dbe4ef;border-radius:8px}
 .access-control-page>section.panel:nth-of-type(2) form input:focus,.access-control-page>section.panel:nth-of-type(2) form select:focus{border-color:#428fbe;box-shadow:0 0 0 3px #1d75ab18}
 .access-control-page>section.panel:nth-of-type(2) .modal-foot{padding-top:5px}
-.access-control-page>section.panel:last-of-type .panel-heading{align-items:center}
-.access-control-page>section.panel:last-of-type .compact-search{border-color:#dce5ef;border-radius:8px}
-.access-control-page>section.panel:last-of-type .requests-list{overflow:hidden;border:1px solid #e6edf5;border-radius:9px;background:#fff}
-.access-control-page>section.panel:last-of-type .request-row{min-height:62px;padding:10px 12px;border-color:#e9eef5}
-.access-control-page>section.panel:last-of-type .request-row:hover{background:#f5f9ff}
-.access-control-page>section.panel:last-of-type .request-row.security-selected-row{background:#edf5ff!important;box-shadow:inset 3px 0 #1681e8}
+.access-control-page>section.permission-rules-panel .panel-heading{align-items:center}
+.access-control-page>section.permission-rules-panel .compact-search{border-color:#dce5ef;border-radius:8px}
+.access-control-page>section.permission-rules-panel .requests-list{overflow:hidden;border:1px solid #e6edf5;border-radius:9px;background:#fff}
+.access-control-page>section.permission-rules-panel .request-row{min-height:62px;padding:10px 12px;border-color:#e9eef5}
+.access-control-page>section.permission-rules-panel .request-row:hover{background:#f5f9ff}
+.access-control-page>section.permission-rules-panel .request-row.security-selected-row{background:#edf5ff!important;box-shadow:inset 3px 0 #1681e8}
 .access-control-page .request-info b{color:#263b58;font-size:11px}
 .access-control-page .request-info small{color:#718198;font-size:9px;line-height:1.5}
 html[data-theme="dark"] .access-page-title-icon{border-color:#334963;background:#20334b;color:#8ec5fa;box-shadow:none}
@@ -184,11 +184,11 @@ html[data-theme="dark"] .access-control-page .security-record-pane{border-color:
 html[data-theme="dark"] .access-control-page .security-record-heading,html[data-theme="dark"] .access-control-page .security-record-pane dl div{border-color:var(--erp-border)}
 html[data-theme="dark"] .access-control-page .security-record-pane dl div{background:#202d40}
 html[data-theme="dark"] .access-control-page>section.panel:nth-of-type(2) form>.form-two{border-color:var(--erp-border)}
-html[data-theme="dark"] .access-control-page>section.panel:last-of-type .requests-list{border-color:var(--erp-border);background:#151e2c}
-html[data-theme="dark"] .access-control-page>section.panel:last-of-type .request-row{border-color:var(--erp-border)}
-html[data-theme="dark"] .access-control-page>section.panel:last-of-type .request-row:hover,html[data-theme="dark"] .access-control-page>section.panel:last-of-type .request-row.security-selected-row{background:#1e3045!important}
+html[data-theme="dark"] .access-control-page>section.permission-rules-panel .requests-list{border-color:var(--erp-border);background:#151e2c}
+html[data-theme="dark"] .access-control-page>section.permission-rules-panel .request-row{border-color:var(--erp-border)}
+html[data-theme="dark"] .access-control-page>section.permission-rules-panel .request-row:hover,html[data-theme="dark"] .access-control-page>section.permission-rules-panel .request-row.security-selected-row{background:#1e3045!important}
 @media(max-width:900px){.access-page-scope{display:none}.access-control-page>section.panel:nth-of-type(2) form>.form-two{padding-bottom:0;border-bottom:0}}
-@media(max-width:680px){.access-page-heading{align-items:flex-start;gap:10px}.access-page-title-icon{flex-basis:36px;width:36px;height:36px}.access-control-page>.panel{padding:15px}.access-control-page .access-member-list{padding:6px}.access-control-page .access-member-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px}.access-control-page .access-member-row .access-member-role{max-width:none}.access-control-page .access-member-row>.row-action{justify-self:start}.access-control-page>section.panel:last-of-type .panel-heading{align-items:flex-start;flex-direction:column}.access-control-page>section.panel:last-of-type .compact-search{width:100%;max-width:none}.access-control-page>section.panel:nth-of-type(2) .modal-foot>span{max-width:none}}
+@media(max-width:680px){.access-page-heading{align-items:flex-start;gap:10px}.access-page-title-icon{flex-basis:36px;width:36px;height:36px}.access-control-page>.panel{padding:15px}.access-control-page .access-member-list{padding:6px}.access-control-page .access-member-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px}.access-control-page .access-member-row .access-member-role{max-width:none}.access-control-page .access-member-row>.row-action{justify-self:start}.access-control-page>section.permission-rules-panel .panel-heading{align-items:flex-start;flex-direction:column}.access-control-page>section.permission-rules-panel .compact-search{width:100%;max-width:none}.access-control-page>section.panel:nth-of-type(2) .modal-foot>span{max-width:none}}
 .audit-workbench{grid-template-columns:minmax(0,1fr)}
 .audit-detail-dialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 32px));max-width:none;max-height:min(80vh,680px);overflow:auto;padding:20px;border:1px solid #dce5ef;border-radius:14px;background:var(--erp-surface);box-shadow:0 24px 80px #10233b40;color:var(--erp-text)}
 .audit-detail-dialog::backdrop{background:#0e1a2b80;backdrop-filter:blur(2px)}
@@ -216,7 +216,7 @@ html[data-theme="dark"] .access-control-page>section.panel:last-of-type .request
 .access-control-page .access-member-form-heading h4{margin:0 0 3px;color:#233b59;font-size:12px}
 .access-control-page .access-member-form-heading p{margin:0;color:#74849a;font-size:10px}
 .access-control-page .access-member-form-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:2px}
-.access-control-page>section.panel:last-of-type{margin-top:0!important}
+.access-control-page>section.permission-rules-panel{margin-top:0!important}
 html[data-theme="dark"] .access-page-title-copy h1,html[data-theme="dark"] .access-page-summary b{color:var(--erp-text)}
 html[data-theme="dark"] .access-page-summary>span{border-color:var(--erp-border);background:#1b2636;color:var(--erp-muted)}
 html[data-theme="dark"] .access-control-page .access-members-panel form.access-member-search{border-color:var(--erp-border);background:#172233}
@@ -228,3 +228,67 @@ html[data-theme="dark"] .access-control-page .access-member-form-heading h4{colo
 @media(max-width:600px){.access-member-create-panel{inset:12px;width:auto}}
 
 .access-control-page .security-record-pane p{white-space:normal;overflow-wrap:anywhere}
+
+/* Members are not permission-rule panels, even when routed as a single section. */
+#root .app-shell .access-control-page, #root .app-shell .access-control-page .panel,
+#root .app-shell .access-control-page .access-members-workspace { min-width: 0; }
+#root .app-shell .access-control-page .access-members-panel {
+  display: block; container: access-members / inline-size;
+  border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card);
+  background: var(--nx-surface); box-shadow: none;
+}
+#root .app-shell .access-control-page .access-members-heading {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 10px; margin: 0 0 12px; padding: 0 0 10px;
+  border: 0; border-bottom: 1px solid var(--nx-line); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+#root .app-shell .access-control-page .access-members-heading h2 {
+  margin: 0; font: 650 16px/1.25 var(--nx-font); color: var(--nx-text);
+}
+#root .app-shell .access-control-page .access-member-policy-note {
+  margin: 0 0 12px; color: var(--nx-muted); font: 400 12px/1.4 var(--nx-font);
+  overflow-wrap: anywhere;
+}
+#root .app-shell .access-control-page .access-member-heading-actions {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; min-width: 0;
+}
+#root .app-shell .access-control-page .access-member-heading-actions .nx-action-bar {
+  padding: 0; background: transparent; border: 0; box-shadow: none;
+}
+#root .app-shell .access-control-page .access-member-heading-actions .nx-action-bar-slot { min-width: 0; }
+#root .app-shell .access-control-page .access-member-create-trigger:not(:disabled) {
+  background: var(--nx-brand-accent) !important; border-color: var(--nx-brand-accent) !important;
+  color: var(--nx-brand-ink) !important; box-shadow: none;
+  white-space: nowrap; align-self: start;
+}
+#root .app-shell .access-control-page .access-member-create-trigger:hover:not(:disabled) {
+  background: var(--nx-brand-accent-hover) !important; border-color: var(--nx-brand-accent-hover) !important;
+}
+#root .app-shell .access-control-page .access-members-panel .access-member-search {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end;
+  min-width: 0; gap: 8px; margin: 0 0 12px; padding: 10px;
+  border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card);
+  background: var(--nx-filter-panel); box-shadow: none;
+}
+#root .app-shell .access-control-page .access-member-search label { grid-column: 1/-1; min-width: 0; color: var(--nx-text); font-size: 12px; }
+#root .app-shell .access-control-page .access-member-search input { min-width: 0; color: var(--nx-text); font-size: 13px; }
+#root .app-shell .access-control-page .access-member-search button { min-width: 0; white-space: nowrap; font-size: 12px; }
+#root .app-shell .access-control-page :is(.access-member-create-trigger,.access-member-search button):focus-visible {
+  outline: 2px solid var(--nx-action-focus) !important; outline-offset: 1px;
+}
+#root .app-shell .access-control-page.is-embedded { gap: 8px; }
+#root .app-shell .access-control-page .access-embedded-actions .nx-action-bar {
+  padding: 0; background: transparent; border: 0; box-shadow: none;
+}
+#root .app-shell .access-control-page .access-member-row { min-width: 0; }
+@container access-members (max-width: 560px) {
+  #root .app-shell .access-control-page .access-member-heading-actions .nx-action-bar__button[data-command="refresh"] > span:not(.nx-action-bar__sr) { display: none; }
+  #root .app-shell .access-control-page .access-member-heading-actions .nx-action-bar__button[data-command="refresh"] { min-width: 34px; padding-inline: 7px; }
+  #root .app-shell .access-control-page .access-member-row { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  #root .app-shell .access-control-page .access-members-workspace { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  #root .app-shell .access-control-page .access-members-panel { padding: 12px; }
+  #root .app-shell .access-control-page .access-members-heading { gap: 6px; margin-bottom: 8px; padding-bottom: 8px; }
+}

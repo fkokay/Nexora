@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "../../list-page/listWorkspaceGeometry";
 import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { useEffect, useId, useRef, useState } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
@@ -82,7 +83,7 @@ export function FinanceAccountsList({
 }: Props) {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [negativeOnly, setNegativeOnly] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const filterId = useId();
   const gridExportRef = useRef<GridExportActions | null>(null);
   useEffect(() => {

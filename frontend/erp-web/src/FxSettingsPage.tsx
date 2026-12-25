@@ -1,3 +1,4 @@
+import { initialOptionalListFiltersOpen } from "./list-page/listWorkspaceGeometry";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Lock, RotateCw, X } from "lucide-react";
 import { api, localDateString } from "./erpApi";
@@ -118,7 +119,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
   const [screenFields, setScreenFields] = useState(defaultLayout);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RateFilter>("latest");
-  const [rateFiltersOpen, setRateFiltersOpen] = useState(true);
+  const [rateFiltersOpen, setRateFiltersOpen] = useState(initialOptionalListFiltersOpen);
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
 
   // Period-end revaluation (formerly FxRevaluationPage)
@@ -633,6 +634,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
           ? <NativeListSearch label="Kur ara" placeholder="Döviz, kaynak veya tarih" value={query} onChange={setQuery} />
           : <NativeListSearch label="Değerleme fişi ara" placeholder="Fiş kodu veya tarih" value={voucherQuery} onChange={setVoucherQuery} />}
         filters={ratesTab ? {
+          count: Number(filter !== "latest"),
           id: "fx-rate-filters",
           label: "Filtre",
           open: rateFiltersOpen,

@@ -284,6 +284,7 @@ export function FinanceStudioGrid({
       className={table.props.className || "customer-table"}
       gridId={`studio-finance-${screenKey}`}
       {...screenViewGridDefaults(visibleFields)}
+      responsiveIdentityColumn={screenKey === "finance-maturities" ? visibleFields.findIndex(field => field.key === "invoice") : undefined}
       hideSearch={hideSearch}
       externalPagination={externalPagination}
       enableRowSelection={enableRowSelection}

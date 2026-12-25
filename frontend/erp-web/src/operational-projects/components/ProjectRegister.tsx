@@ -49,6 +49,7 @@ export function ProjectRegister(p: Props) {
           aria-label={tableLabel}
           gridId={"operational-projects/" + p.fields.map((field) => field.key).join(",")}
           {...screenViewGridDefaults(p.fields, (field) => projectColumnWidths[field.key])}
+          responsiveIdentityColumn={p.fields.findIndex(field => field.key === "code")}
           serverData={{
             page: current, pageSize, total: p.page?.total ?? 0,
             search: p.search, loading: working,
