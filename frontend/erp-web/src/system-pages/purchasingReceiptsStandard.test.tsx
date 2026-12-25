@@ -92,10 +92,10 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     const dialog=(await screen.findByRole("heading",{name:"Siparişsiz mal kabul"},T)).closest("section")!;
     const supplier = within(dialog).getByLabelText('Tedarikçi');
     fireEvent.click(supplier);
-    fireEvent.click(await within(dialog).findByRole('option', {name:"Tedarikçi",exact:true},T));
+    fireEvent.click(await within(dialog).findByRole('option', {name:"Tedarikçi"},T));
     const warehouse = within(dialog).getByLabelText('Depo');
     fireEvent.click(warehouse);
-    fireEvent.click(await within(dialog).findByRole('option', {name:"Ana depo",exact:true},T));
+    fireEvent.click(await within(dialog).findByRole('option', {name:"Ana depo"},T));
     fireEvent.change(within(dialog).getByLabelText('Tarih'), { target: { value: '2026-11-28' } });
     fireEvent.change(within(dialog).getByLabelText('Mal kabul no'), { target: { value: 'GR-OPEN-1' } });
     const grid = within(dialog).getByText('Mal kabul satırları').closest('section')!;

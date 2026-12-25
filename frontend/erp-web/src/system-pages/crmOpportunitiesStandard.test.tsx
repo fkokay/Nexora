@@ -214,6 +214,7 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     const expected=['Görüntüle','Düzenle','Nitelikliye taşı','Teklife taşı','Müzakereye taşı','Kazanıldı','Kaybedildi','Sil'];
     expect(rowButtons('Depo otomasyonu')).toEqual(expected);
     expect(rowButtons('Yıllık bakım')).toEqual(expected);
+    expect((await menuNames()).some(name=>/taşı|Kaybedildi/.test(name))).toBe(false);
     const invalid = rowButton('Depo otomasyonu', /^Teklife taşı/) as HTMLButtonElement;
     expect(invalid.disabled).toBe(true);
     fireEvent.click(invalid);
