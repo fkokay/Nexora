@@ -64,7 +64,7 @@ describe("Satınalma belge modeli", () => {
     const salesComponents = components.map((c) => c.type === "documentFields" ? { ...c, props: { ...c.props,
       fields: ["invoiceNumber", "customerId", "invoiceDate", "dueDate", "currencyCode", "notes", "projectId"] } } : c);
     render(<DocumentTemplate document={document} layout={layoutDocumentTemplate(salesComponents)} orderId={null} createCustomerId={SUP} isPreview={false} title="Satış belgesi" />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Müşteri" }).textContent).toContain("Elbhafen"));
+    await waitFor(() => expect(screen.getByRole("button", { name: document === "satis.siparis" ? "Müşteri Ünvanı" : "Müşteri" }).textContent).toContain("Elbhafen"));
     expect((screen.getByLabelText(/Para birimi/) as HTMLInputElement).value).toBe("EUR");
     expect(mockedApi.mock.calls.some(([, , init]) => init?.method && init.method !== "GET")).toBe(false);
   });

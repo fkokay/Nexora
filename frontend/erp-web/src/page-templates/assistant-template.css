@@ -84,9 +84,9 @@
   gap: 7px;
   min-height: 40px;
   padding: 0 14px;
-  color: var(--nx-brand-ink);
-  background: var(--nx-brand-accent);
-  border: 1px solid var(--nx-brand-accent);
+  color: var(--nx-action-primary-ink);
+  background: var(--nx-action-primary-bg);
+  border: 1px solid var(--nx-action-primary-bg);
   border-radius: var(--nx-radius-control);
   box-shadow: none;
   font-size: 13px;
@@ -144,7 +144,7 @@
 }
 #root .assistant-template .assistant-template-prompts button:last-child { border-bottom: 0; }
 #root .assistant-template .assistant-template-prompts button:hover {
-  background: color-mix(in srgb, var(--nx-brand-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--nx-action-primary-bg) 10%, transparent);
 }
 #root .assistant-template :is(.assistant-template-prompts button, button.assistant-template-submit):focus-visible {
   outline: 2px solid var(--nx-primary-strong);

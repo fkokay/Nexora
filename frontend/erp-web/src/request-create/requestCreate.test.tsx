@@ -345,3 +345,28 @@ describe("full-page entry workflows", () => {
     expect(body()).toMatchObject({ code: "SOZ-17", type: "Sales", currencyCode: "TRY", counterpartyId: "c1", salesOrderId: "so1", purchaseOrderId: null, idempotencyKey: expect.any(String) });
   });
 });
+
+
+describe("purchase request edit records",()=>{
+  it("preserves the immutable request number and submits an exact revision in a PUT",async()=>{
+    const original = api.getMockImplementation()!;
+    api.mockImplementation(async(url:string,token:string,init?:RequestInit)=>{
+      if(url==="/api/custom-pages/erp-operations")return {operations:[{name:"satinalma.talep.guncelle",allowed:true}]};
+      if(init?.method==="PUT")return {id:"request-1",code:"TLP-001"};
+      return original(url,token,init);
+    });
+    const done=vi.fn();
+    render(<CommandProvider><RequestCreatePage kind="purchase" token={token("user1")} tenantId="company1" locale="tr" onDirty={vi.fn()} onEditClose={done}
+      purchaseEditing={{id:"request-1",code:"TLP-001",requestDate:"2026-12-25",neededByDate:null,description:"QA talep",editRevision:"revision-one",customFields:[{code:"acil",value:"true"}],lines:[{stockItemId:"s1",stockCode:"MM-01",stockName:"QA",unitCode:"ADET",quantity:2,estimatedUnitPrice:10}]}}/><ConfirmDialogHost/></CommandProvider>);
+    const code=input(/Talep no/) as HTMLInputElement;
+    expect(code.value).toBe("TLP-001");expect(code.readOnly).toBe(true);
+    const save=screen.getByRole("button",{name:"Talebi kaydet"});
+    await waitFor(()=>expect((save as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(save);
+    await waitFor(()=>expect(done).toHaveBeenCalledWith(true));
+    const write=api.mock.calls.find(call=>call[2]?.method==="PUT")!;
+    expect(write[0]).toBe("/api/purchasing/requests/request-1");
+    expect(JSON.parse(write[2].body)).toMatchObject({code:"TLP-001",expectedRevision:"revision-one",lines:[{stockItemId:"s1",quantity:2,estimatedUnitPrice:10,unitCode:"ADET"}]});
+    expect(posts()).toHaveLength(0);
+  });
+});

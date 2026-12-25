@@ -85,7 +85,7 @@
 .op-editor .op-project-modal { background: var(--nx-surface); }
 .op-editor .op-project-detail-grid { min-width: 0; }
 .op-editor .op-editor-actions [data-command="save"][data-primary="true"] {
-  background: var(--nx-brand-accent); border-color: var(--nx-brand-accent); color: var(--nx-brand-ink); box-shadow: none;
+  background: var(--nx-action-primary-bg); border-color: var(--nx-action-primary-bg); color: var(--nx-action-primary-ink); box-shadow: none;
 }
 .op-editor-task-status { white-space: nowrap; padding: 3px 7px; border-radius: 4px; background: var(--nx-table-head); }
 .op-editor-task-status.completed { background: var(--nx-ok-bg); color: var(--nx-ok); }

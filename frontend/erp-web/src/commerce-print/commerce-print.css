@@ -177,7 +177,7 @@
   .nx-print-studio-inspector > :is(.nx-print-design-palette,.nx-print-studio-properties) { max-height:none; overflow:visible; }
   .nx-print-studio-toolbar .nx-print-mode-group { margin-inline-start:0; }
 }
-#root :is(.nx-commerce-print-design-dialog,.nx-commerce-print-design-page) .nx-print-studio-actions .primary:not(:disabled) { color:var(--nx-brand-ink) !important; background:var(--nx-brand-accent) !important; border-color:var(--nx-brand-accent) !important; }
+#root :is(.nx-commerce-print-design-dialog,.nx-commerce-print-design-page) .nx-print-studio-actions .primary:not(:disabled) { color:var(--nx-action-primary-ink) !important; background:var(--nx-action-primary-bg) !important; border-color:var(--nx-action-primary-bg) !important; }
 .nx-print-paper .nx-print-band:not(.nx-print-optional-band) { background-color:rgba(255,255,255,.63); }
 .nx-print-paper .nx-print-band .nx-print-column-short { display:none; }
 @media (max-width:500px) {

@@ -272,6 +272,7 @@ satinalma.siparis.ozelAlanDegerleri
 satinalma.siparis.ozelAlanTanimlari
 satinalma.siparis.satirlari
 satinalma.talep.getir
+satinalma.talep.guncelle
 satinalma.talep.kalemleri
 satinalma.talep.listele
 satinalma.talep.olustur

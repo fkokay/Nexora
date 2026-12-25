@@ -30,7 +30,7 @@
 .cari-bank-dialog::backdrop { background: rgba(10, 25, 47, .44); }
 .cari-bank-dialog > header { border-bottom: 1px solid var(--nx-line); }
 .cari-bank-dialog footer { justify-content: end; background: var(--nx-surface-2, var(--nx-line-soft)); border-top: 1px solid var(--nx-line); }
-.cari-bank-dialog footer .is-primary { background: var(--nx-brand-accent); color: var(--nx-brand-ink); }
+.cari-bank-dialog footer .is-primary { background: var(--nx-action-primary-bg); color: var(--nx-action-primary-ink); }
 .cari-bank-form-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; padding: 14px; }
 .cari-bank-form-fields > label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
 .cari-bank-form-fields input:not([type="checkbox"]) { min-width: 0; min-height: 38px; padding: 7px 9px; border: 1px solid var(--nx-line); border-radius: 5px; background: var(--nx-surface); color: var(--nx-text); }

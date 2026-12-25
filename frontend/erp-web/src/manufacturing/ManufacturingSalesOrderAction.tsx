@@ -9,7 +9,7 @@ export function ManufacturingSalesOrderAction({ token, id, onOpen }: {
   const valid = recordIdOf(id);
   const { operations } = useErpOperations(token, !!valid);
   if (!valid || ![PRODUCTION_CREATE_OPERATION, RECIPE_LIST_OPERATION, SALES_ORDER_OPERATION].every(name => operations?.get(name)?.allowed === true)) return null;
-  return <button type="button" className="secondary" onClick={() => {
+  return <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={() => {
     const page = manufacturingSalesDraftTab(valid);
     if (onOpen) onOpen(page, valid);
     else openWorkspacePage({ page, params: {}, replace: false });

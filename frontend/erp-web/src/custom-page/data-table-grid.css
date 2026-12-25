@@ -227,3 +227,15 @@
 }
 .list-workspace-recovery-refresh { display: flex; justify-content: flex-start; padding: 6px 8px; }
 .list-workspace-recovery-refresh > button { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Sales invoice references share one document-number treatment. */
+#root .tenant-custom-page[data-system-screen="sales-invoices"] .tenant-page-data-grid :is(.tenant-page-code-open, .tenant-page-cell-row-action) {
+  color: var(--nx-primary-strong) !important;
+  font: inherit !important;
+  font-weight: var(--nx-grid-text-weight) !important;
+  text-decoration: none !important;
+}
+#root .tenant-custom-page[data-system-screen="sales-invoices"] .tenant-page-data-grid :is(.tenant-page-code-open, .tenant-page-cell-row-action):focus-visible {
+  outline: 2px solid var(--nx-action-focus);
+  outline-offset: 2px;
+}

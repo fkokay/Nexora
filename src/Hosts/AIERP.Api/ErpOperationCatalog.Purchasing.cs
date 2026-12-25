@@ -230,9 +230,13 @@ internal static partial class ErpOperationCatalog
         // A blank code is numbered by the server, so the code is optional; there is no request key, so a double submit of a
         // blank-code request writes two requests (the page's busy lock is the only guard).
         yield return Write(PurchasingModule, "satinalma.talep.olustur", "Satınalma talebi oluştur", "insert", "POST", requests,
-            [.. BodyParameters<PurchaseRequestWriteRequest>(sourceBacked: false).Select(x => x.Name == "code" ? x with { Required = false } : x),
+            [.. BodyParameters<PurchaseRequestWriteRequest>(sourceBacked: false, "expectedRevision").Select(x => x.Name == "code" ? x with { Required = false } : x),
                 Lines<PurchaseRequestLineWriteRequest>(), customFields],
             Record(With(Columns<PurchaseRequestSummary>(), "neededByDays:int")), null, null);
+        yield return Write(PurchasingModule, "satinalma.talep.guncelle", "Satınalma talebi güncelle", "update", "PUT", request,
+            [id, .. BodyParameters<PurchaseRequestWriteRequest>(sourceBacked: false, "expectedRevision"), new("expectedRevision", "body", "text", true),
+                Lines<PurchaseRequestLineWriteRequest>(), customFields],
+            Record(Columns<PurchaseRequestSummary>()), null, null);
         // Both handlers accept TenantAdmin only, the request must be Approved and every request line needs exactly one price
         // (no remaining quantity: fill from satinalma.talep.kalemleri, never skip rows). A quote code is unique per supplier.
         yield return Write(PurchasingModule, "satinalma.talep.teklifKaydet", "Satınalma talebine tedarikçi teklifi kaydet", "insert", "POST",

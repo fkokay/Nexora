@@ -97,13 +97,13 @@ function SalesRelatedPanel({ documentCode, document, token, onOpenDocument }: {
   }, [documentCode, id, token]);
 
   const rows = [...known, ...(remoteRows ?? [])];
-  return <DetailSection title="Belge bağlantıları" count={remoteRows ? rows.length : undefined}>
+  return <div className="belge-related-documents"><DetailSection title="Belge bağlantıları" count={remoteRows ? rows.length : undefined}>
     {remoteRows === null && <p className="dd-muted" role="status">İlgili belgeler yükleniyor…</p>}
     {error && <p className="dd-empty" role="alert">Belge bağlantılarının tamamı yüklenemedi.</p>}
     {rows.length === 0 && remoteRows && !error && <p className="dd-empty">Bu kayda bağlı belge yok.</p>}
     {rows.length > 0 && <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
       <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot
-        enableRowSelection={false} gridId={`document-related-${documentCode}`} aria-label="İlgili belgeler">
+        enableRowSelection={false} hideSearch hideFilters initialColumnWidths={[224, 200, 130, 150, 170]} minimumColumnWidths={[150, 150, 110, 110, 130]} gridId={`document-related-${documentCode}`} aria-label="İlgili belgeler">
         <thead><tr><th>Belge türü</th><th>Belge no</th><th>Tarih</th><th>Durum</th><th className="dd-num">Tutar</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={`${row.page}-${row.id ?? row.code}`}>
           <td>{row.type}</td>
@@ -116,5 +116,5 @@ function SalesRelatedPanel({ documentCode, document, token, onOpenDocument }: {
         </tr>)}</tbody>
       </AdvancedDataGrid>
     </div>}
-  </DetailSection>;
+  </DetailSection></div>;
 }

@@ -34,7 +34,7 @@ const documentRoutes = new Set(["inventory-transfer-document", "finance-journal-
 const commerceDocumentRoutes = new Set([
   "sales-order-document", "sales-quote-document", "sales-delivery-document", "sales-invoice-document",
   "purchase-order-document", "purchase-invoice-document", "purchase-invoice-view", "sales-invoice-view",
-  "sales-customer-request-view", "sales-customer-request-edit", "purchase-receipt-view", "supplier-payment-view",
+  "sales-customer-request-view", "sales-customer-request-edit", "purchase-request-view", "purchase-request-edit", "purchase-quote-create", "purchase-request-quote-create", "purchase-delivery-create", "purchase-receipt-create", "purchase-return-create", "purchase-request-order-create", "purchase-quote-order-create", "purchase-order-receipt-create", "purchase-invoice-payment-create", "purchase-receipt-view", "supplier-payment-view",
 ]);
 
 // These built-in list dialogs open the whole record, not a row preview or an auxiliary command.

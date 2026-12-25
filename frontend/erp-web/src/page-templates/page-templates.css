@@ -200,10 +200,18 @@
 .belge-badge.is-Open { background: var(--nx-primary-soft); color: var(--nx-primary-strong); }
 .belge-badge.is-Fulfilled, .belge-badge.is-Invoiced { background: var(--nx-warn-bg); color: var(--nx-warn); }
 .belge-badge.is-Cancelled { background: var(--nx-bad-bg); color: var(--nx-bad); }
-.belge-chain { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.belge-chain li { font-size: 11.5px; padding: 4px 10px; border-radius: 6px; background: var(--nx-canvas); color: var(--nx-muted); }
-.belge-chain li.is-done { background: var(--nx-primary-soft); color: var(--nx-primary-strong); }
-.belge-chain li.is-current { background: var(--nx-primary); color: var(--nx-on-primary); font-weight: 600; }
+.belge-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.belge-chain li {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 32px;
+  font-size: 12px; padding: 5px 10px; border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-muted);
+}
+.belge-chain li::before { content: ""; box-sizing: border-box; width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; border: 1px solid currentColor; }
+.belge-chain li.is-done { color: var(--nx-primary-strong); background: var(--nx-canvas); }
+.belge-chain li.is-done::before { background: currentColor; }
+.belge-chain li.is-current { background: var(--nx-brand-accent); border-color: var(--nx-brand-accent); color: var(--nx-brand-ink); font-weight: 650; }
+.belge-chain li.is-current::before { border: 3px solid currentColor; }
+
 .belge-extra-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .belge-message { padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
 .belge-message.is-error { background: var(--nx-bad-bg); color: var(--nx-bad); }
@@ -395,7 +403,7 @@
 
 /* Stock is the primary field in document lines. Keep the scroll inside the table on narrow workspaces. */
 .belge-template-page [data-grid="belge-satirlar"],
-.belge-template-page [data-grid="belge-satirlar"] .tenant-page-table-scroll { min-width: 0; }
+.belge-template-page [data-grid="belge-satirlar"] .tenant-page-table-scroll { min-width: 0; position: relative; }
 .belge-template-page [data-grid="belge-satirlar"] th[data-column="stockItemId"] {
   min-width: clamp(250px, 34vw, 360px);
   width: 42%;
@@ -628,3 +636,201 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* Saved sales-order actions share the same right-hand primary lane as Save. */
+#root .belge-template-page .nx-page-heading:has(.belge-heading-actions) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 71%);
+}
+#root .belge-template-page .heading-actions:has(.belge-heading-actions),
+#root .belge-template-page .belge-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+#root .belge-template-page .belge-heading-actions .belge-counter-purchase {
+  display: contents;
+}
+#root .belge-template-page .heading-actions:has(.belge-heading-actions) .page-shell-bar:not(:has(button)) { display: none; }
+@container nx-page-heading (max-width: 900px) {
+  #root .belge-template-page .nx-page-heading:has(.belge-heading-actions) { grid-template-columns: minmax(0, 1fr); }
+  #root .belge-template-page .nx-page-heading:has(.belge-heading-actions) > :is(.nx-page-heading__identity, .nx-page-heading__actions) { grid-column: 1 / -1; }
+}
+
+/* A record link is still clickable, but occupies the same field box as its editable counterpart. */
+#root .belge-template-page .belge-fields .belge-field-link {
+  box-sizing: border-box;
+  height: var(--nx-document-header-control-h);
+  min-height: var(--nx-document-header-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-record-field-radius);
+  background: var(--nx-surface);
+  color: var(--nx-primary-strong);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font: inherit;
+  text-align: left;
+}
+#root .belge-template-page .belge-field-link:focus-visible,
+#root .belge-related-documents .dd-link:focus-visible { outline: 2px solid var(--nx-action-focus); outline-offset: 2px; }
+
+/* One flat frame contains the related-document heading, table and footer. */
+#root .belge-related-documents { min-width: 0; }
+#root .belge-related-documents .dd-section {
+  min-width: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+  padding: 0;
+}
+#root .belge-related-documents .dd-section-head {
+  padding: 12px 14px;
+  margin: 0;
+  border-bottom: 1px solid var(--nx-line);
+}
+#root .belge-related-documents .dd-section-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+#root .belge-related-documents .dd-section-count {
+  padding: 2px 8px;
+  border: 1px solid var(--nx-line);
+  border-radius: 999px;
+  color: var(--nx-muted);
+  background: var(--nx-canvas);
+  font-size: 12px;
+  font-weight: 600;
+}
+#root .belge-related-documents .dd-lines-wrap { min-width: 0; border: 0; }
+#root .belge-related-documents .dd-link {
+  box-sizing: border-box;
+  display: inline-block;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nx-primary-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#root .belge-related-documents .dd-link:hover { text-decoration: underline; }
+#root .belge-related-documents :is(.dd-empty, .dd-muted) { margin: 0; padding: 12px 14px; }
+
+/* The document line heading belongs to the grid frame, not the cell area. */
+#root .app-shell .belge-template-page [data-grid="belge-satirlar"] > .nx-document-lines-header {
+  margin: 0;
+  padding: 9px 12px;
+  gap: 8px;
+}
+#root .app-shell .belge-template-page [data-grid="belge-satirlar"] .nx-document-lines-header > h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+#root .app-shell .belge-template-page [data-grid="belge-satirlar"] .nx-document-lines-add {
+  min-height: var(--nx-control-h);
+  height: var(--nx-control-h);
+  padding: 0 12px;
+  border: 1px solid var(--nx-action-primary-bg) !important;
+  background: var(--nx-action-primary-bg) !important;
+  color: var(--nx-action-primary-ink) !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+#root .app-shell .belge-template-page [data-grid="belge-satirlar"] .nx-document-lines-add:hover:not(:disabled) {
+  background: var(--nx-action-primary-hover) !important;
+  border-color: var(--nx-action-primary-hover) !important;
+}
+#root .app-shell .belge-template-page [data-grid="belge-satirlar"] .nx-document-lines-add:disabled {
+  background: var(--nx-canvas) !important;
+  color: var(--nx-muted) !important;
+  border-color: var(--nx-line) !important;
+  opacity: 1;
+}
+#root .app-shell .belge-template-page[data-commerce-saved] [data-grid="belge-satirlar"]:has(.advanced-grid[data-commerce-detail]) {
+  gap: 0;
+  padding: 0;
+}
+#root .app-shell .belge-template-page[data-commerce-saved] [data-grid="belge-satirlar"] > .tenant-page-embedded-grid {
+  margin: 0;
+  padding: 0;
+}
+#root .app-shell .belge-template-page[data-commerce-saved] [data-grid="belge-satirlar"] .advanced-grid[data-commerce-detail] {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+
+/* Group sales-order identity, customer and responsibility fields without nesting card borders. */
+#root .belge-template-page .belge-fields[data-sales-order-groups] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.05fr) minmax(0, .85fr);
+  align-items: stretch;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#root .belge-field-group {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+  padding: 12px;
+  container: sales-order-fields / inline-size;
+}
+#root .belge-field-group > h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--nx-text);
+}
+#root .belge-field-group-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+#root .belge-field-group[data-group="order"] .belge-field-group-content { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#root .belge-field-group[data-group="customer"] .belge-field-group-content { grid-template-columns: minmax(150px, .85fr) minmax(0, 1.35fr); }
+#root .belge-template-page .belge-fields[data-sales-order-groups] { --nx-document-header-control-h: max(40px, var(--nx-record-field-h)); }
+#root .belge-field-group .belge-field-group-content { align-items: start; }
+#root .belge-field-group .belge-field > label { min-height: 20px; }
+@media (max-width: 1290px) {
+  #root .belge-template-page .belge-fields[data-sales-order-groups] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #root .belge-field-group[data-group="order"] { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  #root .belge-template-page .belge-fields[data-sales-order-groups] { grid-template-columns: minmax(0, 1fr); }
+}
+#root .belge-field-group .belge-field { min-width: 0; width: 100%; max-width: 100%; }
+#root .belge-field-group .belge-field :is(input, .erp-date-input, .searchable-record-trigger, .tenant-page-lookup-control) { min-width: 0; max-width: 100%; }
+@container sales-order-fields (max-width: 350px) {
+  #root .belge-field-group[data-group] .belge-field-group-content { grid-template-columns: minmax(0, 1fr); }
+}
+@container sales-order-fields (min-width: 270px) and (max-width: 350px) {
+  #root .belge-field-group[data-group="responsibility"] .belge-field-group-content { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#root .belge-order-notes {
+  min-width: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+  padding: 12px;
+}
+#root .belge-order-notes h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+#root .belge-order-note { display: grid; gap: 6px; margin-bottom: 8px; }
+#root .belge-order-note textarea { width: 100%; min-width: 0; min-height: 82px; resize: vertical; box-sizing: border-box; }

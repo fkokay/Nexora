@@ -1,3 +1,4 @@
+import { purchaseForms } from "../request-create/purchaseFormNavigation";
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -5,7 +6,7 @@ import { moduleForPage, moduleMenus, STANDALONE_PAGES, SUBROUTE_PARENTS, subNavR
 import { workbenchRailItems } from './railItems'
 import { PAYMENT_INSTRUMENT_CREATE } from "../payment-instruments/paymentInstrumentCreateNavigation"
 import { HR_EMPLOYEE_VIEW_TAB } from '../system-pages/systemPageKeys'
-import { requestCreatePages, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from '../request-create/requestCreateNavigation'
+import { requestCreatePages, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE, PURCHASE_REQUEST_EDIT_PAGE, PURCHASE_REQUEST_VIEW_PAGE } from '../request-create/requestCreateNavigation'
 
 import { settingsCategoryForRoute } from '../workspace-settings/settingsRoutes'
 
@@ -14,10 +15,13 @@ const readOnlyAliasRoutes = /key === HR_EMPLOYEE_VIEW_TAB\b/.test(routerSource) 
 const fullPageRequestRoutes = /const createKind = requestCreateKind\(key\)/.test(routerSource) ? Object.values(requestCreatePages) : []
 const fullPageRequestRecordRoutes = /key === SALES_REQUEST_VIEW_PAGE \|\| key === SALES_REQUEST_EDIT_PAGE/.test(routerSource)
   ? [SALES_REQUEST_VIEW_PAGE, SALES_REQUEST_EDIT_PAGE] : []
+const purchaseRequestRecordRoutes = /key === PURCHASE_REQUEST_VIEW_PAGE \|\| key === PURCHASE_REQUEST_EDIT_PAGE/.test(routerSource)
+  ? [PURCHASE_REQUEST_VIEW_PAGE, PURCHASE_REQUEST_EDIT_PAGE] : []
+const fullPagePurchaseForms = /const purchaseForm = purchaseFormOf\(key\)/.test(routerSource) ? purchaseForms.map(form=>form.page) : []
 const paymentInstrumentCreateRoutes = /key === PAYMENT_INSTRUMENT_CREATE\b/.test(routerSource) ? [PAYMENT_INSTRUMENT_CREATE] : []
 const settingsDeepLinks = /const settingsCategory = settingsCategoryForRoute\(page\)/.test(routerSource)
   ? STANDALONE_PAGES.filter((page) => settingsCategoryForRoute(page) !== undefined) : []
-const routedPages = [...new Set([...routerSource.matchAll(/page === "([^"]+)"/g)].map((match) => match[1]).concat(readOnlyAliasRoutes, paymentInstrumentCreateRoutes, fullPageRequestRoutes, fullPageRequestRecordRoutes, settingsDeepLinks))]
+const routedPages = [...new Set([...routerSource.matchAll(/page === "([^"]+)"/g)].map((match) => match[1]).concat(readOnlyAliasRoutes, paymentInstrumentCreateRoutes, fullPageRequestRoutes, fullPageRequestRecordRoutes, purchaseRequestRecordRoutes, fullPagePurchaseForms, settingsDeepLinks))]
 
 describe('module menus', () => {
   it('reads a non-trivial set of routed pages from the router', () => {

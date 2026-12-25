@@ -31,9 +31,9 @@
 #root .nx-report-template .nx-report-run .tenant-page-action button {
   min-height: 42px;
   padding-inline: 16px;
-  background: var(--nx-brand-accent);
-  border-color: var(--nx-brand-accent);
-  color: var(--nx-brand-ink);
+  background: var(--nx-action-primary-bg);
+  border-color: var(--nx-action-primary-bg);
+  color: var(--nx-action-primary-ink);
   box-shadow: none;
   white-space: nowrap;
 }

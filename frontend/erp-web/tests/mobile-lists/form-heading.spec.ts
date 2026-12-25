@@ -17,13 +17,13 @@ for(const [key,title] of screens)for(const width of [390,768,1024,1440]){
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
    if(key==="qa-create-form"){
      const save=page.locator(".nx-create-actions").getByRole("button",{name:"Kaydet",exact:true});
-     await expect(save).toHaveCSS("background-color","rgb(246, 194, 62)");
+     await expect(save).toHaveCSS("background-color","rgb(10, 25, 47)");
      await save.hover();
-     await expect(save).toHaveCSS("background-color","rgb(231, 177, 50)");
+     await expect(save).toHaveCSS("background-color","rgb(32, 54, 80)");
    }
    if(key==="qa-record-form"){
      const save=page.locator(".record-form").getByRole("button",{name:"Kaydet",exact:true}).first();
-     await expect(save).toHaveCSS("background-color","rgb(246, 194, 62)");
+     await expect(save).toHaveCSS("background-color","rgb(10, 25, 47)");
    }
  });
 }

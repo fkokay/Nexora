@@ -1,3 +1,4 @@
+import { openPurchaseRequestRecord, PURCHASE_REQUEST_EDIT_PAGE } from "../request-create/requestCreateNavigation";
 // Gezinme eylemleri (Bağlantıya git, ERP ekranı aç, Sayfa aç): veri yazmazlar; yalnız adres ya da çalışma sekmesi açarlar.
 import { confirmDialog } from "../confirmDialog";
 import { openWorkspacePage } from "../pageNavigation";
@@ -98,6 +99,10 @@ export async function runNavigation(props: Record<string, unknown>, scope: () =>
   if (target.kind === "link") {
     if (target.newTab) window.open(target.url, "_blank", "noopener,noreferrer");
     else window.location.assign(target.url);
+    return null;
+  }
+  if (target.page === PURCHASE_REQUEST_EDIT_PAGE && target.params.id) {
+    await openPurchaseRequestRecord(target.params.id, "edit", from);
     return null;
   }
   openWorkspacePage({ page: target.page, params: target.params, replace: target.replace, from, ...(options?.refreshTarget ? { refresh: true } : {}),

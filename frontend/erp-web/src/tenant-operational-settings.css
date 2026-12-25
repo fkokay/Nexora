@@ -273,14 +273,14 @@ html[data-theme="dark"] .tenant-operational-settings-page .company-identity-valu
 }
 /* Apply the shared action hierarchy to the native settings forms, not Studio widgets. */
 #root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > .primary:not(:disabled) {
-  background: var(--nx-brand-accent) !important;
-  border-color: var(--nx-brand-accent) !important;
-  color: var(--nx-brand-ink) !important;
+  background: var(--nx-action-primary-bg) !important;
+  border-color: var(--nx-action-primary-bg) !important;
+  color: var(--nx-action-primary-ink) !important;
   box-shadow: none;
 }
 #root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > .primary:hover:not(:disabled) {
-  background: var(--nx-brand-accent-hover) !important;
-  border-color: var(--nx-brand-accent-hover) !important;
+  background: var(--nx-action-primary-hover) !important;
+  border-color: var(--nx-action-primary-hover) !important;
 }
 #root .app-shell .tenant-operational-settings-page .company-setting-card .setting-actions > .primary:disabled {
   background: var(--nx-line-soft) !important;

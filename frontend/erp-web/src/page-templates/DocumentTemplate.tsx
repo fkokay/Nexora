@@ -45,12 +45,13 @@ import { fieldEditable, isEditable, visibleColumns, type BelgeComponent, type Be
 import { useDocumentCalculation } from "./useDocumentCalculation";
 import { estimateOrderBeforeCustomer } from "./orderDraftEstimate";
 import { INVOICE_RECOVERY_ACTION, INVOICE_RECOVERY_HELP, useStandaloneInvoicePosting } from "./standaloneInvoiceRetry";
+import { useSalesOrderCustomerCode } from "./useSalesOrderCustomerCode";
 import "./page-templates.css";
 
 export const PREVIEW_WRITE_BLOCKED = "Önizlemede belge kaydedilmez ve durumu değişmez.";
 
 type Header = {
-  code: string; customerId: string; customerLabel: string; prospectCustomerName: string;
+  code: string; customerId: string; customerLabel: string; customerCode?: string; customerName?: string; prospectCustomerName: string;
   salespersonEmployeeId: string; salespersonLabel: string; currencyCode: string;
   /** Tarih ve metin başlık alanları (modelin alan koduyla; bağın `dateFields` ve `textFields` kodları). */
   values: Record<string, string>; customFields: Record<string, string>;
@@ -71,11 +72,17 @@ const num = (value: string | boolean | undefined) => {
 function headerOf(binding: DocumentBinding, document: BelgeDocument | null): Header {
   const doc = document?.doc;
   return {
-    code: doc?.code ?? "", customerId: doc?.customerId ?? "", customerLabel: doc?.customerName ?? "", prospectCustomerName: doc?.prospectCustomerName ?? "",
+    code: doc?.code ?? "", customerId: doc?.customerId ?? "", customerLabel: doc?.customerName ?? "", customerName: doc?.customerName ?? "", prospectCustomerName: doc?.prospectCustomerName ?? "",
     salespersonEmployeeId: doc?.salespersonEmployeeId ?? "", salespersonLabel: "", currencyCode: doc?.currencyCode ?? "",
     values: doc?.values ?? binding.newValues(),
     customFields: Object.fromEntries((doc?.customFields ?? []).map((f) => [f.code, f.value ?? ""])),
   };
+}
+
+function isSalesOrderNoteField(definition: CustomFieldDefinition): boolean {
+  if (definition.dataType !== "Text") return false;
+  const normalized = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z]/g, "");
+  return [definition.code, definition.label].some(value => ["note", "notes", "siparisnotu", "siparisnotlari", "siparisnot"].includes(normalized(value)));
 }
 
 function rowsOf(document: BelgeDocument | null): GridState {
@@ -183,7 +190,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   onRecordTitle?: (title: string | null) => void;
 }) {
   const fieldIdPrefix = useId();
-  const [detailSelection, setDetailSelection] = useState<{ id: string | null; tab: "information" | "related" }>({ id: null, tab: "information" });
+  const [detailSelection, setDetailSelection] = useState<{ id: string | null; tab: "information" | "related" | "activity" }>({ id: null, tab: "information" });
   const detailTab = detailSelection.id === orderId ? detailSelection.tab : "information";
   const [model, setModel] = useState<DocumentModel | null>(null);
   const known = bindingOf(documentCode);
@@ -213,6 +220,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [header, setHeader] = useState<Header>(() => headerOf(binding, null));
+  const salesOrder = documentCode === "satis.siparis";
+  const customerCode = useSalesOrderCustomerCode(salesOrder && !isPreview ? token : undefined, header.customerId, header.customerCode);
   const [grid, setGrid] = useState<GridState>(() => emptyGridState());
   const [available, setAvailable] = useState<Record<string, string>>({});
   const [pickers, setPickers] = useState<Record<string, Picker>>({});
@@ -318,7 +327,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         return;
       }
       const supplier = { id: supplierShortcut, code: row.code, name: row.name };
-      setHeader((current) => ({ ...current, customerId: supplier.id, customerLabel: lookupLabel(supplier), currencyCode }));
+      setHeader((current) => ({ ...current, customerId: supplier.id, customerLabel: lookupLabel(supplier), customerCode: supplier.code, customerName: supplier.name, currencyCode }));
       setHandledSupplier(supplierShortcut);
     }).catch(notAvailable);
     return () => ctrl.abort();
@@ -682,7 +691,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const printKind = printKindByModel[documentCode];
   // Returning from the print designer can refresh this record. Keep its preview alive while the same saved ID reloads.
   const savedPrint = printKind && token && doc && orderId && doc.doc.id === orderId && !isPreview ?
-    <CommercePrintButton token={token} kind={printKind} data={{ ...doc.doc, totals: doc.amounts }} /> : null;
+    <CommercePrintButton token={token} kind={printKind} primary={documentCode === "satis.siparis"} data={{ ...doc.doc, totals: doc.amounts }} /> : null;
   const counterActions = documentCode === "satis.siparis" && status === "Open" && token && counterPurchaseTab
     && !loading && !isPreview && !sample && orderId && doc?.doc.id === orderId
     && doc.doc.lines.some(line => typeof line.remainingQuantity === "number" && line.remainingQuantity > 0)
@@ -706,7 +715,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const field = (code: string) => {
     const definition = model.fields.find((f) => f.code === code);
     if (!definition) return null;
-    const label = layout.fieldLabels[code] ?? definition.label;
+    const label = salesOrder && code === "customerId" ? "Müşteri Ünvanı" : layout.fieldLabels[code] ?? definition.label;
     const canEdit = !readOnly && fieldEditable(model, code, status) && !busy && !invoiceLocked;
     const id = `belge-alan-${code}-${fieldIdPrefix}`;
     const set = (patch: Partial<Header>) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, ...patch })); };
@@ -728,10 +737,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       const isSalesperson = code === "salespersonEmployeeId";
       const own = isCustomer || isSalesperson;
       const value = isCustomer ? header.customerId : isSalesperson ? header.salespersonEmployeeId : header.values[code] ?? "";
-      const shown = isCustomer ? header.customerLabel : isSalesperson ? header.salespersonLabel : header.values[`${code}Label`] ?? "";
+      const shown = isCustomer ? (salesOrder ? header.customerName || header.customerLabel : header.customerLabel) : isSalesperson ? header.salespersonLabel : header.values[`${code}Label`] ?? "";
       const picker = pickers[code] ?? { options: [], loading: false };
       const applyChoice: GridPicker["onChange"] = (next, row, nextLabel) => set(isCustomer
-        ? { customerId: next, customerLabel: nextLabel, currencyCode: typeof row?.currencyCode === "string" ? row.currencyCode : "" }
+        ? { customerId: next, customerLabel: nextLabel, customerCode: typeof row?.code === "string" ? row.code : "", customerName: typeof row?.name === "string" ? row.name : nextLabel, currencyCode: typeof row?.currencyCode === "string" ? row.currencyCode : "" }
         : own ? { salespersonEmployeeId: next, salespersonLabel: nextLabel }
           : { values: { ...header.values, [code]: next, [`${code}Label`]: nextLabel } });
       control = isCustomer
@@ -749,10 +758,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     const linkId = definition.linkIdField === "customerId" ? (header.customerId || String(record?.customerId ?? ""))
       : definition.linkIdField ? String(record?.[definition.linkIdField] || header.values[definition.linkIdField] || "") : "";
     const linkLabel = code === "customerId" || code === "supplierId"
-      ? (header.customerLabel || String(record?.customerName ?? record?.supplierName ?? linkId))
+      ? ((salesOrder ? header.customerName : header.customerLabel) || header.customerLabel || String(record?.customerName ?? record?.supplierName ?? linkId))
       : String(header.values[`${code}Label`] ?? linkId);
     const openLink = () => { if (definition.linkPage && linkId) onOpenDocument?.(definition.linkPage, linkId); };
-    if (definition.linkPage && linkId && doc && !canEdit) control = <button type="button" className="belge-field-link" onClick={openLink}>{linkLabel}</button>;
+    if (definition.linkPage && linkId && doc && !canEdit) control = <button type="button" id={id} className="belge-field-link" aria-label={linkLabel} title={linkLabel} onClick={openLink}>{linkLabel}</button>;
     const fieldSize = /^(currencyCode|vatRate)$/.test(code) ? "short"
       : definition.type === "date" || /^(code|invoiceNumber|receiptCode)$/.test(code) ? "compact"
       : code === "notes" || definition.type === "lookup" ? "wide" : "normal";
@@ -765,12 +774,43 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const detailDocumentCode = commerceSaved && hasRelatedTabs ? documentCode as DetailDocumentCode : null;
   const detailLabel = detailDocumentCode ? DETAIL_DOCUMENT_LABELS[detailDocumentCode] : null;
   const showRelated = detailDocumentCode !== null && detailTab === "related";
+  const showActivity = salesOrder && layout.activity && detailTab === "activity";
+  const activityPanel = <section className="belge-activity" aria-label="İşlem günlüğü"><h3>İşlem günlüğü</h3>
+    {doc?.activityStartedLate && <p className="belge-note">Bu {binding.noun} günlük tutulmaya başlamadan önce oluşturuldu.</p>}
+    {(doc?.activity ?? []).length === 0 && !doc?.activityStartedLate && <p className="belge-note">Henüz işlem yok.</p>}
+    <ul>{(doc?.activity ?? []).map((a, i) => <li key={i}><strong>{a.step}</strong>{a.message ? <span> - {a.message}</span> : null}
+      <time>{new Date(a.createdAt).toLocaleString("tr-TR")}</time></li>)}</ul>
+  </section>;
+  const groupedFields = [
+    {key: "order", title: "Sipariş bilgileri", codes: ["code", "orderDate", "requestedDeliveryDate"]},
+    {key: "customer", title: "Müşteri bilgileri", codes: ["customerId"]},
+    {key: "responsibility", title: "Plasiyer ve proje", codes: ["salespersonEmployeeId", "projectId"]},
+  ];
+  const extraHeaderFields = layout.fields.filter(code => !groupedFields.some(group => group.codes.includes(code)));
+  const notesDefinitions = salesOrder ? definitions.filter(isSalesOrderNoteField) : [];
+  const otherDefinitions = definitions.filter(definition => !notesDefinitions.includes(definition));
   const informationPanel = <>
       {renderExtra && layout.above.length > 0 && renderExtra(layout.above)}
       <Mark id={layout.ids.fields} />
-      <section className={commerceDocument ? "belge-fields belge-fields--typed" : "belge-fields"} data-quote-header={documentCode === "satis.teklif" || undefined} aria-label="Başlık alanları">{layout.fields.map(field)}</section>
-      {definitions.length > 0 && <section className="belge-fields belge-custom-fields" aria-label="Özel alanlar">
-        {definitions.map((d) => {
+      <section className={commerceDocument ? "belge-fields belge-fields--typed" : "belge-fields"} data-quote-header={documentCode === "satis.teklif" || undefined} data-sales-order-groups={salesOrder || undefined} aria-label="Başlık alanları">
+        {salesOrder ? <>
+          {groupedFields.map(group => {
+            const codes = group.codes.filter(code => layout.fields.includes(code));
+            if (!codes.length) return null;
+            return <section key={group.key} className="belge-field-group" data-group={group.key} aria-label={group.title}>
+              <h3>{group.title}</h3>
+              <div className="belge-field-group-content">
+                {group.key === "customer" && <div className="belge-field tenant-page-input"><label htmlFor={`belge-customer-code-${fieldIdPrefix}`}>Müşteri Kodu</label>
+                  <input id={`belge-customer-code-${fieldIdPrefix}`} readOnly value={customerCode} title={customerCode || undefined} placeholder={header.customerId ? "—" : "Cari seçin"} /></div>}
+                {codes.map(field)}
+              </div>
+            </section>;
+          })}
+          {extraHeaderFields.length > 0 && <section className="belge-field-group" data-group="extra"><h3>Diğer bilgiler</h3><div className="belge-field-group-content">{extraHeaderFields.map(field)}</div></section>}
+        </> : layout.fields.map(field)}
+      </section>
+      {otherDefinitions.length > 0 && <section className="belge-fields belge-custom-fields" aria-label="Özel alanlar">
+        {otherDefinitions.map((d) => {
           const id = `belge-ozel-${d.code}-${fieldIdPrefix}`;
           return <div className="belge-field tenant-page-input" key={d.code}><label htmlFor={id}>{d.label}{d.isRequired ? " *" : ""}</label>
             {(() => {
@@ -869,12 +909,16 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         pickerLabel={(column, value, draft) => draft?.labels?.[column.code] ?? value} calcText={calcText} />
       )}
       <div className="belge-bottom">
-        {layout.activity && <section className="belge-activity" aria-label="İşlem günlüğü"><h3>İşlem günlüğü</h3>
-          {doc?.activityStartedLate && <p className="belge-note">Bu {binding.noun} günlük tutulmaya başlamadan önce oluşturuldu.</p>}
-          {(doc?.activity ?? []).length === 0 && !doc?.activityStartedLate && <p className="belge-note">Henüz işlem yok.</p>}
-          <ul>{(doc?.activity ?? []).map((a, i) => <li key={i}><strong>{a.step}</strong>{a.message ? <span> — {a.message}</span> : null}
-            <time>{new Date(a.createdAt).toLocaleString("tr-TR")}</time></li>)}</ul>
-        </section>}
+        {salesOrder ? <section className="belge-order-notes" aria-label="Sipariş notları"><h3>Sipariş notları</h3>
+          {definitionsFailed ? <p className="belge-note" role="alert">Sipariş notu alanları okunamadı.</p> : notesDefinitions.length === 0 ? <p className="belge-note">Sipariş notu alanı henüz tanımlanmamış.</p> : notesDefinitions.map(definition => {
+            const noteValue = header.customFields[definition.code] ?? "";
+            const canEdit = !readOnly && isEditable(status) && !busy && !invoiceLocked;
+            return <label key={definition.code} className="belge-order-note"><span>{definition.label}{definition.isRequired ? " *" : ""}</span>
+              <textarea aria-label={definition.label} value={noteValue} maxLength={definition.maxLength || undefined} readOnly={!canEdit} rows={3}
+                placeholder="Henüz not yok." onChange={event => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader(current => ({ ...current, customFields: { ...current.customFields, [definition.code]: event.target.value } })); }} />
+            </label>;
+          })}
+        </section> : layout.activity && activityPanel}
         <Mark id={layout.ids.summary} />
         <section className="belge-totals" aria-label="Toplamlar" aria-busy={calculation.pending || undefined}><h3>Toplamlar</h3>
           {awaitingOrderCustomer && linesToCalculate.length > 0 && <p className="belge-note" role="status">
@@ -902,7 +946,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
   </>;
   return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined} data-quote-unit-layout={quoteUnitLayout || undefined}>
-    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}{counterActions}{manufacturingAction}</>} crumbs={[]} actions={actions}>
+    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{documentCode !== "satis.siparis" && savedPrint}</>}
+      headingActions={documentCode === "satis.siparis" && (savedPrint || counterActions || manufacturingAction) ?
+        <div className="belge-heading-actions">{savedPrint}{counterActions}{manufacturingAction}</div> : undefined}
+      crumbs={[]} actions={actions}>
       {head}
       {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
       {INVOICE_RECOVERY_HELP}
@@ -912,8 +959,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     {message && <div className={`belge-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</div>}
       {detailLabel && <DetailTabs label="Belge detay bölümleri" value={detailTab}
         onChange={(tab) => setDetailSelection({ id: orderId, tab })}
-        tabs={[{ key: "information", label: detailLabel }, { key: "related", label: "İlgili Belgeler" }]} />}
-      {detailLabel ? <div className="belge-detail-panel" hidden={showRelated} role="tabpanel" aria-label={detailLabel}>{informationPanel}</div> : informationPanel}
+        tabs={[{ key: "information", label: detailLabel }, { key: "related", label: "İlgili Belgeler" }, ...(salesOrder && layout.activity ? [{ key: "activity" as const, label: "İşlem Günlüğü" }] : [])]} />}
+      {detailLabel ? <div className="belge-detail-panel" hidden={showRelated || showActivity} role="tabpanel" aria-label={detailLabel}>{informationPanel}</div> : informationPanel}
+      {showActivity && <div role="tabpanel" aria-label="İşlem Günlüğü">{activityPanel}</div>}
       {showRelated && doc && <div role="tabpanel" aria-label="İlgili Belgeler">
         <DocumentRelatedPanel key={doc.doc.id} documentCode={detailDocumentCode} document={doc} token={token} onOpenDocument={onOpenDocument} />
       </div>}

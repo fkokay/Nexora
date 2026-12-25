@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingOrdersOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
@@ -65,9 +65,13 @@ afterEach(() => h.after(['sales-purchase-receipts', 'purchase-invoice-document']
 
 const openReceiptDialog = async () => {
   h.setup(respond);
-  await h.select('SA-0001');
   fireEvent.click(await rowAction('SA-0001', /^Mal kabul oluştur/));
-  const dialog = await screen.findByRole('dialog', { name: /Mal kabul · SA-0001/ }, T);
+  await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-order-receipt-create",params:{id:P1}}),T);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  cleanup();
+  h.setup(respond,{tabKey:"purchase-order-receipt-create",purchaseFormSeed:{liste:detail(P1)}});
+  h.state.navigations.length=0;
+  const dialog=(await screen.findByRole("heading",{name:"Siparişten mal kabul"},T)).closest("section")!;
   await waitFor(() => expect(h.gridCell('kabulKalemleri', 'dolu-1', 'quantity')?.value).toBe('6'), T);
   // Depo siparişin hedef deposuyla açılır.
   await waitFor(() => expect(h.input('kabulDepo').value).toBe('Ana depo'), T);
@@ -174,11 +178,10 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
 
   it('Mal kabul oluştur opens the receipt window; Yeni opens the new order system page', async () => {
     h.setup(respond);
-    await h.select('SA-0001');
     fireEvent.click(await rowAction('SA-0001', /^Mal kabul oluştur/));
-    expect(await screen.findByRole('dialog', { name: /Mal kabul · SA-0001/ }, T)).toBeTruthy();
-    expect(h.state.navigations).toEqual([]);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-order-receipt-create",params:{id:P1}}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    h.state.navigations.length=0;
     await h.ready('new');
     fireEvent.click(h.command('new'));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
@@ -205,7 +208,7 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
       ],
       trackingAllocations: [],
     });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Mal kabul · SA-0001/ })).toBeNull(), T);
+    await waitFor(() => expect(screen.queryByRole("heading",{name:"Siparişten mal kabul"})).toBeNull(), T);
   });
 
   it('the compact receipt window does not expose legacy price or tracking editors', async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingRequestsOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
@@ -68,7 +68,7 @@ async function rowAction(code: string, name: RegExp): Promise<HTMLElement> {
   return within(await screen.findByRole('menu', {}, T)).getByRole('menuitem', { name });
 }
 beforeEach(h.before);
-afterEach(() => h.after(['sales-purchasing']));
+afterEach(() => h.after(['sales-purchasing','purchase-request-view','purchase-request-edit']));
 
 describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
@@ -142,7 +142,6 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
 
   it('decisions are disabled for a request that is not waiting; Siparişi aç opens its order', async () => {
     h.setup(respond);
-    await h.select('TLP-0002');
     fireEvent.click(await rowAction('TLP-0002', /^Siparişi aç/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchasing', params: { purchaseOrderId: PO } });
@@ -163,7 +162,11 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     h.setup(respond);
     await h.select('TLP-0003');
     fireEvent.click(await rowAction('TLP-0003', /^Teklif ekle/));
-    const dialog = await screen.findByRole('dialog', { name: /Tedarikçi teklifi · TLP-0003/ }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-request-quote-create",params:{id:Q3}}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    h.setup(respond,{tabKey:"purchase-request-quote-create",purchaseFormSeed:{liste:respond(`/api/purchasing/requests/${Q3}`,"GET") as Record<string,unknown>}});
+    const dialog=(await screen.findByRole("heading",{name:"Talepten satınalma teklifi"},T)).closest("section")!;
     await waitFor(() => expect(h.gridCell('teklifKalemleri', 'dolu-1', 'requestLineNumber')?.value).toBe('1'), T);
     expect(h.gridCell('teklifKalemleri', 'dolu-1', 'quantity')!.value).toBe('200');
     expect(h.gridCell('teklifKalemleri', 'dolu-2', 'requestLineNumber')!.value).toBe('2');
@@ -192,7 +195,11 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     h.setup(respond);
     await h.select('TLP-0003');
     fireEvent.click(await rowAction('TLP-0003', /^Siparişe dönüştür/));
-    const dialog = await screen.findByRole('dialog', { name: /Talepten sipariş · TLP-0003/ }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-request-order-create",params:{id:Q3}}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    h.setup(respond,{tabKey:"purchase-request-order-create",purchaseFormSeed:{liste:respond(`/api/purchasing/requests/${Q3}`,"GET") as Record<string,unknown>}});
+    const dialog=(await screen.findByRole("heading",{name:"Talepten satınalma siparişi"},T)).closest("section")!;
     await waitFor(() => expect(h.gridCell('siparisKalemleri', 'dolu-2', 'lineNumber')?.value).toBe('2'), T);
     // Beklenen teslim talebin ihtiyaç tarihiyle açılır.
     await waitFor(() => expect(h.input('siparisTeslimTarihi').value).toBe(isoToDisplay('2026-11-30')), T);
@@ -213,28 +220,38 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     });
   });
 
+  it('Görüntüle navigates to the exact record tab without opening a dialog', async () => {
+    h.setup(respond);
+    fireEvent.click(await rowAction('TLP-0003', /^Görüntüle$/));
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({page:'purchase-request-view',params:{id:Q3},replace:false}), T);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(h.writes()).toEqual([]);
+  });
+
   const openQuoteTab = async () => {
-    await h.select('TLP-0003');
-    fireEvent.click(await rowAction('TLP-0003', /^Aç$/));
-    const dialog = await screen.findByRole('dialog', {}, T);
-    fireEvent.click(await within(dialog).findByRole('tab', { name: /^İlgili Belgeler/ }, T));
-    return dialog;
+    h.setup(respond, {purchaseRequestTab:{record:respond(`/api/purchasing/requests/${Q3}`,'GET') as Record<string,unknown>,canEdit:false,onEdit:vi.fn(),onClose:vi.fn()}});
+    const tab = await screen.findByRole('tab', { name: /^İlgili Belgeler/ }, T);
+    fireEvent.click(tab);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    return tab.closest('.purchase-request-record-tab') as HTMLElement;
   };
 
   // teklifTablosu tam tablo çizilir (kompakt `variant: "list"` satır eylemi ve seçim çizmez): "Tekliften sipariş" satırda görünür.
   it('the quote tab shows the order action for the selected quote', async () => {
-    h.setup(respond);
     const tab = await openQuoteTab();
     expect((await within(tab).findAllByRole('button', { name: 'Tekliften sipariş' }, { timeout: 2000 })).length).toBeGreaterThan(0);
   });
 
   it('Tekliften sipariş fills the quote lines as they are and posts the order with supplierQuoteId and the quote supplier', async () => {
-    h.setup(respond);
     const tab = await openQuoteTab();
     const quoteRow = await h.row('TT-1');
     fireEvent.click(quoteRow);
     fireEvent.click(await within(tab).findByRole('button', { name: 'Tekliften sipariş' }, T));
-    const dialog = await screen.findByRole('dialog', { name: /Tekliften sipariş · TT-1 · Ege Ambalaj/ }, T);
+    await waitFor(()=>expect(h.state.navigations.at(-1)).toMatchObject({page:"purchase-quote-order-create",params:{id:Q3,quoteId:SQ}}),T);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    h.setup(respond,{tabKey:"purchase-quote-order-create",purchaseFormSeed:{liste:respond(`/api/purchasing/requests/${Q3}`,"GET") as Record<string,unknown>,teklifTablosu:{...quote,lines:quoteLines}}});
+    const dialog=(await screen.findByRole("heading",{name:"Tekliften satınalma siparişi"},T)).closest("section")!;
     await waitFor(() => expect(h.gridCell('teklifSiparisKalemleri', 'dolu-2', 'lineNumber')?.value).toBe('2'), T);
     expect(h.gridCell('teklifSiparisKalemleri', 'dolu-2', 'unitPrice')!.readOnly).toBe(true);
     expect(h.gridCell('teklifSiparisKalemleri', 'dolu-2', 'discountPercent')!.value).toBe('5');

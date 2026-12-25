@@ -3,6 +3,19 @@ import { confirmDialog } from "../confirmDialog";
 
 export const SALES_REQUEST_VIEW_PAGE = "sales-customer-request-view";
 export const SALES_REQUEST_EDIT_PAGE = "sales-customer-request-edit";
+export const PURCHASE_REQUEST_VIEW_PAGE = "purchase-request-view";
+export const PURCHASE_REQUEST_EDIT_PAGE = "purchase-request-edit";
+
+let purchaseRequestUpdate = 0;
+let dirtyPurchaseRequestEdit = false;
+export function setPurchaseRequestEditDirty(dirty: boolean) { dirtyPurchaseRequestEdit = dirty; }
+export async function openPurchaseRequestRecord(id: string, mode: "view" | "edit" = "view", from = "sales-requests", notice?: string) {
+  if (!id) return;
+  if (mode === "edit" && dirtyPurchaseRequestEdit && pageParamsOf(PURCHASE_REQUEST_EDIT_PAGE).id !== id
+    && !(await confirmDialog({ title: "Açık talep değiştirilsin mi?", message: "Kaydedilmemiş değişiklikler silinecek.", confirmLabel: "Devam" }))) return;
+  openWorkspacePage({ page: mode === "edit" ? PURCHASE_REQUEST_EDIT_PAGE : PURCHASE_REQUEST_VIEW_PAGE, from,
+    params: { id, ...(notice ? {updated:String(++purchaseRequestUpdate)} : {}) }, replace: false, notice, refresh: !!notice });
+}
 
 let salesRequestUpdate = 0;
 let dirtySalesRequestEdit = false;

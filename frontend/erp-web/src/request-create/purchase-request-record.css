@@ -1,0 +1,4 @@
+#root .purchase-request-tab-workspace { min-width:0; }
+#root .purchase-request-record-tab { min-width:0; padding:0; }
+#root .purchase-request-record-body { display:flex; flex-direction:column; gap:12px; min-width:0; }
+#root .purchase-request-record-tab .heading-actions { flex-wrap:wrap; justify-content:flex-end; }

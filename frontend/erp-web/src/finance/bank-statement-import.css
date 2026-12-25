@@ -67,7 +67,7 @@ dialog.bank-import-dialog::backdrop { background: rgb(10 25 47 / .56); }
   padding: 12px 24px; border-top: 1px solid var(--bank-modal-line); background: var(--bank-modal-paper);
 }
 #root .bank-import-dialog .rf-modal-footer-actions .rf-btn { min-height: 36px; padding-inline: 12px; border-radius: 5px; }
-#root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:not(:disabled) { background: var(--nx-brand-accent) !important; border-color: var(--nx-brand-accent) !important; color: var(--nx-brand-ink) !important; box-shadow: none !important; }
+#root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:not(:disabled) { background: var(--nx-action-primary-bg) !important; border-color: var(--nx-action-primary-bg) !important; color: var(--nx-action-primary-ink) !important; box-shadow: none !important; }
 #root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:disabled { background: var(--bank-modal-soft) !important; border-color: var(--bank-modal-line) !important; color: var(--nx-muted) !important; box-shadow: none !important; }
 #root .bank-import-dialog .rf-modal-footer-actions .rf-btn--primary:not(:disabled) kbd { color: var(--nx-brand-ink); border-color: rgb(10 25 47 / .28); background: transparent; }
 @media (max-width: 690px) {

@@ -622,11 +622,11 @@
 
 /* Native full-page record commands share the list and creation palette; embedded forms keep their chrome. */
 #root .app-shell .record-form:has(.nx-record-screen-title) :is(.rf-btn--primary, .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"]):not(:disabled, [aria-disabled="true"]) {
-  border-color: var(--nx-brand-accent) !important; background: var(--nx-brand-accent) !important;
-  color: var(--nx-brand-ink) !important; box-shadow: none;
+  border-color: var(--nx-action-primary-bg) !important; background: var(--nx-action-primary-bg) !important;
+  color: var(--nx-action-primary-ink) !important; box-shadow: none;
 }
 #root .app-shell .record-form:has(.nx-record-screen-title) :is(.rf-btn--primary, .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"]):hover:not(:disabled, [aria-disabled="true"]) {
-  border-color: var(--nx-brand-accent-hover) !important; background: var(--nx-brand-accent-hover) !important;
+  border-color: var(--nx-action-primary-hover) !important; background: var(--nx-action-primary-hover) !important;
 }
 #root .app-shell .record-form:has(.nx-record-screen-title) :is(.rf-btn, .nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button):focus-visible {
   outline: 2px solid var(--nx-action-focus) !important; outline-offset: 1px;

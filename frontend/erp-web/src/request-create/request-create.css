@@ -31,8 +31,8 @@
   background: var(--nx-surface); color: var(--nx-text);
 }
 #root .nx-create-document .nx-create-draft { border-color: color-mix(in srgb, var(--nx-text) 80%, var(--nx-line)); }
-#root .nx-create-document .nx-create-actions .nx-create-primary { border-color: var(--nx-brand-accent); background: var(--nx-brand-accent) !important; color: var(--nx-brand-ink) !important; }
-#root .nx-create-document .nx-create-actions .nx-create-primary:hover:not(:disabled) { border-color: var(--nx-brand-accent-hover); background: var(--nx-brand-accent-hover) !important; color: var(--nx-brand-ink) !important; }
+#root .nx-create-document .nx-create-actions .nx-create-primary { border-color: var(--nx-action-primary-bg); background: var(--nx-action-primary-bg) !important; color: var(--nx-action-primary-ink) !important; }
+#root .nx-create-document .nx-create-actions .nx-create-primary:hover:not(:disabled) { border-color: var(--nx-action-primary-hover); background: var(--nx-action-primary-hover) !important; color: var(--nx-action-primary-ink) !important; }
 #root .nx-create-document :is(.nx-create-actions button, .nx-create-more summary):disabled { opacity: .56; cursor: not-allowed; }
 #root .nx-create-document :is(.nx-create-actions button, .nx-create-more summary):focus-visible { outline: 2px solid var(--nx-action-focus) !important; outline-offset: 1px; }
 

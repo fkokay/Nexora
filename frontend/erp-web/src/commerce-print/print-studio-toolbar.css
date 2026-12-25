@@ -21,7 +21,7 @@
   min-block-size:var(--nx-print-toolbar-control); inline-size:var(--nx-print-toolbar-control); padding:0; flex:none;
 }
 #root .nx-print-command-bar .nx-print-toolbar-save:not(:disabled) {
-  background:var(--nx-brand-accent) !important; border-color:var(--nx-brand-accent) !important; color:var(--nx-brand-ink) !important;
+  background:var(--nx-action-primary-bg) !important; border-color:var(--nx-action-primary-bg) !important; color:var(--nx-action-primary-ink) !important;
 }
 .nx-print-command-bar :is(.nx-print-toolbar-save,.nx-print-toolbar-copy,.nx-print-toolbar-cancel,.nx-print-mode-group > button) > span,
 .nx-print-command-bar .nx-print-paper-dimensions {

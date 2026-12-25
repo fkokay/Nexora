@@ -66,10 +66,10 @@
   min-inline-size: 120px;
   margin: 0;
   padding: 0 17px;
-  border: 1px solid var(--nx-brand-accent);
+  border: 1px solid var(--nx-action-primary-bg);
   border-radius: 7px;
-  background: var(--nx-brand-accent) !important;
-  color: var(--nx-brand-ink) !important;
+  background: var(--nx-action-primary-bg) !important;
+  color: var(--nx-action-primary-ink) !important;
   box-shadow: none;
   font-size: clamp(15px, 1.12vw, 19px) !important;
   font-weight: 700;
@@ -123,7 +123,7 @@
   background: color-mix(in srgb, var(--nx-text) 7%, var(--settings-paper));
 }
 #root .app-shell .nx-settings-layout .settings-sidebar nav button.active {
-  border-inline-start-color: var(--nx-brand-accent);
+  border-inline-start-color: var(--nx-action-primary-bg);
   background: var(--settings-selected);
   font-weight: 700;
 }

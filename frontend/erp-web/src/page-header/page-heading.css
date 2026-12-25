@@ -1,7 +1,7 @@
 /* Page identity and commands share the same baseline. The application keeps the outer page gutter. */
 #root .nx-page-heading {
   --nx-heading-title: var(--nx-brand-ink);
-  --nx-heading-accent: var(--nx-brand-accent);
+  --nx-heading-accent: var(--nx-action-primary-bg);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -73,7 +73,7 @@
   box-shadow: none;
   background: var(--nx-heading-accent) !important;
   border-color: var(--nx-heading-accent) !important;
-  color: var(--nx-brand-ink) !important;
+  color: var(--nx-action-primary-ink) !important;
 }
 #root .nx-page-heading:has(.page-shell-bar) { grid-template-columns: minmax(0, 1fr) minmax(0, 59%); }
 #root .nx-page-heading__actions .page-shell-bar {
@@ -115,9 +115,9 @@
   border-color: var(--nx-muted) !important;
 }
 #root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button[data-primary="true"], .page-shell-action--primary):hover:not([aria-disabled="true"]):not(:disabled) {
-  background: var(--nx-brand-accent-hover) !important;
-  border-color: var(--nx-brand-accent-hover) !important;
-  color: var(--nx-brand-ink) !important;
+  background: var(--nx-action-primary-hover) !important;
+  border-color: var(--nx-action-primary-hover) !important;
+  color: var(--nx-action-primary-ink) !important;
 }
 #root .app-shell .nx-page-heading__actions :is(.nx-action-bar:not([data-accent], [data-style]) .nx-action-bar__button, .page-shell-action):focus-visible {
   outline: 2px solid var(--nx-action-focus) !important;
